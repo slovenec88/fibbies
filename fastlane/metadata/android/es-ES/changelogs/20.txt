@@ -1,0 +1,1 @@
+Las tijeras sin salto ahora dan un paso a un lado, vuelven y luego van al otro lado, tal como dice la voz.
