@@ -744,9 +744,14 @@ export const STRETCHES = {
     ],
   },
   stepJacks: {
-    name: 'Step Jacks', target: 'Full body · Cardio · No jumping', view: 'front', period: 1.6, dynamic: true, strength: true,
-    a: { h: [100, 104], t: -90, n: -90, hN: [118, 104], hF: [82, 104], fN: [106, 180], fF: [94, 180], eb: [-1, 1] },
-    b: { h: [106, 106], t: -90, n: -90, hN: [148, 10], hF: [64, 10], fN: [130, 180], fF: [94, 180], eb: [-1, 1] },
+    name: 'Step Jacks', target: 'Full body · Cardio · No jumping', view: 'front', period: 3.2, dynamic: true, strength: true,
+    // One foot steps out as the arms go up, back in, then the other foot.
+    seq: [
+      { h: [100, 104], t: -90, n: -90, hN: [118, 104], hF: [82, 104], fN: [106, 180], fF: [94, 180], eb: [-1, 1] },
+      { h: [106, 106], t: -90, n: -90, hN: [148, 10], hF: [64, 10], fN: [130, 180], fF: [94, 180], eb: [-1, 1] },
+      { h: [100, 104], t: -90, n: -90, hN: [118, 104], hF: [82, 104], fN: [106, 180], fF: [94, 180], eb: [-1, 1] },
+      { h: [94, 106], t: -90, n: -90, hN: [136, 10], hF: [52, 10], fN: [106, 180], fF: [70, 180], eb: [-1, 1] },
+    ],
     cues: [
       'Step one foot out to the side as both arms sweep up overhead.',
       'Step back in, arms down, then the other side.',
