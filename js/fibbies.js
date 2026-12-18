@@ -126,10 +126,11 @@ export function fibbie(sp, stage = 1) {
   const c = classicById(sp);
   const base = c ? c.name : g.name;
   const name = `${t('stagePrefix')[stage - 1] || ''}${base}`;
-  let blurb;
-  if (stage > 1) blurb = t('evoBlurbs')[stage - 2]({ name: base });
-  else if (c) blurb = c.blurb;
-  else blurb = t('fibBlurb', { stretch: STRETCHES[g.stretch].name, quirk: t('quirks')[g.quirk] });
+  const evolved = stage > 1 ? t('evoBlurbs')[c ? sp : g.quirk][stage - 2] : null;
+  const blurb = c ? (evolved ?? c.blurb) : t('fibBlurb', {
+    stretch: STRETCHES[g.stretch].name,
+    quirk: evolved ?? t('quirks')[g.quirk],
+  });
   return {
     key: keyOf(sp, stage), sp, stage, name, blurb, genome: g, classic: s.classic,
     rarity: s.rarity, // species rarity (for drops and the rarity chip)

@@ -114,6 +114,32 @@ await test('a restore that fails half way leaves the old progress untouched', ()
   });
 }
 
+await test('each classic and generated trait has a distinct story at every stage in every language', async () => {
+  const { FIBBIES, MAX_STAGE, fibbie } = await import(new URL('fibbies.js', root));
+  const { LANGS, setLang, t } = await import(new URL('i18n.js', root));
+  const examples = new Map();
+  for (let i = 1; i <= 256; i++) {
+    const sp = 'g_' + i.toString(36);
+    examples.set(fibbie(sp).genome.quirk, sp);
+  }
+  for (const { id } of LANGS) {
+    setLang(id);
+    assert.equal(examples.size, t('quirks').length);
+    const seen = new Set();
+    for (const [key, sp] of [...FIBBIES.map(f => [f.id, f.id]), ...examples]) {
+      const story = t('evoBlurbs')[key];
+      assert.equal(story.length, MAX_STAGE - 1);
+      story.forEach((line, i) => {
+        assert.ok(line.trim() && !seen.has(line), id + ' ' + sp);
+        assert.ok(fibbie(sp, i + 2).blurb.includes(line));
+        assert.notEqual(fibbie(sp).blurb, line);
+        seen.add(line);
+      });
+    }
+  }
+  setLang('en');
+});
+
 // ---- a Fibbie never changes its favourite stretch when stretches are added ----
 {
   const { fibbie } = await import(new URL('fibbies.js', root));
