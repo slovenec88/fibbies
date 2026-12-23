@@ -8,7 +8,6 @@ import { t } from './i18n.js';
 const HUE = { 2: 170, 3: 285, 4: 75 };
 
 export function playMerge(dlg, from, to) {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const timers = new Set();
   let alive = true;
   const later = (ms, fn) => { const id = setTimeout(() => { timers.delete(id); if (alive) fn(); }, ms); timers.add(id); };
@@ -40,7 +39,6 @@ export function playMerge(dlg, from, to) {
 
   // Sparks thrown off the spinning pair, and the big burst when they fuse.
   function sparks(n, { dist = 160, spread = 1, size = 1, life = 1100 } = {}) {
-    if (reduce) return;
     for (let i = 0; i < n; i++) {
       const p = document.createElement('i');
       const ang = Math.random() * Math.PI * 2;
@@ -88,7 +86,6 @@ export function playMerge(dlg, from, to) {
       later(900 + st.length * 230, () => { canClose = true; root.classList.add('can-close'); });
     };
 
-    if (reduce) { root.classList.add('reduced'); reveal(); return; }
     // 1. the twins slide in from the sides
     requestAnimationFrame(() => root.classList.add('enter'));
     later(450, () => {

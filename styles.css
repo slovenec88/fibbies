@@ -169,14 +169,12 @@ h1, h2, h3, p { margin: 0; }
 .install-sparks i:nth-child(3) { left: 52%; top: 6px; width: 11px; height: 11px; margin: -5px 0 0 -5px; }
 .install-sparks i:nth-child(4) { left: calc(100% - 43px); top: calc(50% - 12px); } /* a glint on the gold button */
 .install-sparks i:nth-child(5) { left: calc(100% - 13px); top: calc(100% - 12px); width: 10px; height: 10px; margin: -5px 0 0 -5px; }
-@media (prefers-reduced-motion: no-preference) {
-  .install-sparks i { animation: install-spark 7.3s ease-out 1.2s infinite; }
-  .install-sparks i:nth-child(2) { animation-duration: 9.1s; animation-delay: 3.4s; }
-  .install-sparks i:nth-child(3) { animation-duration: 8.2s; animation-delay: 5.1s; }
-  .install-sparks i:nth-child(4) { animation-duration: 11.3s; animation-delay: 2.3s; }
-  .install-sparks i:nth-child(5) { animation-duration: 10.1s; animation-delay: 7.2s; }
-  .install-go .ms { animation: install-nudge 6.5s ease-in-out 2.5s infinite; }
-}
+.install-sparks i { animation: install-spark 7.3s ease-out 1.2s infinite; }
+.install-sparks i:nth-child(2) { animation-duration: 9.1s; animation-delay: 3.4s; }
+.install-sparks i:nth-child(3) { animation-duration: 8.2s; animation-delay: 5.1s; }
+.install-sparks i:nth-child(4) { animation-duration: 11.3s; animation-delay: 2.3s; }
+.install-sparks i:nth-child(5) { animation-duration: 10.1s; animation-delay: 7.2s; }
+.install-go .ms { animation: install-nudge 6.5s ease-in-out 2.5s infinite; }
 /* The glint lives for the first ~0.7s of each cycle, then waits in the dark. */
 @keyframes install-spark {
   0% { opacity: 0; transform: scale(.2) rotate(0deg); }
@@ -511,9 +509,6 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 .snackbar.show { transform: translate(-50%, 0); visibility: visible; transition: transform .3s cubic-bezier(.2,0,0,1); }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-}
 
 /* ========= Reward screen (chest + payout) ========= */
 #view-done { padding: 0 !important; }
@@ -733,7 +728,6 @@ html:has(dialog[open]) { overflow: hidden; }
 .pal-note.show { opacity: 1; transform: translateY(-50%); }
 .pal-note b { display: block; font-size: 14px; font-weight: 700; line-height: 1.3; }
 .pal-note small { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 600; opacity: .75; }
-@media (prefers-reduced-motion: reduce) { .pal svg g, .pal-note { animation: none !important; transition: none; } }
 /* Today's bonus: one tile per kind of routine, lighting up through the day (no words, no numbers) */
 .quests { position: relative; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
 .quest {
@@ -801,7 +795,6 @@ html:has(dialog[open]) { overflow: hidden; }
   0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(1); }
   100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d, 34px)) scale(.3); }
 }
-@media (prefers-reduced-motion: reduce) { .quest.done::after, .quest.lv3::before, .quest.lv4::before, .q-spark { animation: none; } .q-spark { opacity: .7; transform: none; } }
 
 /* Quick starts: one tap starts the Top routine of each kind */
 .quick-starts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
@@ -903,8 +896,6 @@ html:has(dialog[open]) { overflow: hidden; }
 .rw-earned.open .rw-tap { display: none; }
 .rw-earned h1, .rw-earned p, .rw-earned .rw-actions { position: relative; z-index: 3; transition: opacity .4s .25s, transform .5s .25s cubic-bezier(.2,1.4,.4,1); }
 .rw-earned.waiting h1, .rw-earned.waiting p, .rw-earned.waiting .rw-actions { opacity: 0; transform: translateY(14px); pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .rw-knot, .rw-earned.open .rw-done-icon, .rw-earned.open .kn-body { animation: none; } }
-@media (prefers-reduced-motion: reduce) { .rw-earned .rw-done-icon { animation: none; } }
 .rw-earned .rw-earned-n { font-size: 22px; font-weight: 800; color: #ffd166; }
 .rw-nochest .rw-chest::after { content: none; }
 .rw-nochest h1 { font-size: 32px; font-weight: 800; }
@@ -1265,9 +1256,6 @@ dialog.merge-fx::backdrop { background: #07040f; animation: fade .3s both; }
 @keyframes mx-star { from { transform: scale(2.4) rotate(-40deg); } }
 .mx-tap { margin-top: 22px; font-size: 14px; font-weight: 600; opacity: 0; transition: opacity .5s; }
 .mx.can-close .mx-tap { opacity: .7; animation: mx-pulse 1.4s ease-in-out infinite; }
-.mx.reduced *, .mx.reduced .mx-born .critter { animation: none !important; transition: none !important; }
-.mx.reduced .mx-orbit, .mx.reduced .mx-core { display: none; }
-.mx.reduced .mx-born, .mx.reduced .mx-kicker, .mx.reduced .mx-name, .mx.reduced .mx-stars, .mx.reduced .mx-rays { opacity: 1; }
 
 /* ---------- Settings: Material You grouped lists (Android settings style) ---------- */
 .settings-sheet { background: var(--surface-container); }

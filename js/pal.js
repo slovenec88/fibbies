@@ -8,7 +8,6 @@ import { fmtBig } from './rewards.js';
 import { esc } from './critter.js';
 
 const INK = '#2b2233';
-const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The same drawing as icons/icon.svg: big and low in its tile, the body running off the bottom edge.
 // Arms, eyes and mouth are their own groups so they can move.
@@ -44,7 +43,7 @@ const current = () => document.querySelector('.view.active .pal svg');
 
 /** Adds a class for a moment (a blink, a smile, a stretch), unless one is already running. */
 function moment(svg, cls, ms) {
-  if (!svg || reduceMotion() || svg.classList.contains(cls)) return;
+  if (!svg || svg.classList.contains(cls)) return;
   svg.classList.add(cls);
   setTimeout(() => svg.classList.remove(cls), ms);
 }
@@ -64,7 +63,7 @@ function startLife() {
   every(2500, 6000, (svg) => { moment(svg, 'pal-blink', 180); if (Math.random() < 0.2) setTimeout(() => moment(svg, 'pal-blink', 180), 260); });
   every(9000, 16000, (svg) => moment(svg, 'pal-smile', 1800));
   every(11000, 18000, (svg) => moment(svg, 'pal-stretch', 2200));
-  every(40000, 75000, (svg) => { if (kindsToday !== null && !reduceMotion() && !document.querySelector('dialog[open]')) say(svg.closest('.pal-wrap'), false); });
+  every(40000, 75000, (svg) => { if (kindsToday !== null && !document.querySelector('dialog[open]')) say(svg.closest('.pal-wrap'), false); });
 }
 
 /** Remembers what its notes need, so it can speak up on its own too. Call on every draw. */

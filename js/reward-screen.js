@@ -20,8 +20,7 @@ const RAINBOW = ['#ff5fa2', '#ffd60a', '#4cc9f0', '#5ee38f', '#b388ff'];
 
 export function playReward(root, rw, { stats, onHome, onAgain }) {
   numFmt = null;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let fast = reduce;
+  let fast = false;
   let alive = true;
   const timers = new Set();
   const waits = new Map(); // pending sleeps: Skip ends them at once
@@ -80,7 +79,7 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
   const lv = (a, b, c) => Math.round(P <= 1 ? a * P : P <= 2 ? a + (b - a) * (P - 1) : b + (c - b) * (P - 2));
   const [tc, tc2] = TIER_COLORS[rw.tier];
   const legendary = rw.tier === 3;
-  const fxAll = createFx(wrap, { colors: [tc, tc2], reduce });
+  const fxAll = createFx(wrap, { colors: [tc, tc2] });
   // After Skip the show races to the end: effects stay quiet instead of all firing at once.
   const vfx = Object.fromEntries(Object.entries(fxAll).map(([k, f]) => [k, k === 'stop' ? f : (...a) => { if (!fast) f(...a); }]));
   // Lighting: god rays (two layers turning opposite ways), a white-hot core behind the chest and a
@@ -165,17 +164,17 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
   // the chest has glided up for the payout. Going dark again always runs, even after Skip.
   let brightNow = 0;
   function brighten(to, ms) {
-    if (!legendary || reduce || to === brightNow || (fast && to > brightNow)) return;
+    if (!legendary || to === brightNow || (fast && to > brightNow)) return;
     $('.rw-bright').animate([{ opacity: brightNow }, { opacity: to }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' });
     brightNow = to;
   }
 
   function flash(strong = true) {
-    if (reduce || fast) return;
+    if (fast) return;
     $('.rw-flash').animate([{ opacity: strong ? 0.95 : 0.35 }, { opacity: 0 }], { duration: strong ? 500 + P * 120 : 250, easing: 'ease-out' });
   }
   function shake(power = P) {
-    if (reduce || fast) return;
+    if (fast) return;
     const a = 3 + power * 3;
     inner.animate([
       { transform: 'none' }, { transform: `translate(${-a}px, ${a / 2}px)` }, { transform: `translate(${a}px, ${-a * 0.6}px)` },
@@ -184,12 +183,12 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
   }
   /** Zoom punch for the big chests: the whole screen kicks toward you and settles. */
   function punch() {
-    if (reduce || fast) return;
+    if (fast) return;
     inner.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.07)', offset: 0.25 }, { transform: 'scale(1)' }], { duration: 520, easing: 'ease-out', composite: 'add' });
   }
   /** The light reacts to a hit: the core flares up and the rays swell for a moment. */
   function lightPulse(k = 1) {
-    if (reduce || fast) return;
+    if (fast) return;
     core.animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + 0.25 * k})`, offset: 0.3 }, { transform: 'scale(1)' }], { duration: 450, easing: 'ease-out' });
     $('.rw-beams').animate([{ transform: 'scale(1)' }, { transform: `scale(${1 + 0.08 * k})`, offset: 0.3 }, { transform: 'scale(1)' }], { duration: 450, easing: 'ease-out' });
     if (P >= 1.5) flare.animate([{ opacity: 0.45 }, { opacity: 1, offset: 0.25 }, { opacity: 0.45 }], { duration: 450, easing: 'ease-out' });
@@ -200,7 +199,7 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
     $('.rw-light').style.top = `${c.y - wrap.getBoundingClientRect().top}px`;
   }
   function bump() {
-    if (reduce || fast) return;
+    if (fast) return;
     bigWrap.animate([{ transform: 'scale(1)' }, { transform: `scale(${1.12 + P * 0.05})`, offset: 0.4 }, { transform: 'scale(1)' }], { duration: 350, easing: 'ease-out' });
   }
   /** After the opening burst the chest glides up and shrinks, making room for the payout below.
@@ -215,7 +214,7 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
     tierEl.style.marginTop = '';
     chestAt = null;
     placeLight();
-    if (fast || reduce) return;
+    if (fast) return;
     gliding = true; // the chest is measured with the glide included until it has landed
     const opts = { duration: 700, easing: 'cubic-bezier(.3,0,0,1)' };
     els.forEach((e, i) => {
@@ -301,7 +300,7 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
       }
       snaps = setTimeout(snapLoop, Math.max(260, 620 - hits * 110) + Math.random() * 260);
     };
-    if (legendary && !reduce) snapLoop();
+    if (legendary) snapLoop();
     await new Promise((res) => {
       const chest = $('.rw-chest');
       const done = () => { chest.removeEventListener('click', onTap); releaseTaps = null; res(); };
@@ -312,7 +311,7 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
         wrap.dataset.hits = String(hits);
         fx.knotTap(hits - 1); // the same "bloop" as tapping your Fibbie, a note higher each tap
         brighten(hits * 0.15, 300); // legendary: every tap lights the screen up a little more
-        if (!reduce) core.animate([{ opacity: 0 }, { opacity: 0.25 + hits * 0.15, offset: 0.2 }, { opacity: 0 }], { duration: 500 });
+        core.animate([{ opacity: 0 }, { opacity: 0.25 + hits * 0.15, offset: 0.2 }, { opacity: 0 }], { duration: 500 });
         if (hits >= TAPS) { done(); return; }
         chest.classList.remove('hit');
         void chest.offsetWidth;
@@ -349,7 +348,7 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
     haptics.buzz(160);
     shake();
     if (P >= 2.2) punch();
-    if (P >= 1.5 && !reduce) {
+    if (P >= 1.5) {
       // Lens flare: a streak that shoots out sideways and then glows on, dimmer.
       flare.animate([
         { transform: 'scaleX(0)', opacity: 1 }, { transform: `scaleX(${P >= 2.2 ? 1.5 : 1.15})`, opacity: 1, offset: 0.35 }, { transform: 'scaleX(1)', opacity: 0.45 },
@@ -537,9 +536,9 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
     wrap.classList.add('done');
     $('#rw-skip').hidden = true;
     chestAt = null; placeLight(); // in case anything moved while the show raced through
-    if (!reduce) ambient = setInterval(() => { if (alive && !document.hidden) { vfx.embers(1); if (P >= 2.2) vfx.twinkles(1, 0.6); } }, 450);
+    ambient = setInterval(() => { if (alive && !document.hidden) { vfx.embers(1); if (P >= 2.2) vfx.twinkles(1, 0.6); } }, 450);
     const act = $('.rw-actions');
-    if (act.getBoundingClientRect().bottom > innerHeight) act.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'end' });
+    if (act.getBoundingClientRect().bottom > innerHeight) act.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }
 
   async function animateXP() {

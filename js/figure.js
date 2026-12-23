@@ -189,8 +189,6 @@ function solve(p, view) {
   return { hip, neck, head, shN, shF, eN, wN, eF, wF, hpN, hpF, kN, aN, kF, aF, tN, tF, ctrl };
 }
 
-const calmQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-const calm = () => !!calmQuery?.matches;
 
 function el(name, attrs = {}, parent) {
   const e = document.createElementNS(NS, name);
@@ -297,7 +295,7 @@ export class Figure {
    * Scaled from the floor under the hips, so the feet stay planted.
    */
   breathe(time, theta) {
-    if (this.stretch.view === 'top' || calm()) { this.body.removeAttribute('transform'); return; }
+    if (this.stretch.view === 'top') { this.body.removeAttribute('transform'); return; }
     const b = this.stretch.dynamic ? (steps(this.stretch) ? 1 : -1) * Math.cos(2 * theta) * 0.022 : Math.sin((time / 3.6) * Math.PI * 2) * 0.012;
     const x = this.hipX.toFixed(1);
     this.body.setAttribute('transform', `translate(${x} 182) scale(${(1 - b * 0.6).toFixed(4)} ${(1 + b).toFixed(4)}) translate(-${x} -182)`);

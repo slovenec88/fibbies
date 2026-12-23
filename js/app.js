@@ -170,7 +170,7 @@ function show(name) {
     else if (name !== 'player') window.scrollTo(0, 0);
     updateThemeColor();
   };
-  if (document.startViewTransition && currentView && currentView !== name && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (document.startViewTransition && currentView && currentView !== name) {
     const vt = document.startViewTransition(swap);
     vt.ready?.catch(() => {});
     vt.finished?.catch(() => {});
@@ -295,7 +295,6 @@ let xFmt = null;
 const fmtX = (x) => (xFmt ||= new Intl.NumberFormat(numLocale(), { maximumFractionDigits: 2 })).format(x);
 onLangChange(() => { xFmt = null; });
 const BONUS_SEEN = 'fibbies.bonus-seen';
-const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Categories already celebrated today. */
 function bonusSeen() {
   const v = readJSON(BONUS_SEEN, null);
@@ -303,7 +302,7 @@ function bonusSeen() {
 }
 const freshCats = (done, seen) => [...done].filter((c) => !seen.has(c) && QUESTS.some((q) => q.cat === c));
 /** True while a tile done since the home screen was last seen waits to light up in front of you. */
-const celebrating = (done, cat) => !reduceMotion() && freshCats(done, bonusSeen()).includes(cat);
+const celebrating = (done, cat) => freshCats(done, bonusSeen()).includes(cat);
 let bonusTimer = 0;
 function celebrateBonus(done) {
   clearTimeout(bonusTimer); // the card was redrawn: only the latest one celebrates
@@ -316,7 +315,6 @@ function celebrateBonus(done) {
     const fresh = freshCats(done, seen);
     if (!fresh.length) return;
     writeJSON(BONUS_SEEN, { day, cats: [...done] });
-    if (reduceMotion()) return;
     const order = [...done].filter((c) => QUESTS.some((q) => q.cat === c));
     const box = $('.quests');
     if (!box) return;
@@ -362,10 +360,10 @@ function renderCollection() {
 }
 
 // Every 25-50 s, one Fibbie friend on the home screen rolls a 360: just one at a time, only while
-// the home screen is in view, and never with reduced motion. Merge-ready ones keep their ring still.
+// the home screen is in view. Merge-ready ones keep their ring still.
 (function twirlSomeone() {
   setTimeout(() => {
-    if (currentView === 'home' && !document.hidden && !reduceMotion()) {
+    if (currentView === 'home' && !document.hidden) {
       // The roll is on a wrapper, so the critter's own bobbing is never restarted (that made it jump).
       const all = [...document.querySelectorAll('.col-item.owned:not(.can-merge) .col-spin')];
       const c = all[Math.floor(Math.random() * all.length)];
@@ -455,7 +453,7 @@ function hopLater(ms) {
   hopTimer = setTimeout(() => {
     if (!fibSheet.open) return;
     const c = $('#fib-body .fs-critter');
-    if (c && !merging && !document.hidden && !reduceMotion()) {
+    if (c && !merging && !document.hidden) {
       c.classList.add('hop');
       // (the critter's own "born" pop also ends here, bubbling up, so wait for the hop itself)
       c.addEventListener('animationend', function done(e) { if (e.animationName === 'fs-hop') { c.classList.remove('hop'); c.removeEventListener('animationend', done); } });
@@ -715,8 +713,7 @@ $('#progress-card').addEventListener('click', (e) => {
   const strength = q.dataset.cat === 'strength';
   if (strength) setFocus('all'); else setCat(q.dataset.cat);
   const chips = strength ? $('#strength-title') : $('#stretching-title');
-  const smooth = reduceMotion() ? 'auto' : 'smooth';
-  chips.scrollIntoView({ behavior: smooth, block: 'start' });
+  chips.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const row = strength ? $('#chips-strength') : $('#chips');
   const chip = row.querySelector('[aria-selected="true"]');
   if (chip) row.scrollLeft = chip.offsetLeft - 16;
@@ -797,7 +794,6 @@ function renderDetail(r) {
 
 const movePreview = $('#sheet-move');
 const movePreviewFig = $('#move-preview-fig');
-const movePreviewPlay = $('#move-preview-play');
 const movePreviewClose = $('#move-preview-close');
 let movePreviewAnimation;
 function openMovePreview(id, hue) {
@@ -808,15 +804,10 @@ function openMovePreview(id, hue) {
   const figure = new Figure(stretch);
   movePreviewFig.replaceChildren(figure.svg);
   animated.delete(movePreviewAnimation);
-  movePreviewPlay.hidden = !reduceMotion();
-  movePreviewAnimation = animate(figure, { paused: () => !movePreviewPlay.hidden || !movePreview.open });
+  movePreviewAnimation = animate(figure, { paused: () => !movePreview.open });
   movePreview.scrollTop = 0;
   movePreview.showModal();
 }
-movePreviewPlay.onclick = () => {
-  movePreviewPlay.hidden = true;
-  movePreviewClose.focus();
-};
 movePreviewClose.onclick = () => movePreview.close();
 movePreview.addEventListener('close', () => {
   if (movePreview.open) return;
@@ -1074,7 +1065,7 @@ function renderDone() {
     const rw = res.reward;
     const left = rw.kindsLeft.map((c) => catOf(c).label).join(', ');
     v.innerHTML = `
-      <div class="reward" data-tier="0"><div class="rw-inner rw-nochest rw-earned${reduceMotion() ? '' : ' waiting'}">
+      <div class="reward" data-tier="0"><div class="rw-inner rw-nochest rw-earned waiting">
         <div class="rw-knot-box">
           <button class="rw-knot" aria-label="${esc(t('tapKnot'))}">${KNOT_SVG}</button>
           <span aria-hidden="true" class="ms filled rw-done-icon">check_circle</span>
@@ -1139,10 +1130,9 @@ function loosenKnot(v, total) {
   const wrap = v.querySelector('.reward');
   const box = v.querySelector('.rw-earned');
   const knot = v.querySelector('.rw-knot');
-  if (reduceMotion()) { box.classList.add('open'); return; }
   box.classList.add('waiting');
   wrap.classList.add('ready'); // the same tap line as a chest: "Loosen the knot!", then a dot per tap
-  const fxs = createFx(wrap, { colors: ['#ff5d73', '#ffd166'], reduce: false });
+  const fxs = createFx(wrap, { colors: ['#ff5d73', '#ffd166'] });
   const timers = [];
   rewardPlayer = { stop() { timers.forEach(clearTimeout); fxs.stop(); } };
   const centre = () => { const r = knot.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
