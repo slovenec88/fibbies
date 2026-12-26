@@ -38,6 +38,35 @@ async function run(browser) {
   assert.equal(await page.isVisible('#dlg-backup'), false);
   assert.match(await page.innerText('#set-backup-copy small'), /napredka/);
 
+  await page.evaluate(() => {
+    localStorage.setItem('limber.profile', '{"xp":500}');
+    localStorage.setItem('limber.flex', '{');
+  });
+  await click('#set-backup-copy');
+  assert.match(await page.innerText('#set-backup-copy small'), /poškodovan/i);
+  assert.equal((await stored('limber.profile')).xp, 500);
+  await page.evaluate(() => {
+    localStorage.removeItem('limber.profile');
+    localStorage.removeItem('limber.flex');
+  });
+
+  await fail('limber.settings');
+  await click('#set-scale [data-v="0.8"]');
+  await page.waitForSelector('#sheet-settings #set-error:visible');
+  assert.ok(await page.locator('#set-error').evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === el;
+  }));
+  assert.equal(await page.getAttribute('#set-scale [aria-checked=true]', 'data-v'), '1');
+  await click('#set-voice');
+  assert.equal(await page.isChecked('#set-voice'), true);
+  await click('#set-lang [lang=en]');
+  assert.equal(await page.getAttribute('html', 'lang'), 'sl');
+  await page.evaluate(() => window.recover());
+  await click('#set-scale [data-v="0.8"]');
+  assert.equal(await page.isVisible('#set-error'), false);
+  assert.equal((await stored('limber.settings')).scale, 0.8);
+
   const broken = 'FIBBIES1:' + btoa(JSON.stringify({ v: 1, data: { 'limber.profile': '{"xp":5,"fibs":[null]}' } }));
   await click('#set-backup-restore');
   await page.fill('#backup-text', broken);
@@ -58,7 +87,6 @@ async function run(browser) {
   assert.match(await page.innerText('#set-scale-note'), /longest/i);
   await click('#set-scale [data-v="1"]');
   await other.waitForSelector('#set-scale [data-v="1"][aria-checked=true]');
-  await other.close();
   await click('#set-close');
 
   await click('#flex-card');
@@ -73,6 +101,14 @@ async function run(browser) {
   await click('#flex-close');
 
   await page.evaluate(() => { location.hash = '#/r/top5-before'; });
+  const duration = '.detail-stats .stat-pill:first-child';
+  assert.match(await page.innerText(duration), /5:10/);
+  await other.click('#set-scale [data-v="0.8"]');
+  await page.waitForSelector(duration + ':has-text("4:16")');
+  assert.match(await page.innerText('#dt-start'), /4 min/);
+  await other.click('#set-scale [data-v="1"]');
+  await page.waitForSelector(duration + ':has-text("5:10")');
+  await other.close();
   await click('#dt-start');
   await click('#pl-play');
   await click('#pl-sound');
@@ -82,6 +118,8 @@ async function run(browser) {
   await click('#set-scale [data-v="1"]');
   assert.equal(await page.isVisible('#set-scale-next'), false);
   await click('#set-close');
+  const finished = await page.evaluate(() => new Date(2026, 11, 26, 1, 59).getTime());
+  await page.clock.setFixedTime(new Date(finished));
   await fail('limber.profile');
   await page.evaluate(async () => {
     const { Session } = await import('/js/session.js');
@@ -92,9 +130,17 @@ async function run(browser) {
   await page.waitForSelector('#dlg-save[open]');
   assert.equal(await stored('limber.history'), null);
   assert.equal(await stored('limber.profile'), null);
+  await page.clock.setFixedTime(new Date(finished + 120000));
+  await page.goBack();
+  await page.waitForURL('**/#/play/top5-before');
   await retry();
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('limber.profile'))?.chests === 1);
-  assert.equal((await stored('limber.history')).length, 1);
+  const history = await stored('limber.history');
+  assert.equal(history.length, 1);
+  assert.equal(history[0].day, '2026-12-25');
+  assert.equal(history[0].at, finished);
+  await page.waitForURL('**/#/done/top5-before');
+  await page.waitForSelector('#view-done:visible');
 
   await page.evaluate(() => {
     const p = JSON.parse(localStorage.getItem('limber.profile'));
@@ -116,7 +162,7 @@ async function run(browser) {
   }));
   assert.equal((await stored('limber.profile')).fibs.length, 1);
   assert.deepEqual(errors, []);
-  console.log('Passed: empty export, two tabs, flexibility, session notice, reward and merge retries');
+  console.log('Passed: empty and damaged exports, settings failures, two-tab duration, flexibility, session notice, retry across 02:00 and Back, merge retry');
 }
 
 (async () => {

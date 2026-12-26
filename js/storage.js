@@ -75,7 +75,7 @@ export function snapshotProgress() {
 /** Replaces all progress keys with `data` (device keys are left alone). All or nothing: if a write
  *  fails, the previous progress is put back and the error is rethrown. */
 export function replaceProgress(data) {
-  if (!validProgress(data)) throw new Error('Invalid progress');
+  if (progressState(data) !== 'valid') throw new Error('Invalid progress');
   const before = snapshotProgress();
   try {
     for (const [k, v] of Object.entries(data)) if (synced(k) && typeof v === 'string') localStorage.setItem(k, v);
@@ -137,23 +137,26 @@ function validFlex(e) {
 }
 
 // A profile is optional before the first reward. Check every section before replacing anything.
-function validProgress(data) {
+// Empty and damaged saves both block restore but need different export messages.
+function progressState(data) {
   try {
-    if (!record(data) || Object.values(data).some(v => typeof v !== 'string')) return false;
+    if (!record(data) || Object.values(data).some(v => typeof v !== 'string')) return 'invalid';
     const history = JSON.parse(data['limber.history'] ?? '[]');
     const flex = JSON.parse(data['limber.flex'] ?? '[]');
-    if (!Array.isArray(history) || !history.every(e => dated(e)
+    if (!Array.isArray(history) || !history.every(e => dated(e) && ('secs' in e || 'ratio' in e)
       && (!('ratio' in e) || (Number.isFinite(e.ratio) && e.ratio >= 0 && e.ratio <= 1))
-      && (!('secs' in e) || count(e.secs)) && (!('cat' in e) || typeof e.cat === 'string'))) return false;
-    if (!Array.isArray(flex) || !flex.every(validFlex)) return false;
-    if ('limber.profile' in data) return validProfile(JSON.parse(data['limber.profile']));
-    return history.length + flex.length > 0;
-  } catch { return false; }
+      && (!('secs' in e) || count(e.secs)) && (!('cat' in e) || typeof e.cat === 'string'))) return 'invalid';
+    if (!Array.isArray(flex) || !flex.every(validFlex)) return 'invalid';
+    if ('limber.profile' in data) return validProfile(JSON.parse(data['limber.profile'])) ? 'valid' : 'invalid';
+    return history.length + flex.length > 0 ? 'valid' : 'empty';
+  } catch { return 'invalid'; }
 }
 
 export function makeBackupCode() {
   const data = snapshotProgress();
-  if (!validProgress(data)) return null;
+  const state = progressState(data);
+  if (state === 'empty') return null;
+  if (state === 'invalid') throw new SyntaxError('Invalid progress');
   return TAG + toB64(JSON.stringify({ v: 1, at: Date.now(), data }));
 }
 
@@ -171,6 +174,6 @@ export function readBackupCode(text) {
       if (typeof v !== 'string') return null;
       data[k] = v;
     }
-    return validProgress(data) ? { at: Number(obj.at) || 0, data } : null;
+    return progressState(data) === 'valid' ? { at: Number(obj.at) || 0, data } : null;
   } catch { return null; }
 }

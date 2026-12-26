@@ -281,6 +281,8 @@ export const UI = {
   saveFailed: "Dein Fortschritt konnte nicht gespeichert werden: Der Speicher ist voll oder gesperrt.",
   backupSection: "Dein Fortschritt",
   backupCopy: "Sicherungscode kopieren",
+  settingsFailed: "Speichern fehlgeschlagen. Die bisherige Einstellung bleibt aktiv.",
+  backupDamaged: "Einige Daten sind beschädigt. Keine Sicherung erstellt.",
   backupUnavailable: "Noch kein Fortschritt zum Sichern.",
   backupCopySub: "Bewahre ihn in einer Notiz oder E-Mail an dich auf",
   backupCopied: "Sicherungscode kopiert. Füge ihn an einem sicheren Ort ein.",

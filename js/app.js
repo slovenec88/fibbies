@@ -34,7 +34,6 @@ for (const k of ['sound', 'haptics', 'mode', 'hue']) delete settings[k];
 const HISTORY_MAX = 3000;
 const readLog = () => { const v = readJSON('limber.history', []); return Array.isArray(v) ? v.filter((h) => h && typeof h.day === 'string') : []; };
 let log = readLog();
-const saveSettings = () => writeJSON('limber.settings', settings);
 
 function applySettings() {
   voiceGuide.enabled = settings.voice;
@@ -116,10 +115,10 @@ function animate(fig, opts = {}) {
   return a;
 }
 
-function streak() {
+function streak(at = Date.now()) {
   const days = new Set(log.filter(counts).map((h) => h.day));
   let n = 0;
-  const d = new Date();
+  const d = new Date(at);
   if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);
   while (days.has(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
   return n;
@@ -1030,14 +1029,14 @@ document.addEventListener('keydown', (e) => {
 let lastResult = null;
 let doneTimer = null;
 let rewardPlayer = null;
-function finish(s) {
+function finish(s, at = Date.now()) {
   log = readLog(); // re-read, so another open copy of the app (tab, installed app) can't be overwritten
   const secs = Math.round(Math.min(s.activeSeconds(), s.total)); // going back over moves doesn't add time
-  const day = dayKey();
+  const day = dayKey(new Date(at));
   const ratio = Math.max(0, Math.min(1, s.activeSeconds() / Math.max(1, s.total * 0.9)));
   const priorToday = todaysCats(log, day);
   const firstToday = !log.some((h) => h.day === day && counts(h));
-  const entry = { day, id: s.routine.id, cat: s.routine.cat, secs, ratio, at: Date.now() };
+  const entry = { day, id: s.routine.id, cat: s.routine.cat, secs, ratio, at };
   log.push(entry);
   log = log.slice(-HISTORY_MAX);
   const profile = loadProfile();
@@ -1045,13 +1044,13 @@ function finish(s) {
     routine: s.routine,
     holdSecs: s.moves.reduce((acc, m) => acc + m.secs, 0),
     ratio, secs, skips: s.skips, scale: s.scale, priorToday, firstToday,
-    streak: streak(), profile,
+    streak: streak(at), profile,
   });
   if (reward) applyReward(profile, reward);
   if (!saveSession(log, reward ? profile : null)) {
     log = readLog();
     wakeLock.off();
-    return retrySave(() => finish(s), leavePlayer);
+    return retrySave(() => finish(s, at), leavePlayer);
   }
   lastResult = { routine: s.routine, secs, moves: moveCount(s.routine), reward, shown: false };
   wakeLock.off();
@@ -1209,6 +1208,18 @@ function loosenKnot(v, total) {
 
 // ---------- Settings sheet ----------
 const sheet = $('#sheet-settings');
+const settingsError = $('#set-error');
+function saveSetting(key, value) {
+  if (!writeJSON('limber.settings', { ...settings, [key]: value })) {
+    syncSettings();
+    settingsError.hidden = false;
+    revealChange(settingsError);
+    return false;
+  }
+  settingsError.hidden = true;
+  settings[key] = value;
+  return true;
+}
 function syncSettings() {
   $('#set-voice').checked = settings.voice;
   syncSeg('#set-scale', String(settings.scale));
@@ -1216,6 +1227,7 @@ function syncSettings() {
   setScaleNote();
 }
 function openSettings() {
+  settingsError.hidden = true;
   $('#set-lang').innerHTML = LANGS.map((l) => `<button class="m3-item ripple" data-v="${l.id}" role="radio" lang="${l.id}"><span class="li-text"><b>${l.label}</b></span><span class="m3-radio" aria-hidden="true"></span></button>`).join('');
   syncSettings();
   checkVoice();
@@ -1256,7 +1268,7 @@ async function checkVoice() {
 $('#set-lang-install').onclick = () => native.openTtsInstall();
 $('#set-lang').onclick = (e) => {
   const b = e.target.closest('button'); if (!b || b.dataset.v === settings.lang) return;
-  settings.lang = b.dataset.v; saveSettings();
+  if (!saveSetting('lang', b.dataset.v)) return;
   syncSeg('#set-lang', b.dataset.v);
   setLang(b.dataset.v);
 };
@@ -1282,15 +1294,15 @@ sheet.addEventListener('close', () => {
   else if (currentView === 'detail') route();
 });
 $('#set-voice').onchange = (e) => {
-  settings.voice = e.target.checked; saveSettings(); applySettings();
+  if (!saveSetting('voice', e.target.checked)) return;
+  applySettings();
   if (settings.voice) { unlockAudio(); voiceGuide.say(t('say.voiceOn')); } else voiceGuide.stop();
 };
 $('#set-scale').onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const previous = $('#set-scale [aria-checked="true"]');
   if (previous === b) return;
-  settings.scale = b.dataset.v === 'flex' ? 'flex' : Number(b.dataset.v);
-  saveSettings();
+  if (!saveSetting('scale', b.dataset.v === 'flex' ? 'flex' : Number(b.dataset.v))) return;
   syncSeg('#set-scale', b.dataset.v);
   // Slide only the fill. Translated labels give each segment a different width.
   if (previous && window.KeyframeEffect && 'pseudoElement' in KeyframeEffect.prototype) {
@@ -1334,6 +1346,11 @@ function route() {
   const hash = location.hash || '#/';
   const [, view, id] = hash.split('/');
 
+  // Back must not detach a pending save from its player and reward screen.
+  if (currentView === 'player' && session?.finished && saveDialog.open) {
+    window.history.pushState({ d: depth() + 1 }, '', `#/play/${session.routine.id}`);
+    return;
+  }
   // Leaving a running session via the back button: confirm first.
   if (currentView === 'player' && session && !session.finished && view !== 'play' && !allowLeave) {
     window.history.pushState({ d: depth() + 1 }, '', `#/play/${session.routine.id}`);
@@ -1488,6 +1505,7 @@ window.addEventListener('storage', (e) => {
     applySettings();
     if (settings.lang && settings.lang !== getLang()) setLang(settings.lang);
     if (sheet.open) syncSettings();
+    else if (currentView === 'detail') renderDetail(routineById(location.hash.split('/')[2]));
     setSoundIcon();
   }
   if (!session && currentView === 'home' && !document.querySelector('dialog[open]')) renderHome();
@@ -1503,14 +1521,16 @@ function retrySave(retry, cancel) {
   saveDialog.showModal();
 }
 onSaveFail(() => queueMicrotask(() => {
-  if (!saveDialog.open) snackbar(t('saveFailed'));
+  if (!saveDialog.open && !sheet.open) snackbar(t('saveFailed'));
 }));
 
 // Backup code: copy all progress as text, or restore it on this phone.
 const dlgBackup = $('#dlg-backup');
 $('#set-backup-copy').onclick = async () => {
   let code;
-  try { code = makeBackupCode(); } catch { return backupNote(t('saveFailed')); }
+  try { code = makeBackupCode(); } catch (error) {
+    return backupNote(t(error instanceof SyntaxError ? 'backupDamaged' : 'saveFailed'));
+  }
   if (!code) return backupNote(t('backupUnavailable'));
   let copied = false;
   try { await navigator.clipboard.writeText(code); copied = true; } catch { /* fall back to showing it */ }

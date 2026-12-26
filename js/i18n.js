@@ -325,6 +325,8 @@ const EN = {
   saveFailed: "Couldn't save your progress: the phone's storage is full or blocked.",
   backupSection: "Your progress",
   backupCopy: "Copy backup code",
+  settingsFailed: "Could not save this setting. The previous value is still in use.",
+  backupDamaged: "Some saved data is damaged. No backup was created.",
   backupUnavailable: "No progress to back up yet.",
   backupCopySub: "Keep it in a note or an email to yourself",
   backupCopied: "Backup code copied. Paste it somewhere safe.",
