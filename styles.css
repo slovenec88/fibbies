@@ -211,6 +211,15 @@ h1, h2, h3, p { margin: 0; }
 }
 .fab-ext .ms { font-size: 28px; }
 
+/* Keep touch targets in place while their contents respond. */
+:is(.icon-btn, .btn, .fab-ext, .qs, .move-row, .play-btn) .ms,
+:is(.col-item, .al-cell) .critter { transition: scale .15s ease-out; }
+:is(.icon-btn, .btn, .fab-ext, .qs, .move-row, .play-btn):active .ms,
+:is(button.col-item, button.al-cell):active .critter { scale: .88; }
+:is(.icon-btn.big, .fab-ext, .qs-play, .mr-thumb) { transition: border-radius .2s cubic-bezier(.2,0,0,1); }
+.icon-btn.big:active, .fab-ext:active { border-radius: 32px; }
+.qs:active .qs-play, .move-row:active .mr-thumb { border-radius: 50%; }
+
 /* ========= Chips ========= */
 .chips {
   display: flex; gap: 8px; overflow-x: auto; margin: 28px -16px 14px; padding: 2px 16px; scroll-margin-top: 12px;
@@ -486,18 +495,18 @@ html:has(dialog[open]) { overflow: hidden; }
 .switch:checked:active::after { transform: translateX(20px) scale(1.12); }
 
 /* Segmented button */
-.segmented { display: flex; border: 1px solid var(--outline); border-radius: 999px; overflow: hidden; }
-.segmented button { min-width: 0; padding: 0 6px; }
+.segmented { display: flex; isolation: isolate; border: 1px solid var(--outline); border-radius: 999px; overflow: hidden; }
 .segmented button {
-  flex: 1; height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  font-weight: 500; font-size: 14px; border-right: 1px solid var(--outline); color: var(--on-surface);
-  transition: background .2s;
+  position: relative; flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 4px; white-space: nowrap;
+  font-weight: 500; font-size: 13.5px; letter-spacing: 0; border-right: 1px solid var(--outline); color: var(--on-surface);
+  transition: color .15s ease-out;
 }
 .segmented button:last-child { border-right: 0; }
-.segmented button .ms { font-size: 18px; }
-.segmented button[aria-checked="true"] { background: var(--secondary-container); color: var(--on-secondary-container); }
-.segmented button[aria-checked="true"] .ms { display: none; }
-.segmented button[aria-checked="true"]::before { content: 'check' / ''; font-family: 'Material Symbols Rounded'; font-size: 18px; line-height: 1; }
+.segmented button[aria-checked="true"] { color: var(--on-secondary-container); }
+.segmented button[aria-checked="true"]::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: var(--secondary-container); transform-origin: left center;
+}
+#set-scale-note { overflow: hidden; }
 
 .dialog {
   border: 0; border-radius: 28px; padding: 24px; max-width: min(340px, calc(100vw - 48px));
@@ -1126,8 +1135,8 @@ html.native, html.native body { overscroll-behavior: none; }
 .fo i { font-style: normal; width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700;
   background: var(--surface-container-highest); color: var(--on-surface-variant); }
 .fo[aria-checked="true"] { border-color: var(--primary); background: var(--primary-container); color: var(--on-primary-container); font-weight: 600; }
-.fo[aria-checked="true"] i { background: var(--primary); color: var(--on-primary); }
-.flex-save { width: 100%; height: 52px; margin-top: 22px; }
+.fo[aria-checked="true"] i { border-radius: 6px; background: var(--primary); color: var(--on-primary); }
+.flex-save { transition: opacity .15s ease-out; width: 100%; height: 52px; margin-top: 22px; }
 .flex-save[aria-disabled="true"] { opacity: .5; }
 .flex-need { text-align: center; font-size: 13px; font-weight: 600; margin-top: 8px; color: var(--on-surface); }
 .fx-score { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
@@ -1142,7 +1151,7 @@ html.native, html.native body { overscroll-behavior: none; }
 .fo2-lab { font-size: 14px; line-height: 1.3; }
 .fs { height: 36px; border-radius: 12px; font-size: 13px; font-weight: 700; background: var(--surface-container-highest); color: var(--on-surface-variant);
   border: 1.5px solid transparent; position: relative; overflow: hidden; }
-.fs[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.fs[aria-pressed="true"] { border-radius: 18px; background: var(--primary); color: var(--on-primary); }
 .flex-tight { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-size: 13px; line-height: 1.4; font-weight: 600; }
 .flex-tight .ms { color: var(--primary); font-size: 20px; }
 /* Safety note */
@@ -1263,6 +1272,17 @@ dialog.merge-fx::backdrop { background: #07040f; animation: fade .3s both; }
 
 /* ---------- Settings: Material You grouped lists (Android settings style) ---------- */
 .settings-sheet { background: var(--surface-container); }
+.settings-sheet[open] .m3-group { animation: group-in .24s cubic-bezier(.2,0,0,1) .06s backwards; }
+.settings-sheet[open] #sec-hold + .m3-group { animation-delay: .1s; }
+.settings-sheet[open] #set-lang { animation-delay: .14s; }
+@keyframes group-in { from { opacity: .65; transform: translateY(8px); } }
+.m3-lead, #set-lang .m3-item, .fo, .fo i, .fs {
+  transition: background-color .15s ease-out, color .15s ease-out, border-radius .2s cubic-bezier(.2,0,0,1);
+}
+.m3-item:has(.switch:not(:checked)) .m3-lead {
+  border-radius: 12px; background: var(--surface-container-highest); color: var(--on-surface-variant);
+}
+#set-lang [aria-checked="true"] { background: var(--secondary-container); color: var(--on-secondary-container); }
 .settings-sheet .sheet-title { font-family: var(--font-display); font-size: 30px; font-weight: 600; letter-spacing: -.01em; margin: 0 4px 4px; }
 .m3-section { font-size: 14px; font-weight: 600; color: var(--primary); margin: 22px 16px 8px; letter-spacing: .01em; }
 .m3-group { display: grid; gap: 2px; }
@@ -1301,8 +1321,6 @@ a.m3-item { text-decoration: none; }
 .stars .ms { font-size: 1.15em; vertical-align: -.15em; margin-right: 1px; }
 .mx-stars i { margin: 0 3px; }
 .mx-stars .ms { font-size: 1em; }
-#set-scale button { flex: 1 1 auto; padding: 0 4px; font-size: 13.5px; letter-spacing: 0; white-space: nowrap; }
-#set-scale button[aria-checked="true"]::before { content: none; }
 
 /* Flexibility check answers: same grouped-list look as settings */
 .ft-opts { gap: 2px; }

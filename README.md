@@ -53,7 +53,7 @@ Find original Fibbies and wild ones with different shapes, colors, and faces. Th
 
 ## The code
 
-See [DEVELOPING.md](DEVELOPING.md) to run Fibbies locally, [RANKINGS.md](RANKINGS.md) for the stretch rankings, and [GitHub Issues](https://github.com/slovenec88/fibbies/issues) to report a problem or share an idea.
+See [DEVELOPING.md](DEVELOPING.md) to run Fibbies locally and follow the [UI motion guidelines](DEVELOPING.md#motion-in-every-ui-change). See [RANKINGS.md](RANKINGS.md) for the stretch rankings and [GitHub Issues](https://github.com/slovenec88/fibbies/issues) to report a problem or share an idea.
 
 Fibbies was created by **Davor Val Vega**. It's free and open source under the [GNU Affero General Public License v3.0 only](LICENSE). You may use, change and share it, but any copy or changed version must stay open source under the same licence, including versions run as a website, and must keep this credit (see [NOTICE](NOTICE)).
 
