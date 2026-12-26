@@ -42,7 +42,7 @@
       g.appendChild(c);
       figs.push(f);
     }
-    if (t >= 0) figs.forEach((f) => f.draw(t, Math.PI * 2 * t));
+    if (t >= 0) figs.forEach((f) => f.animate(t * (f.stretch.period || 6)));
     else {
       const start = performance.now();
       const loop = (ts) => { figs.forEach((f) => f.animate((ts - start) / 1000)); requestAnimationFrame(loop); };

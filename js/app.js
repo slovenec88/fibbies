@@ -132,6 +132,11 @@ function snackbar(msg) {
   snackbar.t = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
+// Keep the surrounding controls still when content changes in place.
+function revealChange(el) {
+  el.animate([{ opacity: .45, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
+}
+
 // ---------- Ripple ----------
 document.addEventListener('pointerdown', (e) => {
   const host = e.target.closest('.ripple');
@@ -217,7 +222,8 @@ function renderHome() {
   $('#chips-strength').setAttribute('aria-label', sc.label);
   $('#chips-strength').innerHTML = FOCUS.map((f) => chipHTML('focus', f.id, f.id === activeFocus, f.icon, t(`focus.${f.id}`))).join('');
 
-  renderList();
+  renderStretching();
+  renderStrength();
 }
 
 /** Days with a session this week (Monday first). */
@@ -586,7 +592,11 @@ function renderFlex() {
     const hit = e.target.closest('.fc-hit');
     if (!hit) return;
     const p = pts[Number(hit.dataset.i)];
-    $('#flex-read').textContent = `${fmtDay(p.day, { day: 'numeric', month: 'long', year: 'numeric' })}: ${scoreOf(p)} / 100`;
+    const readout = $('#flex-read');
+    const text = `${fmtDay(p.day, { day: 'numeric', month: 'long', year: 'numeric' })}: ${scoreOf(p)} / 100`;
+    if (readout.textContent === text) return;
+    readout.textContent = text;
+    revealChange(readout);
   });
 }
 function openFlex() {
@@ -655,20 +665,23 @@ function routineCard(r) {
   b.querySelector('.rc-thumb').appendChild(staticFig(heroStretch(r), 0.6));
   return b;
 }
-function renderList() {
-  // The Top routines already have their quick starts above, so today's picks come from the rest.
+function renderStretching() {
+  // The Top routines already have quick starts. Favour kinds that still give a chest today.
   const stretching = ROUTINES.filter((r) => r.cat !== 'strength');
-  const strength = ROUTINES.filter((r) => r.cat === 'strength');
-  // Today's picks favour kinds that still give a chest today (not Quick, not done yet).
   const doneToday = todaysCats(log, dayKey());
   const fresh = stretching.filter((r) => !r.top && QUESTS.some((q) => q.cat === r.cat) && !doneToday.has(r.cat));
   const pool = fresh.length >= FEATURED ? fresh : stretching.filter((r) => !r.top && r.cat !== 'quick');
-  const s1 = activeCat ? stretching.filter((r) => activeCat === 'all' || r.cat === activeCat) : picksForToday(pool, 'stretch');
-  const s2 = activeFocus ? strength.filter((r) => activeFocus === 'all' || r.focus === activeFocus) : picksForToday(strength.filter((r) => !r.top), 'strength');
-  $('#routine-list').replaceChildren(...s1.map(routineCard));
-  $('#routine-list-strength').replaceChildren(...s2.map(routineCard));
-  $('#routine-list').dataset.featured = String(!activeCat);
-  $('#routine-list-strength').dataset.featured = String(!activeFocus);
+  const items = activeCat ? stretching.filter((r) => activeCat === 'all' || r.cat === activeCat) : picksForToday(pool, 'stretch');
+  const list = $('#routine-list');
+  list.replaceChildren(...items.map(routineCard));
+  list.dataset.featured = String(!activeCat);
+}
+function renderStrength() {
+  const strength = ROUTINES.filter((r) => r.cat === 'strength');
+  const items = activeFocus ? strength.filter((r) => activeFocus === 'all' || r.focus === activeFocus) : picksForToday(strength.filter((r) => !r.top), 'strength');
+  const list = $('#routine-list-strength');
+  list.replaceChildren(...items.map(routineCard));
+  list.dataset.featured = String(!activeFocus);
 }
 
 function markChips(box, key, value, iconOf) {
@@ -681,12 +694,14 @@ function markChips(box, key, value, iconOf) {
 function setCat(cat) {
   activeCat = cat;
   markChips($('#chips'), 'cat', activeCat, (id) => catOf(id).icon);
-  renderList();
+  renderStretching();
+  revealChange($('#routine-list'));
 }
 function setFocus(focus) {
   activeFocus = focus;
   markChips($('#chips-strength'), 'focus', activeFocus, (id) => FOCUS.find((f) => f.id === id).icon);
-  renderList();
+  renderStrength();
+  revealChange($('#routine-list-strength'));
 }
 $('#chips').addEventListener('click', (e) => {
   const c = e.target.closest('[data-cat]');
@@ -861,8 +876,12 @@ function renderStep(s) {
   pl.dataset.kind = st.kind;
   const move = st.kind === 'hold' ? st.move : st.next;
   const stretch = move.stretch;
-  stageFig.set(stretch, move.side === 'R');
-  stageAnim.time = 0;
+  // Keep the preview moving through the countdown into the same exercise.
+  const mirror = move.side === 'R';
+  if (stageFig.stretch !== stretch || stageFig.mirror !== mirror) {
+    stageFig.set(stretch, mirror);
+    stageAnim.time = 0;
+  }
   const badge = $('#pl-badge');
   if (st.kind === 'prep') badge.textContent = t('getReady');
   else if (st.kind === 'rest') badge.textContent = st.breather ? `${t('restBadge')} · ${st.secs}${t('sec')}` : t(st.switchSides ? 'switchSides' : 'upNext');
@@ -896,8 +915,7 @@ function renderStep(s) {
   const segs = $('#pl-segments').children;
   const curIdx = st.kind === 'hold' ? st.index : s.moves.indexOf(st.next);
   for (let k = 0; k < segs.length; k++) {
-    segs[k].classList.toggle('done', k < curIdx);
-    if (k >= curIdx) segs[k].firstChild.style.width = '0';
+    segs[k].firstChild.style.width = k < curIdx ? '100%' : '0';
   }
   renderTick(s);
 }
@@ -916,7 +934,10 @@ function renderTick(s) {
     const cues = st.move.stretch.cues;
     const ci = Math.min(cues.length - 1, Math.floor(((1 - frac) * cues.length)));
     const cueEl = $('#pl-cue');
-    if (cueEl.textContent !== cues[ci]) cueEl.textContent = cues[ci];
+    if (cueEl.textContent !== cues[ci]) {
+      cueEl.textContent = cues[ci];
+      revealChange(cueEl);
+    }
   }
 }
 
@@ -1011,11 +1032,12 @@ function finish(s) {
   const ratio = Math.max(0, Math.min(1, s.activeSeconds() / Math.max(1, s.total * 0.9)));
   const priorToday = todaysCats(log, day);
   const firstToday = !log.some((h) => h.day === day && counts(h));
-  log.push({ day, id: s.routine.id, cat: s.routine.cat, secs, ratio: Math.round(ratio * 100) / 100, at: Date.now() });
+  const entry = { day, id: s.routine.id, cat: s.routine.cat, secs, ratio, at: Date.now() };
+  log.push(entry);
   log = log.slice(-HISTORY_MAX);
   writeJSON('limber.history', log);
   const profile = loadProfile();
-  const reward = ratio < 0.5 && secs <= LONG_SECS ? null : computeReward({
+  const reward = !counts(entry) && secs <= LONG_SECS ? null : computeReward({
     routine: s.routine,
     holdSecs: s.moves.reduce((acc, m) => acc + m.secs, 0),
     ratio, secs, skips: s.skips, scale: s.scale, priorToday, firstToday,
@@ -1192,7 +1214,17 @@ function openSettings() {
 }
 function setScaleNote() {
   const k = ['0.8', '1', '1.25', 'flex'].includes(String(settings.scale)) ? String(settings.scale) : '1';
-  $('#set-scale-note').textContent = t(`scale.${k}`);
+  const note = $('#set-scale-note');
+  const text = t(`scale.${k}`);
+  if (note.textContent === text) return;
+  const from = note.offsetHeight;
+  note.getAnimations().forEach(a => a.cancel());
+  note.textContent = text;
+  if (from) {
+    revealChange(note);
+    const to = note.offsetHeight;
+    if (from !== to) note.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 180, easing: 'ease-out' });
+  }
 }
 // Show a hint (and on Android an install button) when the device has no voice for the language.
 let voiceCheck = 0;
@@ -1240,7 +1272,19 @@ $('#set-voice').onchange = (e) => {
 };
 $('#set-scale').onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  settings.scale = b.dataset.v === 'flex' ? 'flex' : Number(b.dataset.v); saveSettings(); syncSeg('#set-scale', b.dataset.v);
+  const previous = $('#set-scale [aria-checked="true"]');
+  if (previous === b) return;
+  settings.scale = b.dataset.v === 'flex' ? 'flex' : Number(b.dataset.v);
+  saveSettings();
+  syncSeg('#set-scale', b.dataset.v);
+  // Slide only the fill. Translated labels give each segment a different width.
+  if (previous && window.KeyframeEffect && 'pseudoElement' in KeyframeEffect.prototype) {
+    previous.getAnimations().forEach(a => { if (a.effect.pseudoElement) a.cancel(); });
+    const dx = previous.offsetLeft - b.offsetLeft;
+    const scale = previous.offsetWidth / b.offsetWidth;
+    b.animate([{ transform: `translateX(${dx}px) scaleX(${scale})` }, { transform: 'none' }],
+      { pseudoElement: '::before', duration: 230, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
   setScaleNote();
   if (session && !session.finished) snackbar(t('holdNextSession'));
 };

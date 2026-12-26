@@ -101,8 +101,17 @@ export function readBackupCode(text) {
     if (!obj || obj.v !== 1 || !obj.data || typeof obj.data !== 'object') return null;
     const data = {};
     for (const [k, v] of Object.entries(obj.data)) if (synced(k) && typeof v === 'string') data[k] = v;
-    if (!data['limber.profile']) return null;
-    JSON.parse(data['limber.profile']); // must be readable
+    // The first reward creates the profile. Earlier backups can already contain progress.
+    if ('limber.profile' in obj.data) {
+      const profile = JSON.parse(data['limber.profile']);
+      if (!profile || typeof profile !== 'object' || Array.isArray(profile)) return null;
+    } else {
+      const flex = JSON.parse(data['limber.flex'] ?? '[]');
+      const history = JSON.parse(data['limber.history'] ?? '[]');
+      const dated = (e) => typeof e?.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(e.day);
+      if (!Array.isArray(flex) || !Array.isArray(history) || !(flex.length || history.length)) return null;
+      if (!history.every(dated) || !flex.every(e => dated(e) && e.r && typeof e.r === 'object' && !Array.isArray(e.r))) return null;
+    }
     return { at: Number(obj.at) || 0, data };
   } catch { return null; }
 }

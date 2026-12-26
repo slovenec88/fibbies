@@ -802,9 +802,9 @@ export const STRETCHES = {
     ],
   },
   skaters: {
-    name: 'Skaters', target: 'Legs · Glutes · Balance', view: 'front', period: 1.4, dynamic: true, strength: true,
-    a: { h: [116, 112], t: -84, n: -86, hN: [96, 112], hF: [70, 84], fN: [124, 180], fF: [102, 168] },
-    b: { h: [84, 112], t: -96, n: -94, hN: [130, 84], hF: [104, 112], fN: [98, 168], fF: [76, 180] },
+    name: 'Skaters', target: 'Legs · Glutes · Balance', view: 'front', period: 1.4, hop: 9, hopHips: true, dynamic: true, strength: true,
+    a: { h: [122, 113], t: -76, n: -86, hN: [108, 87], hF: [74, 82], fN: [134, 180], fF: [135, 151] },
+    b: { h: [78, 113], t: -104, n: -94, hN: [126, 82], hF: [92, 87], fN: [65, 151], fF: [66, 180] },
     cues: [
       'Leap sideways onto one foot, the other foot swinging behind it.',
       'Land softly with a bent knee, then bound to the other side.',

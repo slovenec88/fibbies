@@ -12,6 +12,17 @@ Then open http://localhost:5173. ES modules need an HTTP server, so opening `ind
 
 `gallery.html` is a dev page that renders every pose for checking the figures.
 
+## Motion in every UI change
+
+Every new or changed control should respond to touch and show where the action took effect. Use the settings sheet as the reference for subtle Material You motion across Fibbies.
+
+- Keep labels, focus and touch targets steady. Move the selection fill, change the icon shape or tint the selected row. Keep the final state readable after the animation ends.
+- Use the shared press styles in `styles.css` and `revealChange` in `js/app.js` for updated content. Aim for 150–240 ms with an ease-out curve. Animate only the affected control or list. Avoid replaying an entrance on scroll or refresh.
+- Let a new tap interrupt the previous transition. Apply the action immediately. Exercise timing, saved progress and rewards must work independently of animation completion.
+- Keep ordinary controls quiet at rest. Reserve playful loops for the figures, Fibbies and rewards. Preserve the exercise phase when a preview becomes the active move.
+
+Before merging a UI change, watch it in a running build. Check rapid taps, a narrow screen, both themes and longer translations. For exercise changes, watch a complete cycle in the player and inspect individual phases in `gallery.html`. For skaters, check landings at `?t=0` and `?t=0.5` and midair positions at `?t=0.25` and `?t=0.75`.
+
 ## Cloudflare web deployment
 
 [Fibbies on the web](https://fibbies.juringari.com/) uses Workers Static Assets. Build and deploy from this repository:

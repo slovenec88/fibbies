@@ -59,6 +59,26 @@ await test('backup code round trip keeps progress and leaves device settings out
   assert.ok(!('limber.settings' in back.data));
   assert.equal(S.readBackupCode('not a code'), null);
 });
+await test('backup before the first reward restores flexibility and session history', async () => {
+  const { saveFlex, loadFlex } = await import(new URL('flex.js', root));
+  reset({});
+  saveFlex('2026-12-26', { toe: 3, quad: [1, 2], squat: 4, shoulder: [3, 2] });
+  const before = loadFlex();
+  const code = S.makeBackupCode();
+  reset({ 'limber.settings': '{"lang":"sl"}' });
+  S.replaceProgress(S.readBackupCode(code).data);
+  assert.deepEqual(loadFlex(), before);
+  assert.equal(mem.get('limber.settings'), '{"lang":"sl"}');
+  reset({ 'limber.history': '[{"day":"2026-12-26","ratio":0.496}]' });
+  assert.deepEqual(S.readBackupCode(S.makeBackupCode()).data, S.snapshotProgress());
+});
+await test('empty or damaged progress cannot replace a save', () => {
+  for (const data of [{}, { 'limber.flex': '[]' }, { 'limber.history': '[{}]' },
+    { 'limber.profile': 'null' }, { 'limber.profile': '{', 'limber.flex': '[{"day":"2026-12-26","r":{}}]' }]) {
+    reset(data);
+    assert.equal(S.readBackupCode(S.makeBackupCode()), null);
+  }
+});
 await test('restore replaces progress but keeps device settings', () => {
   reset({ 'limber.profile': profile(5), 'limber.flex': '[]', 'limber.settings': '{"lang":"sl"}' });
   S.replaceProgress({ 'limber.profile': profile(9) });
@@ -77,6 +97,24 @@ await test('a restore that fails half way leaves the old progress untouched', ()
   assert.equal(JSON.parse(mem.get('limber.profile')).xp, 5);
   assert.equal(mem.get('limber.history'), '["old"]');
   assert.ok(!mem.has('limber.flex'));
+});
+
+await test('skaters alternate landings with both feet airborne in between', async () => {
+  const { Figure } = await import(new URL('figure.js', root));
+  const { STRETCHES } = await import(new URL('data.js', root));
+  globalThis.document = { createElementNS: () => ({
+    dataset: {}, appendChild() {}, setAttribute(k, v) { this[k] = v; },
+  }) };
+  try {
+    const f = new Figure(STRETCHES.skaters);
+    const grounded = (phase) => {
+      f.animate(phase * f.stretch.period);
+      // Each leg path runs through hip, knee, ankle and toe.
+      return [f.legN, f.legF].map(leg => Number(leg.d.split('L')[2].split(' ')[1]) >= 176);
+    };
+    assert.deepEqual([0, .25, .5, .75, 1].map(grounded),
+      [[true, false], [false, false], [false, true], [false, false], [true, false]]);
+  } finally { delete globalThis.document; }
 });
 
 // ---- chests come with today's bonus ----
