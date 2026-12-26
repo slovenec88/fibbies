@@ -1017,11 +1017,12 @@ function finish(s) {
   const ratio = Math.max(0, Math.min(1, s.activeSeconds() / Math.max(1, s.total * 0.9)));
   const priorToday = todaysCats(log, day);
   const firstToday = !log.some((h) => h.day === day && counts(h));
-  log.push({ day, id: s.routine.id, cat: s.routine.cat, secs, ratio: Math.round(ratio * 100) / 100, at: Date.now() });
+  const entry = { day, id: s.routine.id, cat: s.routine.cat, secs, ratio, at: Date.now() };
+  log.push(entry);
   log = log.slice(-HISTORY_MAX);
   writeJSON('limber.history', log);
   const profile = loadProfile();
-  const reward = ratio < 0.5 && secs <= LONG_SECS ? null : computeReward({
+  const reward = !counts(entry) && secs <= LONG_SECS ? null : computeReward({
     routine: s.routine,
     holdSecs: s.moves.reduce((acc, m) => acc + m.secs, 0),
     ratio, secs, skips: s.skips, scale: s.scale, priorToday, firstToday,

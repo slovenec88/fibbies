@@ -59,6 +59,26 @@ await test('backup code round trip keeps progress and leaves device settings out
   assert.ok(!('limber.settings' in back.data));
   assert.equal(S.readBackupCode('not a code'), null);
 });
+await test('backup before the first reward restores flexibility and session history', async () => {
+  const { saveFlex, loadFlex } = await import(new URL('flex.js', root));
+  reset({});
+  saveFlex('2026-12-26', { toe: 3, quad: [1, 2], squat: 4, shoulder: [3, 2] });
+  const before = loadFlex();
+  const code = S.makeBackupCode();
+  reset({ 'limber.settings': '{"lang":"sl"}' });
+  S.replaceProgress(S.readBackupCode(code).data);
+  assert.deepEqual(loadFlex(), before);
+  assert.equal(mem.get('limber.settings'), '{"lang":"sl"}');
+  reset({ 'limber.history': '[{"day":"2026-12-26","ratio":0.496}]' });
+  assert.deepEqual(S.readBackupCode(S.makeBackupCode()).data, S.snapshotProgress());
+});
+await test('empty or damaged progress cannot replace a save', () => {
+  for (const data of [{}, { 'limber.flex': '[]' }, { 'limber.history': '[{}]' },
+    { 'limber.profile': 'null' }, { 'limber.profile': '{', 'limber.flex': '[{"day":"2026-12-26","r":{}}]' }]) {
+    reset(data);
+    assert.equal(S.readBackupCode(S.makeBackupCode()), null);
+  }
+});
 await test('restore replaces progress but keeps device settings', () => {
   reset({ 'limber.profile': profile(5), 'limber.flex': '[]', 'limber.settings': '{"lang":"sl"}' });
   S.replaceProgress({ 'limber.profile': profile(9) });
