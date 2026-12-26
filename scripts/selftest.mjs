@@ -167,6 +167,18 @@ await test('a restore that fails half way leaves the old progress untouched', ()
   assert.ok(!mem.has('limber.flex'));
 });
 
+await test('remaining time covers every hold, side switch and rest at each duration', async () => {
+  const { ROUTINES, routineSeconds, buildTimeline } = await import(new URL('data.js', root));
+  for (const r of ROUTINES) for (const scale of [0.8, 1, 1.25, 'flex']) {
+    const { steps } = buildTimeline(r, scale);
+    let left = steps.reduce((sum, step) => sum + step.secs, 0);
+    assert.equal(routineSeconds(r, scale), left, r.id);
+    for (const step of steps) {
+      left -= step.secs;
+      assert.equal(step.after, left, r.id);
+    }
+  }
+});
 await test('skaters alternate landings with both feet airborne in between', async () => {
   const { Figure } = await import(new URL('figure.js', root));
   const { STRETCHES } = await import(new URL('data.js', root));

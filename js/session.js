@@ -12,10 +12,10 @@ const CHEER_CHANCE = 0.35;
 export class Session {
   constructor(routine, { scale = 1, onStep, onTick, onDone } = {}) {
     this.routine = routine;
-    const { steps, moves } = buildTimeline(routine, scale);
+    const { steps, moves, total } = buildTimeline(routine, scale);
     this.steps = steps;
     this.moves = moves;
-    this.total = steps.reduce((a, s) => a + s.secs, 0);
+    this.total = total;
     this.onStep = onStep;
     this.onTick = onTick;
     this.onDone = onDone;
