@@ -45,6 +45,8 @@ This runs `scripts/selftest.mjs`. The test needs no dependencies. It covers the 
 - backup codes;
 - restore.
 
+For browser regressions, run `node scripts/progress-ui.cjs` with `playwright-core` installed and `CHROMIUM_PATH` pointing to Chromium. The script runs in a fresh browser context with local files. It checks backup validation, two open tabs, the session length notice and retries after failed writes.
+
 ## Where things live
 
 | Area | Files |

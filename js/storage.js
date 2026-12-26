@@ -6,6 +6,8 @@
 //   an empty value, so the next save never destroys the only copy.
 // - Failed writes (storage full, private mode) are reported once, so progress is never lost silently.
 
+import { FIBBIES, parseKey, keyOf } from './fibbies.js';
+
 const PREFIX = 'limber.';
 export const DEVICE_KEYS = new Set(['limber.settings', 'limber.levels-v2']);
 const RESCUE = 'fibbies.rescue.';
@@ -40,32 +42,49 @@ function writeRaw(key, str) {
   }
 }
 
+// Record the session and its reward together. Never consume a daily chest on a failed save.
+export function saveSession(history, profile) {
+  const key = 'limber.history';
+  try {
+    const before = localStorage.getItem(key);
+    localStorage.setItem(key, JSON.stringify(history));
+    if (profile) {
+      try { localStorage.setItem('limber.profile', JSON.stringify(profile)); }
+      catch {
+        if (before === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, before);
+        return false;
+      }
+    }
+    return true;
+  } catch { return false; }
+}
+
 const synced = (k) => k && k.startsWith(PREFIX) && !DEVICE_KEYS.has(k);
 
 /** All progress keys as raw strings (what backup codes carry). */
 export function snapshotProgress() {
   const data = {};
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (synced(k)) data[k] = localStorage.getItem(k);
-    }
-  } catch { /* ignore */ }
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (synced(k)) data[k] = localStorage.getItem(k);
+  }
   return data;
 }
 
 /** Replaces all progress keys with `data` (device keys are left alone). All or nothing: if a write
  *  fails, the previous progress is put back and the error is rethrown. */
 export function replaceProgress(data) {
+  if (!validProgress(data)) throw new Error('Invalid progress');
   const before = snapshotProgress();
   try {
     for (const [k, v] of Object.entries(data)) if (synced(k) && typeof v === 'string') localStorage.setItem(k, v);
+    for (const k of Object.keys(before)) if (!(k in data)) localStorage.removeItem(k);
   } catch (e) {
     for (const k of Object.keys(snapshotProgress())) if (!(k in before)) localStorage.removeItem(k);
     for (const [k, v] of Object.entries(before)) writeRaw(k, v);
     throw e;
   }
-  for (const k of Object.keys(before)) if (!(k in data)) localStorage.removeItem(k);
 }
 
 /** XP stored in a progress snapshot (0 when missing or unreadable). */
@@ -87,8 +106,55 @@ const toB64 = (str) => {
 };
 const fromB64 = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
 
+const record = v => v && typeof v === 'object' && !Array.isArray(v);
+const count = n => Number.isSafeInteger(n) && n >= 0;
+const dated = e => record(e) && typeof e.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(e.day)
+  && new Date(e.day).toISOString().slice(0, 10) === e.day;
+const species = id => typeof id === 'string' && (FIBBIES.some(f => f.id === id) || /^g_?[0-9a-z]{1,7}$/.test(id));
+function validKey(key) {
+  if (typeof key !== 'string') return false;
+  const { sp, stage } = parseKey(key);
+  return species(sp) && key === keyOf(sp, stage);
+}
+
+function validProfile(p) {
+  if (!record(p) || !count(p.xp)) return false;
+  if (['fibers', 'chests'].some(k => k in p && !count(p[k]))) return false;
+  if (p.buddy != null && !validKey(p.buddy) && !species(p.buddy)) return false;
+  if ('fibs' in p && (!Array.isArray(p.fibs) || !p.fibs.every(f => record(f) && validKey(f.k) && (!('at' in f) || count(f.at))))) return false;
+  if ('dex' in p && (!record(p.dex) || !Object.entries(p.dex).every(([k, at]) => validKey(k) && count(at)))) return false;
+  // Legacy saves expand each count into individual Fibbies during migration.
+  if ('fibbies' in p && (!record(p.fibbies) || !Object.entries(p.fibbies).every(([id, f]) =>
+    species(id) && record(f) && count(f.count) && f.count <= 100000))) return false;
+  return true;
+}
+
+const level = v => count(v) && v <= 4;
+function validFlex(e) {
+  if (!dated(e) || !record(e.r) || !['toe', 'quad', 'squat', 'shoulder'].every(k => level(e.r[k]))) return false;
+  return !('s' in e) || (record(e.s) && Object.values(e.s).every(pair =>
+    Array.isArray(pair) && pair.length === 2 && pair.every(level)));
+}
+
+// A profile is optional before the first reward. Check every section before replacing anything.
+function validProgress(data) {
+  try {
+    if (!record(data) || Object.values(data).some(v => typeof v !== 'string')) return false;
+    const history = JSON.parse(data['limber.history'] ?? '[]');
+    const flex = JSON.parse(data['limber.flex'] ?? '[]');
+    if (!Array.isArray(history) || !history.every(e => dated(e)
+      && (!('ratio' in e) || (Number.isFinite(e.ratio) && e.ratio >= 0 && e.ratio <= 1))
+      && (!('secs' in e) || count(e.secs)) && (!('cat' in e) || typeof e.cat === 'string'))) return false;
+    if (!Array.isArray(flex) || !flex.every(validFlex)) return false;
+    if ('limber.profile' in data) return validProfile(JSON.parse(data['limber.profile']));
+    return history.length + flex.length > 0;
+  } catch { return false; }
+}
+
 export function makeBackupCode() {
-  return TAG + toB64(JSON.stringify({ v: 1, at: Date.now(), data: snapshotProgress() }));
+  const data = snapshotProgress();
+  if (!validProgress(data)) return null;
+  return TAG + toB64(JSON.stringify({ v: 1, at: Date.now(), data }));
 }
 
 /** Parses a backup code. Returns { at, data } or null if it isn't a valid Fibbies backup. */
@@ -98,20 +164,13 @@ export function readBackupCode(text) {
     const i = s.indexOf(TAG);
     if (i < 0) return null;
     const obj = JSON.parse(fromB64(s.slice(i + TAG.length)));
-    if (!obj || obj.v !== 1 || !obj.data || typeof obj.data !== 'object') return null;
+    if (obj?.v !== 1 || !record(obj.data)) return null;
     const data = {};
-    for (const [k, v] of Object.entries(obj.data)) if (synced(k) && typeof v === 'string') data[k] = v;
-    // The first reward creates the profile. Earlier backups can already contain progress.
-    if ('limber.profile' in obj.data) {
-      const profile = JSON.parse(data['limber.profile']);
-      if (!profile || typeof profile !== 'object' || Array.isArray(profile)) return null;
-    } else {
-      const flex = JSON.parse(data['limber.flex'] ?? '[]');
-      const history = JSON.parse(data['limber.history'] ?? '[]');
-      const dated = (e) => typeof e?.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(e.day);
-      if (!Array.isArray(flex) || !Array.isArray(history) || !(flex.length || history.length)) return null;
-      if (!history.every(dated) || !flex.every(e => dated(e) && e.r && typeof e.r === 'object' && !Array.isArray(e.r))) return null;
+    for (const [k, v] of Object.entries(obj.data)) {
+      if (!synced(k)) continue;
+      if (typeof v !== 'string') return null;
+      data[k] = v;
     }
-    return { at: Number(obj.at) || 0, data };
+    return validProgress(data) ? { at: Number(obj.at) || 0, data } : null;
   } catch { return null; }
 }

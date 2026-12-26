@@ -53,7 +53,7 @@ export function saveFlex(day, r) {
   const list = loadFlex().filter((e) => e.day !== day);
   list.push({ day, r });
   list.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
-  writeJSON(KEY, list.slice(-200).map(toDisk));
+  return writeJSON(KEY, list.slice(-200).map(toDisk));
 }
 
 /** 0-100 score for one check. */

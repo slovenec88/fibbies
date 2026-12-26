@@ -79,6 +79,61 @@ await test('empty or damaged progress cannot replace a save', () => {
     assert.equal(S.readBackupCode(S.makeBackupCode()), null);
   }
 });
+await test('invalid fields are rejected even alongside valid progress', () => {
+  const valid = { 'limber.profile': profile(42) };
+  for (const data of [
+    { ...valid, 'limber.history': '{' }, { ...valid, 'limber.flex': '[{"day":"2026-12-26","r":{}}]' },
+    { ...valid, 'limber.history': '[{"day":"2026-12-26","ratio":1.1}]' },
+    { 'limber.flex': '[{"day":"2026-12-26","r":{}}]' },
+    ...[{}, { xp: '5' }, { xp: 5, fibs: [null] }, { xp: 5, fibs: [{ k: 3 }] },
+      { xp: 5, buddy: {} }, { xp: 5, dex: [] }].map(p => ({ 'limber.profile': JSON.stringify(p) })),
+  ]) {
+    const code = 'FIBBIES1:' + btoa(JSON.stringify({ v: 1, data }));
+    reset(valid);
+    assert.equal(S.readBackupCode(code), null, JSON.stringify(data));
+    assert.throws(() => S.replaceProgress(data), /Invalid progress/);
+    assert.deepEqual(S.snapshotProgress(), valid);
+  }
+});
+await test('no empty backup export on a phone with only settings', () => {
+  reset({ 'limber.settings': '{}', 'limber.levels-v2': '1' });
+  assert.equal(S.makeBackupCode(), null);
+});
+await test('legacy and evolved collections survive a backup', () => {
+  for (const p of [{ xp: 42, fibbies: { quaddy: { count: 2 } }, buddy: 'quaddy' },
+    { xp: 42, fibs: [{ k: 'g_a1@2', u: 'a', at: 1 }], dex: { 'g_a1@2': 1 }, buddy: 'g_a1@2' }]) {
+    reset({ 'limber.profile': JSON.stringify(p) });
+    assert.deepEqual(S.readBackupCode(S.makeBackupCode()).data, S.snapshotProgress());
+  }
+});
+await test('a rejected session write leaves history and profile together, then retries once', () => {
+  const set = localStorage.setItem;
+  for (const failedKey of ['limber.history', 'limber.profile']) {
+    for (const old of [{}, { 'limber.profile': profile(5), 'limber.history': '[]' }]) {
+      reset(old);
+      const log = [{ day: '2026-12-26', cat: 'before', ratio: 1 }];
+      localStorage.setItem = (k, v) => { if (k === failedKey) throw Error('full'); set(k, v); };
+      try { assert.equal(S.saveSession(log, JSON.parse(profile(10))), false); }
+      finally { localStorage.setItem = set; }
+      assert.deepEqual(S.snapshotProgress(), old);
+      assert.equal(S.saveSession(log, JSON.parse(profile(10))), true);
+      assert.equal(mem.get('limber.profile'), profile(10));
+      assert.deepEqual(JSON.parse(mem.get('limber.history')), log);
+    }
+  }
+});
+await test('flexibility and evolution report write failure to the UI', async () => {
+  const { saveFlex } = await import(new URL('flex.js', root));
+  const { saveProfile } = await import(new URL('rewards.js', root));
+  reset({});
+  full = true;
+  try {
+    assert.equal(saveProfile(JSON.parse(profile(5))), false);
+    assert.equal(saveFlex('2026-12-26', { toe: 1, quad: 2, squat: 3, shoulder: 4 }), false);
+  } finally { full = false; }
+  assert.equal(mem.size, 0);
+});
+
 await test('restore replaces progress but keeps device settings', () => {
   reset({ 'limber.profile': profile(5), 'limber.flex': '[]', 'limber.settings': '{"lang":"sl"}' });
   S.replaceProgress({ 'limber.profile': profile(9) });
@@ -92,7 +147,7 @@ await test('a restore that fails half way leaves the old progress untouched', ()
   const set = localStorage.setItem;
   localStorage.setItem = (k, v) => { if (++writes === 2) throw new Error('full'); set(k, v); };
   try {
-    assert.throws(() => S.replaceProgress({ 'limber.history': '["new"]', 'limber.profile': profile(9), 'limber.flex': '[]' }));
+    assert.throws(() => S.replaceProgress({ 'limber.history': '[{"day":"2026-12-26"}]', 'limber.profile': profile(9), 'limber.flex': '[]' }), /full/);
   } finally { localStorage.setItem = set; }
   assert.equal(JSON.parse(mem.get('limber.profile')).xp, 5);
   assert.equal(mem.get('limber.history'), '["old"]');

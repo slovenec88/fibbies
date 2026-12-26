@@ -281,6 +281,7 @@ export const UI = {
   saveFailed: "No se pudo guardar tu progreso: el almacenamiento del teléfono está lleno o bloqueado.",
   backupSection: "Tu progreso",
   backupCopy: "Copiar código de copia",
+  backupUnavailable: "Todavía no hay progreso para guardar.",
   backupCopySub: "Guárdalo en una nota o en un correo para ti",
   backupCopied: "Código copiado. Pégalo en un lugar seguro.",
   backupCopyHand: "Copia este código y guárdalo en un lugar seguro.",
