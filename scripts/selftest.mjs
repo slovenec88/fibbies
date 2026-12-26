@@ -53,7 +53,7 @@ await test('a failed write reports false', () => {
   try { assert.equal(S.writeJSON('limber.history', []), false); } finally { full = false; }
 });
 await test('backup code round trip keeps progress and leaves device settings out', () => {
-  reset({ 'limber.profile': profile(500), 'limber.history': '[{"day":"2026-11-20","note":"Šč 😀"}]', 'limber.settings': '{"lang":"sl"}' });
+  reset({ 'limber.profile': profile(500), 'limber.history': '[{"day":"2026-11-20","secs":60,"note":"Šč 😀"}]', 'limber.settings': '{"lang":"sl"}' });
   const back = S.readBackupCode('text around it\n' + S.makeBackupCode() + '\n');
   assert.deepEqual(back.data, S.snapshotProgress());
   assert.ok(!('limber.settings' in back.data));
@@ -72,11 +72,24 @@ await test('backup before the first reward restores flexibility and session hist
   reset({ 'limber.history': '[{"day":"2026-12-26","ratio":0.496}]' });
   assert.deepEqual(S.readBackupCode(S.makeBackupCode()).data, S.snapshotProgress());
 });
-await test('empty or damaged progress cannot replace a save', () => {
-  for (const data of [{}, { 'limber.flex': '[]' }, { 'limber.history': '[{}]' },
-    { 'limber.profile': 'null' }, { 'limber.profile': '{', 'limber.flex': '[{"day":"2026-12-26","r":{}}]' }]) {
+await test('a date alone cannot replace an existing profile', () => {
+  const saved = { 'limber.profile': profile(2500000) };
+  reset(saved);
+  const data = { 'limber.history': '[{"day":"2026-12-26"}]' };
+  assert.equal(S.readBackupCode('FIBBIES1:' + btoa(JSON.stringify({ v: 1, data }))), null);
+  assert.throws(() => S.replaceProgress(data), /Invalid progress/);
+  assert.deepEqual(S.snapshotProgress(), saved);
+});
+await test('export distinguishes damaged progress from an empty device', () => {
+  for (const data of [{}, { 'limber.flex': '[]' }, { 'limber.history': '[]' }]) {
     reset(data);
-    assert.equal(S.readBackupCode(S.makeBackupCode()), null);
+    assert.equal(S.makeBackupCode(), null);
+  }
+  for (const data of [{ 'limber.history': '[{}]' }, { 'limber.profile': 'null' },
+    { 'limber.profile': profile(500), 'limber.flex': '{' }, { 'limber.profile': '{', 'limber.flex': '[{"day":"2026-12-26","r":{}}]' }]) {
+    reset(data);
+    assert.throws(() => S.makeBackupCode(), /Invalid progress/);
+    assert.deepEqual(S.snapshotProgress(), data);
   }
 });
 await test('invalid fields are rejected even alongside valid progress', () => {
@@ -147,7 +160,7 @@ await test('a restore that fails half way leaves the old progress untouched', ()
   const set = localStorage.setItem;
   localStorage.setItem = (k, v) => { if (++writes === 2) throw new Error('full'); set(k, v); };
   try {
-    assert.throws(() => S.replaceProgress({ 'limber.history': '[{"day":"2026-12-26"}]', 'limber.profile': profile(9), 'limber.flex': '[]' }), /full/);
+    assert.throws(() => S.replaceProgress({ 'limber.history': '[{"day":"2026-12-26","secs":30}]', 'limber.profile': profile(9), 'limber.flex': '[]' }), /full/);
   } finally { localStorage.setItem = set; }
   assert.equal(JSON.parse(mem.get('limber.profile')).xp, 5);
   assert.equal(mem.get('limber.history'), '["old"]');

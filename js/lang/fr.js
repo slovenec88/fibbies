@@ -282,6 +282,8 @@ export const UI = {
   saveFailed: "Impossible d’enregistrer ta progression : le stockage du téléphone est plein ou bloqué.",
   backupSection: "Ta progression",
   backupCopy: "Copier le code de sauvegarde",
+  settingsFailed: "Enregistrement impossible. Le réglage précédent reste actif.",
+  backupDamaged: "Certaines données sont endommagées. Aucune sauvegarde créée.",
   backupUnavailable: "Aucune progression à sauvegarder pour le moment.",
   backupCopySub: "Garde-le dans une note ou un e-mail à toi-même",
   backupCopied: "Code copié. Colle-le dans un endroit sûr.",

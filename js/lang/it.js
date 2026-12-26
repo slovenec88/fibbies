@@ -281,6 +281,8 @@ export const UI = {
   saveFailed: "Impossibile salvare i tuoi progressi: la memoria del telefono è piena o bloccata.",
   backupSection: "I tuoi progressi",
   backupCopy: "Copia codice di backup",
+  settingsFailed: "Salvataggio non riuscito. Resta attiva la scelta precedente.",
+  backupDamaged: "Alcuni dati sono danneggiati. Backup non creato.",
   backupUnavailable: "Nessun progresso da salvare per ora.",
   backupCopySub: "Conservalo in una nota o in un’email a te stesso",
   backupCopied: "Codice copiato. Incollalo in un posto sicuro.",
