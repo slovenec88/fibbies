@@ -288,6 +288,7 @@ export const UI = {
   backupRestore: "Aus Sicherungscode wiederherstellen",
   backupRestoreSub: "Ersetzt den Fortschritt auf diesem Handy",
   about: "Über",
+  privacyPolicy: 'Datenschutzerklärung',
   sourceCode: "Quellcode",
   sourceCodeSub: "Freie Open-Source-Software (AGPL-3.0), von Davor Val Vega",
   appVersion: ({ v }) => `Version ${v}`,

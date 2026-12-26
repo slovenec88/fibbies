@@ -292,6 +292,7 @@ export const UI = {
   backupRestore: "Obnovi iz varnostne kode",
   backupRestoreSub: "Zamenja napredek na tem telefonu",
   about: 'O aplikaciji',
+  privacyPolicy: 'Pravilnik o zasebnosti',
   sourceCode: 'Izvorna koda',
   sourceCodeSub: 'Prosta in odprtokodna (AGPL-3.0), avtor Davor Val Vega',
   appVersion: ({ v }) => `Različica ${v}`,

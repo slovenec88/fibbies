@@ -288,6 +288,7 @@ export const UI = {
   backupRestore: "Restaurar desde un código",
   backupRestoreSub: "Reemplaza el progreso de este teléfono",
   about: "Acerca de",
+  privacyPolicy: 'Política de privacidad',
   sourceCode: "Código fuente",
   sourceCodeSub: "Libre y de código abierto (AGPL-3.0), por Davor Val Vega",
   appVersion: ({ v }) => `Versión ${v}`,

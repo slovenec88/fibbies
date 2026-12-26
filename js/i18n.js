@@ -332,6 +332,7 @@ const EN = {
   backupRestore: "Restore from backup code",
   backupRestoreSub: "Replaces the progress on this phone",
   about: 'About',
+  privacyPolicy: 'Privacy policy',
   sourceCode: 'Source code',
   sourceCodeSub: 'Free and open source (AGPL-3.0), by Davor Val Vega',
   appVersion: ({ v }) => `Version ${v}`,
@@ -359,6 +360,8 @@ export function translateDom(root = document) {
   root.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
   root.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
   root.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+  const policy = root.querySelector('#privacy-link');
+  if (policy) policy.href = `https://juringari.com/${cur === 'en' ? '' : cur + '/'}fibbies/privacy/?lang=${cur}`;
   document.documentElement.lang = cur;
   document.title = t('title');
 }
