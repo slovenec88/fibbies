@@ -150,6 +150,7 @@
           <button data-v="1.25" role="radio" data-i18n="long">Long</button>
           <button data-v="flex" role="radio" data-i18n="flex60">Max</button>
         </div>
+        <p class="set-note" id="set-scale-next" role="status" hidden data-i18n="holdNextSession">The new length applies from your next session</p>
         <p class="set-note" id="set-scale-note"></p>
       </div>
     </div>
@@ -165,7 +166,7 @@
     <div class="m3-group">
       <button class="m3-item ripple" id="set-backup-copy">
         <span class="m3-lead"><span aria-hidden="true" class="ms">content_copy</span></span>
-        <span class="li-text"><b data-i18n="backupCopy">Copy backup code</b><small data-i18n="backupCopySub">Keep it in a note or an email to yourself</small></span>
+        <span class="li-text"><b data-i18n="backupCopy">Copy backup code</b><small role="status" data-i18n="backupCopySub">Keep it in a note or an email to yourself</small></span>
       </button>
       <button class="m3-item ripple" id="set-backup-restore">
         <span class="m3-lead"><span aria-hidden="true" class="ms">settings_backup_restore</span></span>
@@ -231,6 +232,14 @@
       <button class="btn text ripple" id="dlg-backup-cancel" data-i18n="close">Close</button>
       <button class="btn text ripple" id="dlg-backup-ok" data-i18n="backupRestoreBtn">Restore</button>
     </div>
+  </dialog>
+
+  <dialog class="dialog" id="dlg-save" aria-labelledby="save-error">
+    <p id="save-error" data-i18n="saveFailed">Couldn't save your progress.</p>
+    <form method="dialog" class="dialog-actions">
+      <button class="btn text ripple" value="close" data-i18n="close">Close</button>
+      <button class="btn text ripple" value="retry" data-i18n="tryAgain" autofocus>Try again</button>
+    </form>
   </dialog>
 
   <!-- Confirm dialog -->

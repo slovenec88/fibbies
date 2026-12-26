@@ -281,6 +281,7 @@ export const UI = {
   saveFailed: "Dein Fortschritt konnte nicht gespeichert werden: Der Speicher ist voll oder gesperrt.",
   backupSection: "Dein Fortschritt",
   backupCopy: "Sicherungscode kopieren",
+  backupUnavailable: "Noch kein Fortschritt zum Sichern.",
   backupCopySub: "Bewahre ihn in einer Notiz oder E-Mail an dich auf",
   backupCopied: "Sicherungscode kopiert. Füge ihn an einem sicheren Ort ein.",
   backupCopyHand: "Kopiere diesen Code und bewahre ihn sicher auf.",

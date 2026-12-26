@@ -12,7 +12,7 @@ import { createFx } from './fx-canvas.js';
 import { playMerge } from './merge-fx.js';
 import { native, isNative } from './native.js';
 import { t, LANGS, getLang, setLang, onLangChange, translateDom, numLocale } from './i18n.js';
-import { readJSON, writeJSON, onSaveFail, requestPersistence, makeBackupCode, readBackupCode, replaceProgress, xpOf } from './storage.js';
+import { readJSON, writeJSON, saveSession, onSaveFail, requestPersistence, makeBackupCode, readBackupCode, replaceProgress, xpOf } from './storage.js';
 import { exerciseGuide, localizeContent } from './localize.js';
 import { setupInstallPrompt } from './install.js';
 import { palHTML, palTap, palContext, palWelcome } from './pal.js';
@@ -25,7 +25,8 @@ setupInstallPrompt();
 // All reads and writes go through js/storage.js (unreadable data is rescued, failed writes reported).
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const readSettings = () => { const v = readJSON('limber.settings', {}); return isObj(v) ? v : {}; };
-const settings = Object.assign({ voice: true, scale: 1, lang: getLang() }, readSettings());
+const defaults = { voice: true, scale: 1, lang: getLang() };
+const settings = { ...defaults, ...readSettings() };
 // Sound cues and vibration are always on, and the look follows the phone (light/dark) in the app's
 // own colour: these were settings once, so drop any saved choice.
 for (const k of ['sound', 'haptics', 'mode', 'hue']) delete settings[k];
@@ -433,7 +434,10 @@ async function runMerge(key, sp, stage) {
   const p = loadProfile();
   const res = mergeFibbies(p, key);
   if (!res) { renderFib(); return; }
-  saveProfile(p);
+  if (!saveProfile(p)) {
+    $('#fs-merge').disabled = false;
+    return retrySave(doMerge);
+  }
   fibKey = res.key;
   const nf = fibbie(sp, stage + 1);
   await playMerge($('#merge-fx'), f, nf);
@@ -613,6 +617,7 @@ $('#flex-close').onclick = () => flexSheet.close();
 $('#flex-body').addEventListener('click', (e) => {
   const o = e.target.closest('.fo, .fs');
   if (o) {
+    $('#flex-body .flex-note')?.remove();
     const id = o.dataset.t, v = Number(o.dataset.v);
     if (o.classList.contains('fs')) {
       const s = Number(o.dataset.s);
@@ -636,7 +641,7 @@ $('#flex-body').addEventListener('click', (e) => {
       return;
     }
     const r = Object.fromEntries(FLEX_TESTS.map((x) => [x.id, cleanAnswer(x, flexPick[x.id])]));
-    saveFlex(dayKey(), r);
+    if (!saveFlex(dayKey(), r)) return retrySave(() => $('#flex-save').click());
     flexNote = t('flexSaved');
     unlockAudio();
     sfx.go?.();
@@ -1035,7 +1040,6 @@ function finish(s) {
   const entry = { day, id: s.routine.id, cat: s.routine.cat, secs, ratio, at: Date.now() };
   log.push(entry);
   log = log.slice(-HISTORY_MAX);
-  writeJSON('limber.history', log);
   const profile = loadProfile();
   const reward = !counts(entry) && secs <= LONG_SECS ? null : computeReward({
     routine: s.routine,
@@ -1043,9 +1047,11 @@ function finish(s) {
     ratio, secs, skips: s.skips, scale: s.scale, priorToday, firstToday,
     streak: streak(), profile,
   });
-  if (reward) {
-    applyReward(profile, reward);
-    saveProfile(profile);
+  if (reward) applyReward(profile, reward);
+  if (!saveSession(log, reward ? profile : null)) {
+    log = readLog();
+    wakeLock.off();
+    return retrySave(() => finish(s), leavePlayer);
   }
   lastResult = { routine: s.routine, secs, moves: moveCount(s.routine), reward, shown: false };
   wakeLock.off();
@@ -1203,16 +1209,25 @@ function loosenKnot(v, total) {
 
 // ---------- Settings sheet ----------
 const sheet = $('#sheet-settings');
-function openSettings() {
+function syncSettings() {
   $('#set-voice').checked = settings.voice;
   syncSeg('#set-scale', String(settings.scale));
+  syncSeg('#set-lang', settings.lang);
   setScaleNote();
-  $('#set-lang').innerHTML = LANGS.map((l) => `<button class="m3-item ripple" data-v="${l.id}" role="radio" lang="${l.id}" aria-checked="${l.id === settings.lang}"><span class="li-text"><b>${l.label}</b></span><span class="m3-radio" aria-hidden="true"></span></button>`).join('');
+}
+function openSettings() {
+  $('#set-lang').innerHTML = LANGS.map((l) => `<button class="m3-item ripple" data-v="${l.id}" role="radio" lang="${l.id}"><span class="li-text"><b>${l.label}</b></span><span class="m3-radio" aria-hidden="true"></span></button>`).join('');
+  syncSettings();
   checkVoice();
   $('#app-version').textContent = t('appVersion', { v: APP_VERSION });
   sheet.showModal();
 }
 function setScaleNote() {
+  const next = $('#set-scale-next');
+  const changed = session && !session.finished && session.scale !== routineScale(session.routine, settings.scale);
+  const showNotice = next.hidden && changed;
+  next.hidden = !changed;
+  if (showNotice) revealChange(next);
   const k = ['0.8', '1', '1.25', 'flex'].includes(String(settings.scale)) ? String(settings.scale) : '1';
   const note = $('#set-scale-note');
   const text = t(`scale.${k}`);
@@ -1286,7 +1301,6 @@ $('#set-scale').onclick = (e) => {
       { pseudoElement: '::before', duration: 230, easing: 'cubic-bezier(.2,.8,.2,1)' });
   }
   setScaleNote();
-  if (session && !session.finished) snackbar(t('holdNextSession'));
 };
 
 // ---------- Router ----------
@@ -1470,18 +1484,34 @@ window.addEventListener('storage', (e) => {
   if (e.storageArea !== localStorage) return;
   if (e.key === null || e.key === 'limber.history') log = readLog();
   if (e.key === null || e.key === 'limber.settings') {
-    Object.assign(settings, readSettings());
+    Object.assign(settings, defaults, readSettings());
     applySettings();
     if (settings.lang && settings.lang !== getLang()) setLang(settings.lang);
+    if (sheet.open) syncSettings();
+    setSoundIcon();
   }
   if (!session && currentView === 'home' && !document.querySelector('dialog[open]')) renderHome();
 });
-onSaveFail(() => setTimeout(() => snackbar(t('saveFailed')), 300));
+const saveDialog = $('#dlg-save');
+function retrySave(retry, cancel) {
+  saveDialog.returnValue = '';
+  saveDialog.onclose = () => {
+    saveDialog.onclose = null;
+    if (saveDialog.returnValue === 'retry') retry();
+    else cancel?.();
+  };
+  saveDialog.showModal();
+}
+onSaveFail(() => queueMicrotask(() => {
+  if (!saveDialog.open) snackbar(t('saveFailed'));
+}));
 
 // Backup code: copy all progress as text, or restore it on this phone.
 const dlgBackup = $('#dlg-backup');
 $('#set-backup-copy').onclick = async () => {
-  const code = makeBackupCode();
+  let code;
+  try { code = makeBackupCode(); } catch { return backupNote(t('saveFailed')); }
+  if (!code) return backupNote(t('backupUnavailable'));
   let copied = false;
   try { await navigator.clipboard.writeText(code); copied = true; } catch { /* fall back to showing it */ }
   if (copied) { backupNote(t('backupCopied')); return; }

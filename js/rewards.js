@@ -21,7 +21,7 @@ export function loadProfile() {
   return migrateProfile(Object.assign({ xp: 0, fibers: 0, chests: 0, buddy: null }, p && typeof p === 'object' && !Array.isArray(p) ? p : {}));
 }
 export function saveProfile(p) {
-  writeJSON(KEY, p);
+  return writeJSON(KEY, p);
 }
 
 // ---------- Levels ----------

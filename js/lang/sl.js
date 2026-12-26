@@ -285,6 +285,7 @@ export const UI = {
   saveFailed: "Napredka ni bilo mogoče shraniti: pomnilnik telefona je poln ali blokiran.",
   backupSection: "Tvoj napredek",
   backupCopy: "Kopiraj varnostno kodo",
+  backupUnavailable: "Ni še napredka za varnostno kopijo.",
   backupCopySub: "Shrani jo v beležko ali e-pošto sebi",
   backupCopied: "Varnostna koda je kopirana. Prilepi jo na varno mesto.",
   backupCopyHand: "Kopiraj to kodo in jo shrani na varno mesto.",
