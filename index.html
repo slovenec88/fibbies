@@ -69,7 +69,7 @@
           <div class="stage-badge" id="pl-badge" data-i18n="getReady">Get ready</div>
           <div class="stage-side" id="pl-side" hidden></div>
           <div class="stage-fig" id="pl-fig"></div>
-          <div class="paused-veil" id="pl-veil"><span aria-hidden="true" class="ms filled">pause</span><span data-i18n="paused">Paused</span></div>
+          <div class="stage-badge" id="pl-paused" data-i18n="paused">Paused</div>
         </div>
 
         <div class="player-info">
@@ -94,6 +94,7 @@
         </div>
 
         <div class="up-next" id="pl-upnext"></div>
+        <button class="btn tonal ripple" id="pl-preview"><span class="ms" aria-hidden="true">play_arrow</span><span data-i18n="previewMove">Preview move</span></button>
       </div>
     </section>
 
@@ -206,8 +207,8 @@
   <dialog class="sheet flex-sheet" id="sheet-flex">
     <div class="sheet-handle" aria-hidden="true"></div>
     <h2 class="sheet-title" data-i18n="flexTitle">Flexibility check</h2>
-    <div id="flex-body"></div>
-    <button class="btn text ripple sheet-done" id="flex-close" data-i18n="done">Done</button>
+    <div id="flex-body" tabindex="-1"></div>
+    <button class="btn text ripple sheet-done" id="flex-close">Done</button>
   </dialog>
 
   <!-- Fibbie album -->

@@ -1153,11 +1153,17 @@ export function buildTimeline(routine, scale = 1) {
       steps.push({ kind: 'rest', secs: sw ? SWITCH_SECS : m.rest ?? REST_SECS, next: nx, switchSides: sw, breather: !sw && m.rest != null });
     }
   });
-  return { steps, moves };
+  // Include rests and side changes, even after jumping to a different step.
+  let total = 0;
+  for (let i = steps.length - 1; i >= 0; i--) {
+    steps[i].after = total;
+    total += steps[i].secs;
+  }
+  return { steps, moves, total };
 }
 
 export function routineSeconds(routine, scale = 1) {
-  return buildTimeline(routine, scale).steps.reduce((a, s) => a + s.secs, 0);
+  return buildTimeline(routine, scale).total;
 }
 
 export function sideLabel(move) {

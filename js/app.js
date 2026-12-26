@@ -104,6 +104,10 @@ function frame(ts) {
     if (!a.fig.svg.isConnected) { animated.delete(a); continue; }
     if (a.paused?.() || a.fig.svg.closest('.view:not(.active)')) continue;
     a.time += dt * (a.speed || 1);
+    if (a.until != null && a.time >= a.until) {
+      a.time = a.until;
+      a.onStop();
+    }
     a.fig.animate(a.time);
   }
   requestAnimationFrame(frame);
@@ -134,6 +138,7 @@ function snackbar(msg) {
 
 // Keep the surrounding controls still when content changes in place.
 function revealChange(el) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   el.animate([{ opacity: .45, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
 }
 
@@ -526,7 +531,29 @@ fibSheet.addEventListener('close', () => { if (albumSheet.open) renderAlbum(); }
 const flexSheet = $('#sheet-flex');
 let flexPick = {}; // test id -> level, or [left, right] (either may still be null) for two-sided tests
 const answered = (x) => (x.side ? Array.isArray(flexPick[x.id]) && flexPick[x.id].every((v) => v != null) : flexPick[x.id] != null);
-let flexNote = null;
+let flexSaved = false;
+let flexStep = 0; // -1 shows saved results, one past the last test reviews the answers
+function goFlex(step) {
+  const forward = step > flexStep;
+  flexStep = step;
+  renderFlex();
+  flexSheet.scrollTop = 0;
+  const body = $('#flex-body');
+  body.focus({ preventScroll: true });
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    body.getAnimations().forEach(a => a.cancel());
+    body.animate([{ opacity: .5, transform: `translateX(${forward ? 12 : -12}px)` }, { opacity: 1, transform: 'none' }],
+      { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+}
+function flexReview() {
+  return `<h3>${t('reviewAnswers')}</h3>` + FLEX_TESTS.map((x, i) => {
+    const { name, levels } = t('flexTests')[x.id];
+    const v = flexPick[x.id];
+    const answer = x.side ? `${t('flexLeft')}: ${esc(levels[v[0]])}<br>${t('flexRight')}: ${esc(levels[v[1]])}` : esc(levels[v]);
+    return `<button class="flex-edit ripple" data-step="${i}"><span><b>${esc(name)}</b><br>${answer}</span><span class="ms" aria-hidden="true">chevron_right</span></button>`;
+  }).join('');
+}
 function renderFlexCard() {
   const list = loadFlex();
   const since = daysSinceLast(list, dayKey());
@@ -547,7 +574,9 @@ function renderFlex() {
   const first = list[0];
   const last = list[list.length - 1];
   const fmtLv = (n) => (Number.isInteger(n) ? String(n) : n.toLocaleString(numLocale(), { maximumFractionDigits: 1 }));
-  const rows = FLEX_TESTS.map((x) => {
+  const current = FLEX_TESTS[flexStep];
+  const review = flexStep === FLEX_TESTS.length;
+  const row = (x) => {
     const T = t('flexTests')[x.id];
     const pick = flexPick[x.id];
     let opts;
@@ -568,25 +597,31 @@ function renderFlex() {
       <p class="ft-how">${esc(T.how)}</p>
       <div class="ft-opts${x.side ? ' two' : ''}" role="${x.side ? 'group' : 'radiogroup'}" aria-label="${esc(T.name)}">${opts}</div>
     </section>`;
-  }).join('');
-  const done = FLEX_TESTS.every(answered);
+  };
   const tight = last ? imbalances(last).map(({ test, side }) => t(side === 'L' ? 'flexTightL' : 'flexTightR', { test: t('flexTests')[test.id].name })) : [];
   const since = first && list.length > 1 ? scoreOf(last) - scoreOf(first) : null;
   $('#flex-body').innerHTML = `
-    ${flexNote ? `<div class="flex-note"><span aria-hidden="true" class="ms filled">check_circle</span>${esc(flexNote)}</div>` : ''}
-    ${list.length ? `<div class="flex-chart-box">
+    ${flexSaved ? `<div class="flex-note"><span aria-hidden="true" class="ms filled">check_circle</span>${esc(t('flexSaved'))}</div>` : ''}
+    ${flexStep < 0 && list.length ? `<div class="flex-chart-box">
       <div class="fcb-head"><b>${t('flexScore')}</b>${since != null ? `<small>${esc(t('flexSince', { n: since }))}</small>` : ''}</div>
       ${flexChartSVG(list)}
       <div class="fcb-read" id="flex-read">${esc(list.length > 1 ? t('flexTapPoint') : t('flexOnePoint'))}</div>
       ${tight.map((s) => `<div class="flex-tight"><span aria-hidden="true" class="ms">balance</span><span>${esc(s)}</span></div>`).join('')}
     </div>` : ''}
-    <p class="flex-intro">${t('flexIntro')}</p>
-    ${rows}
-    <button class="btn filled ripple flex-save" id="flex-save" ${done ? '' : 'aria-disabled="true"'}><span aria-hidden="true" class="ms filled">save</span>${t('flexSave')}</button>
-    <p class="flex-need" id="flex-need" hidden>${t('flexPickAll')}</p>`;
-  for (const x of FLEX_TESTS) {
-    const box = $(`#flex-body .ft[data-t="${x.id}"] .ft-fig`);
-    const f = new Figure(STRETCHES[x.fig]);
+    ${current ? `<div class="flex-progress"><b>${flexStep + 1} / ${FLEX_TESTS.length}</b>
+      ${FLEX_TESTS.map((_, i) => `<i class="${i <= flexStep ? 'filled' : ''}"></i>`).join('')}</div>
+      ${flexStep === 0 ? `<p class="flex-intro">${t('flexIntro')}</p>` : ''}
+      ${row(current)}` : review ? flexReview() : ''}
+    <div class="flex-actions">
+      ${flexStep > 0 ? `<button class="btn tonal ripple" data-step="${flexStep - 1}">${t('back')}</button>` : ''}
+      ${review ? `<button class="btn filled ripple" id="flex-save">${t('flexSave')}</button>` :
+        `<button class="btn filled ripple" id="flex-next" data-step="${flexStep + 1}" ${current && !answered(current) ? 'disabled' : ''}>
+          ${t(!current ? 'flexStart' : flexStep === FLEX_TESTS.length - 1 ? 'reviewAnswers' : 'goNext')}</button>`}
+    </div>`;
+  $('#flex-close').textContent = t(flexStep < 0 ? 'done' : 'close');
+  if (current) {
+    const box = $('#flex-body .ft-fig');
+    const f = new Figure(STRETCHES[current.fig]);
     f.fit();
     box.appendChild(f.svg);
     animate(f, { paused: () => !flexSheet.open }); // a closed dialog stays in the DOM
@@ -606,7 +641,8 @@ function openFlex() {
   const list = loadFlex();
   const today = list.find((e) => e.day === dayKey());
   flexPick = today ? Object.fromEntries(Object.entries(today.r).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v])) : {};
-  flexNote = null;
+  flexSaved = false;
+  flexStep = list.length ? -1 : 0;
   renderFlex();
   flexSheet.showModal();
   flexSheet.scrollTop = 0;
@@ -614,9 +650,13 @@ function openFlex() {
 $('#flex-card').onclick = openFlex;
 $('#flex-close').onclick = () => flexSheet.close();
 $('#flex-body').addEventListener('click', (e) => {
+  const nav = e.target.closest('button[data-step]');
+  if (nav && !nav.disabled) {
+    flexSaved = false;
+    return goFlex(Number(nav.dataset.step));
+  }
   const o = e.target.closest('.fo, .fs');
   if (o) {
-    $('#flex-body .flex-note')?.remove();
     const id = o.dataset.t, v = Number(o.dataset.v);
     if (o.classList.contains('fs')) {
       const s = Number(o.dataset.s);
@@ -628,26 +668,23 @@ $('#flex-body').addEventListener('click', (e) => {
       flexPick[id] = v;
       o.parentElement.querySelectorAll('.fo').forEach((b) => b.setAttribute('aria-checked', b === o));
     }
-    if (FLEX_TESTS.every(answered)) { $('#flex-save').removeAttribute('aria-disabled'); $('#flex-need').hidden = true; }
+    $('#flex-next').disabled = !answered(FLEX_TESTS[flexStep]);
     haptics.buzz(10);
     return;
   }
-  if (e.target.closest('#flex-save')) {
-    if (!FLEX_TESTS.every(answered)) {
-      $('#flex-need').hidden = false;
-      const miss = FLEX_TESTS.find((x) => !answered(x));
-      $(`#flex-body .ft[data-t="${miss.id}"]`).scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
+  if (e.target.closest('#flex-save') && FLEX_TESTS.every(answered)) {
+    const day = dayKey();
     const r = Object.fromEntries(FLEX_TESTS.map((x) => [x.id, cleanAnswer(x, flexPick[x.id])]));
-    if (!saveFlex(dayKey(), r)) return retrySave(() => $('#flex-save').click());
-    flexNote = t('flexSaved');
-    unlockAudio();
-    sfx.go?.();
-    haptics.buzz([20, 40, 20]);
-    renderFlex();
-    flexSheet.scrollTo({ top: 0, behavior: 'smooth' });
-    renderFlexCard();
+    function save() {
+      if (!saveFlex(day, r)) return retrySave(save);
+      flexSaved = true;
+      unlockAudio();
+      sfx.go?.();
+      haptics.buzz([20, 40, 20]);
+      goFlex(-1);
+      renderFlexCard();
+    }
+    save();
   }
 });
 
@@ -746,10 +783,17 @@ document.addEventListener('click', (e) => {
 });
 
 // ---------- Detail ----------
-function renderDetail(r) {
+let refreshDetail;
+function renderDetail(r, override = null) {
   const v = $('#view-detail');
-  const { moves } = buildTimeline(r, settings.scale);
-  const total = routineSeconds(r, settings.scale);
+  let scale = override ?? settings.scale;
+  const { moves } = buildTimeline(r, scale);
+  // HIIT maps Max to Long. Dynamic warm-ups can have a distinct Flex bonus at the same duration.
+  const lengths = [[0.8, t('short')], [1, t('standard')], [1.25, t('long')]];
+  if (!r.hiit) {
+    if (routineSeconds(r, 'flex') <= routineSeconds(r, 1.25)) lengths.splice(2, 0, ['flex', 'Flex']);
+    else lengths.push(['flex', t('flex60')]);
+  }
   v.dataset.hue = '';
   v.style.setProperty('--h', r.hue);
   v.innerHTML = `
@@ -762,25 +806,27 @@ function renderDetail(r) {
       <h1>${esc(r.title)}</h1>
       <p>${esc(r.blurb)}</p>
       <div class="detail-stats">
-        <span class="stat-pill"><span aria-hidden="true" class="ms">schedule</span>${fmtTime(total)}</span>
         <span class="stat-pill"><span aria-hidden="true" class="ms">format_list_bulleted</span>${movesText(r)}</span>
         ${moves.some((m) => m.side) ? `<span class="stat-pill"><span aria-hidden="true" class="ms">swap_horiz</span>${t('bothSides')}</span>` : ''}
-        ${settings.scale === 'flex' && !r.hiit ? `<span class="stat-pill"><span aria-hidden="true" class="ms">self_improvement</span>${t('flexHolds')}</span>` : ''}
       </div>
       <div class="detail-fig"></div>
+    </div>
+    <h3 id="dt-length">${t('thisLength')}</h3>
+    <div class="lengths" role="group" aria-labelledby="dt-length">
+      ${lengths.map(([value, label]) => `<button class="ripple" data-v="${value}">${esc(label)}<b>${fmtTime(routineSeconds(r, value))}</b></button>`).join('')}
     </div>
     <div class="detail-tip"><span aria-hidden="true" class="ms">volume_up</span><span>${t('soundTip')}</span></div>
     <div class="move-list"><h3>${t('whatYoullDo')}</h3></div>
     <div class="start-bar">
-      <button class="fab-ext ripple" id="dt-start"><span aria-hidden="true" class="ms filled">play_arrow</span>${t('startMin', { m: minutes(r) })}</button>
+      <button class="fab-ext ripple" id="dt-start"><span aria-hidden="true" class="ms filled">play_arrow</span><span id="dt-time" aria-live="polite"></span></button>
     </div>`;
   const df = new Figure(firstStretch(r));
   v.querySelector('.detail-fig').appendChild(df.svg);
   animate(df, { paused: () => movePreview.open });
   const ml = v.querySelector('.move-list');
+  const times = [];
   const addRow = ([id, secs, rest]) => {
     const s = STRETCHES[id];
-    const d = holdSecs(s, secs, routineScale(r, settings.scale), r.cat === 'strength');
     const row = document.createElement('button');
     row.type = 'button';
     row.className = 'move-row ripple';
@@ -788,9 +834,10 @@ function renderDetail(r) {
     row.innerHTML = `
       <span class="mr-thumb"></span>
       <span><span class="mr-name">${esc(s.name)}</span><span class="mr-target">${esc(s.target)}</span></span>
-      <span class="mr-time">${d}${t('sec')}<small>${rest ? t('restAfter', { s: rest }) : t(s.sided ? 'eachSide' : s.dynamic ? 'moving' : 'holdShort')}</small></span>
+      <span class="mr-time"><span></span><small>${rest ? t('restAfter', { s: rest }) : t(s.sided ? 'eachSide' : s.dynamic ? 'moving' : 'holdShort')}</small></span>
       <span class="ms mr-more" aria-hidden="true">chevron_right</span>`;
     row.querySelector('.mr-thumb').appendChild(staticFig(s, 0.5));
+    times.push({ el: row.querySelector('.mr-time span'), s, secs });
     row.onclick = () => openMovePreview(id, r.hue);
     ml.appendChild(row);
   };
@@ -808,7 +855,28 @@ function renderDetail(r) {
   } else r.items.forEach(addRow);
   $('#dt-back').onclick = () => back();
   $('#dt-settings').onclick = openSettings;
-  $('#dt-start').onclick = () => startRoutine(r.id);
+  refreshDetail = () => renderDetail(r, override);
+  function setLength(value, animateChange = false) {
+    scale = value;
+    if (animateChange) override = value;
+    const selected = routineScale(r, scale);
+    v.querySelectorAll('.lengths button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === String(selected)));
+    $('#dt-time').textContent = `${t('start')} · ${fmtTime(routineSeconds(r, scale))}`;
+    for (const { el, s, secs } of times) {
+      el.textContent = holdSecs(s, secs, routineScale(r, scale), r.cat === 'strength') + t('sec');
+    }
+    if (animateChange) {
+      revealChange($('#dt-time'));
+      revealChange(v.querySelector('.lengths [aria-pressed=true] b'));
+    }
+  }
+  setLength(scale);
+  v.querySelector('.lengths').onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    setLength(b.dataset.v === 'flex' ? 'flex' : Number(b.dataset.v), true);
+  };
+  $('#dt-start').onclick = () => startRoutine(r.id, scale);
 }
 
 const movePreview = $('#sheet-move');
@@ -842,22 +910,24 @@ let stageAnim = null;
 let nextFig = null;
 const RING = 2 * Math.PI * 52;
 
-function startRoutine(id) {
+function startRoutine(id, scale = settings.scale, repeat = false) {
   unlockAudio();
   wakeLock.on();
-  pendingStart = id;
-  go(`#/play/${id}`);
+  pendingStart = { id, scale };
+  (repeat ? replace : go)(`#/play/${id}`);
 }
 let pendingStart = null;
+let defaultAtStart;
 
-function openPlayer(r) {
+function openPlayer(r, scale) {
   session?.destroy();
   const pl = $('#player');
   $('#pl-routine').textContent = r.title;
   pl.dataset.hue = '';
   pl.style.setProperty('--h', r.hue);
+  defaultAtStart = settings.scale;
   session = new Session(r, {
-    scale: settings.scale,
+    scale,
     onStep: renderStep,
     onTick: renderTick,
     onDone: finish,
@@ -867,14 +937,30 @@ function openPlayer(r) {
   if (!stageFig) {
     stageFig = new Figure(STRETCHES.stand);
     $('#pl-fig').appendChild(stageFig.svg);
-    stageAnim = animate(stageFig, { paused: () => !session || session.paused });
+    stageAnim = animate(stageFig, {
+      paused: () => !session || session.finished || (session.paused && stageAnim.until == null),
+      onStop: stopPreview,
+    });
   }
   wakeLock.on();
   session.start();
   setPausedUI(false);
 }
 
+const previewButton = $('#pl-preview');
+function stopPreview() {
+  stageAnim.until = null;
+  previewButton.disabled = false;
+}
+previewButton.onclick = () => {
+  if (!session?.paused || session.finished) return;
+  stageAnim.until = stageAnim.time + (stageFig.stretch.period || 6);
+  previewButton.disabled = true;
+};
+
 function renderStep(s) {
+  stopPreview();
+  $('.info-text').scrollTop = 0;
   const st = s.step;
   const pl = $('#player');
   pl.dataset.kind = st.kind;
@@ -889,11 +975,12 @@ function renderStep(s) {
   const badge = $('#pl-badge');
   if (st.kind === 'prep') badge.textContent = t('getReady');
   else if (st.kind === 'rest') badge.textContent = st.breather ? `${t('restBadge')} · ${st.secs}${t('sec')}` : t(st.switchSides ? 'switchSides' : 'upNext');
-  else badge.textContent = t(stretch.dynamic ? 'keepMoving' : 'hold');
+  else badge.textContent = '';
   const side = $('#pl-side');
   if (move.side) {
     side.hidden = false;
     side.innerHTML = `<span aria-hidden="true" class="ms">${move.side === 'L' ? 'west' : 'east'}</span>${sideLabel(move)}`;
+    revealChange(side);
   } else side.hidden = true;
   $('#pl-target').textContent = st.kind === 'hold' ? stretch.target : t(st.kind === 'prep' ? 'firstUp' : st.switchSides ? 'otherSide' : 'nextUp');
   $('#pl-name').textContent = stretch.name;
@@ -907,7 +994,10 @@ function renderStep(s) {
   }
   const un = $('#pl-upnext');
   if (st.kind === 'hold' && nextMove) {
-    un.innerHTML = `<div class="un-thumb"></div><span>${t('nextLabel')} <b>${esc(nextMove.stretch.name)}</b>${nextMove.side ? ' · ' + sideLabel(nextMove) : ''}</span><span class="un-time">${nextMove.secs}${t('sec')}</span>`;
+    const swap = nextMove.id === move.id && nextMove.side && nextMove.side !== move.side;
+    const label = swap ? `${t('thenSide')} <b>${getLang() === 'sl' ? sideLabel(nextMove).toLowerCase() : sideLabel(nextMove)}</b>`
+      : `${t('nextLabel')} <b>${esc(nextMove.stretch.name)}</b>${nextMove.side ? ' · ' + sideLabel(nextMove) : ''}`;
+    un.innerHTML = `<div class="un-thumb"></div><span>${label}</span><span class="un-time">${nextMove.secs}${t('sec')}</span>`;
     nextFig = staticFig(nextMove.stretch, 0.5, { mirror: nextMove.side === 'R' });
     un.querySelector('.un-thumb').appendChild(nextFig);
   } else if (st.kind === 'hold') {
@@ -932,6 +1022,9 @@ function renderTick(s) {
   $('#pl-ring').style.strokeDashoffset = String(RING * (1 - frac));
   $('#pl-time').parentElement.classList.toggle('warn', rem <= 3.05 && rem > 0 && !s.paused);
   if (st.kind === 'hold') {
+    const badge = $('#pl-badge');
+    const text = `${t('timeLeft')} ${fmtTime(rem + st.after)}`;
+    if (badge.textContent !== text) badge.textContent = text;
     const seg = $('#pl-segments').children[st.index];
     if (seg) seg.firstChild.style.width = `${(1 - frac) * 100}%`;
     // rotate cues
@@ -946,7 +1039,9 @@ function renderTick(s) {
 }
 
 function setPausedUI(p) {
+  stopPreview();
   $('#player').classList.toggle('paused', p);
+  if (p) revealChange(previewButton);
   $('#pl-play-icon').textContent = p ? 'play_arrow' : 'pause';
   $('#pl-play').setAttribute('aria-label', t(p ? 'resume' : 'pause'));
 }
@@ -1052,7 +1147,7 @@ function finish(s, at = Date.now()) {
     wakeLock.off();
     return retrySave(() => finish(s, at), leavePlayer);
   }
-  lastResult = { routine: s.routine, secs, moves: moveCount(s.routine), reward, shown: false };
+  lastResult = { routine: s.routine, scale: s.scale, secs, moves: moveCount(s.routine), reward, shown: false };
   wakeLock.off();
   clearTimeout(doneTimer);
   doneTimer = setTimeout(() => {
@@ -1070,7 +1165,7 @@ function renderDone() {
   if (!res || res.shown) { replace('#/'); return; }
   res.shown = true;
   const r = res.routine;
-  const again = () => { unlockAudio(); wakeLock.on(); pendingStart = r.id; replace(`#/play/${r.id}`); };
+  const again = () => startRoutine(r.id, settings.scale === defaultAtStart ? res.scale : settings.scale, true);
   rewardPlayer?.stop();
   if (!res.reward) {
     v.innerHTML = `
@@ -1236,7 +1331,7 @@ function openSettings() {
 }
 function setScaleNote() {
   const next = $('#set-scale-next');
-  const changed = session && !session.finished && session.scale !== routineScale(session.routine, settings.scale);
+  const changed = session && !session.finished && defaultAtStart !== settings.scale && session.scale !== routineScale(session.routine, settings.scale);
   const showNotice = next.hidden && changed;
   next.hidden = !changed;
   if (showNotice) revealChange(next);
@@ -1275,6 +1370,7 @@ $('#set-lang').onclick = (e) => {
 onLangChange(() => {
   localizeContent();
   translateDom();
+  if (flexSheet.open) renderFlex();
   setScaleNote();
   checkVoice();
   if (session && !session.finished) { $('#pl-routine').textContent = session.routine.title; renderStep(session); setPausedUI(session.paused); }
@@ -1291,7 +1387,7 @@ sheet.addEventListener('close', () => {
     // The Settings button was redrawn with the level card: give it back the focus closing moved to it.
     if (document.activeElement === document.body) $('#btn-settings')?.focus({ preventScroll: true });
   }
-  else if (currentView === 'detail') route();
+  else if (currentView === 'detail') refreshDetail();
 });
 $('#set-voice').onchange = (e) => {
   if (!saveSetting('voice', e.target.checked)) return;
@@ -1365,11 +1461,12 @@ function route() {
     renderDetail(routineById(id));
     show('detail');
   } else if (view === 'play' && routineById(id)) {
-    if (pendingStart === id || (session && session.routine.id === id && !session.finished)) {
-      if (pendingStart === id) {
+    if (pendingStart?.id === id || (session && session.routine.id === id && !session.finished)) {
+      if (pendingStart?.id === id) {
+        const { scale } = pendingStart;
         pendingStart = null;
         show('player');
-        openPlayer(routineById(id));
+        openPlayer(routineById(id), scale);
       } else show('player');
     } else {
       // reload on player URL: go to the routine page instead (needs a tap to start audio)
@@ -1505,7 +1602,7 @@ window.addEventListener('storage', (e) => {
     applySettings();
     if (settings.lang && settings.lang !== getLang()) setLang(settings.lang);
     if (sheet.open) syncSettings();
-    else if (currentView === 'detail') renderDetail(routineById(location.hash.split('/')[2]));
+    else if (currentView === 'detail') refreshDetail();
     setSoundIcon();
   }
   if (!session && currentView === 'home' && !document.querySelector('dialog[open]')) renderHome();
