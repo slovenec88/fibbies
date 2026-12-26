@@ -74,7 +74,7 @@ function pose(s, t) {
       if (s.a.ft && s.b.ft) { p.ft = [...p.ft]; p.ft[i] = lerp(s.a.ft[i], s.b.ft[i], u); }
     });
   }
-  // A jump between two poses on the floor: the feet leave the floor on the way, in an arc `hop` high,
+  // A jump between landings: the feet leave the floor on the way, in an arc `hop` high,
   // instead of sliding along it. With `hopHips` the whole body goes up (jumping jacks, legs stay long);
   // without, only the legs (a burpee's jump back, hands on the floor).
   if (s.hop) {
@@ -296,7 +296,8 @@ export class Figure {
    */
   breathe(time, theta) {
     if (this.stretch.view === 'top') { this.body.removeAttribute('transform'); return; }
-    const b = this.stretch.dynamic ? (steps(this.stretch) ? 1 : -1) * Math.cos(2 * theta) * 0.022 : Math.sin((time / 3.6) * Math.PI * 2) * 0.012;
+    const stepping = !this.stretch.hop && steps(this.stretch);
+    const b = this.stretch.dynamic ? (stepping ? 1 : -1) * Math.cos(2 * theta) * 0.022 : Math.sin((time / 3.6) * Math.PI * 2) * 0.012;
     const x = this.hipX.toFixed(1);
     this.body.setAttribute('transform', `translate(${x} 182) scale(${(1 - b * 0.6).toFixed(4)} ${(1 + b).toFixed(4)}) translate(-${x} -182)`);
   }
@@ -314,8 +315,8 @@ export class Figure {
       if (parts.includes('h')) p.t = -90 - Math.cos(theta) * 6;
     }
     const j = solve(p, s.view);
-    this.armN.setAttribute('d', `M${fmt(j.shN)}L${fmt(j.eN)}L${fmt(j.wN)}`);
-    this.armF.setAttribute('d', `M${fmt(j.shF)}L${fmt(j.eF)}L${fmt(j.wF)}`);
+    this.armN.setAttribute('d', `M${fmt(j.neck)}L${fmt(j.shN)}L${fmt(j.eN)}L${fmt(j.wN)}`);
+    this.armF.setAttribute('d', `M${fmt(j.neck)}L${fmt(j.shF)}L${fmt(j.eF)}L${fmt(j.wF)}`);
     this.legN.setAttribute('d', `M${fmt(j.hpN)}L${fmt(j.kN)}L${fmt(j.aN)}L${fmt(j.tN)}`);
     this.legF.setAttribute('d', `M${fmt(j.hpF)}L${fmt(j.kF)}L${fmt(j.aF)}L${fmt(j.tF)}`);
     this.torso.setAttribute('d', `M${fmt(j.hip)}Q${fmt(j.ctrl)} ${fmt(j.neck)}`);

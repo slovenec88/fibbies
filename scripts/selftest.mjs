@@ -79,6 +79,24 @@ await test('a restore that fails half way leaves the old progress untouched', ()
   assert.ok(!mem.has('limber.flex'));
 });
 
+await test('skaters alternate landings with both feet airborne in between', async () => {
+  const { Figure } = await import(new URL('figure.js', root));
+  const { STRETCHES } = await import(new URL('data.js', root));
+  globalThis.document = { createElementNS: () => ({
+    dataset: {}, appendChild() {}, setAttribute(k, v) { this[k] = v; },
+  }) };
+  try {
+    const f = new Figure(STRETCHES.skaters);
+    const grounded = (phase) => {
+      f.animate(phase * f.stretch.period);
+      // Each leg path runs through hip, knee, ankle and toe.
+      return [f.legN, f.legF].map(leg => Number(leg.d.split('L')[2].split(' ')[1]) >= 176);
+    };
+    assert.deepEqual([0, .25, .5, .75, 1].map(grounded),
+      [[true, false], [false, false], [false, true], [false, false], [true, false]]);
+  } finally { delete globalThis.document; }
+});
+
 // ---- chests come with today's bonus ----
 {
   const { computeReward } = await import(new URL('rewards.js', root));

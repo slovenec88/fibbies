@@ -861,8 +861,12 @@ function renderStep(s) {
   pl.dataset.kind = st.kind;
   const move = st.kind === 'hold' ? st.move : st.next;
   const stretch = move.stretch;
-  stageFig.set(stretch, move.side === 'R');
-  stageAnim.time = 0;
+  // Keep the preview moving through the countdown into the same exercise.
+  const mirror = move.side === 'R';
+  if (stageFig.stretch !== stretch || stageFig.mirror !== mirror) {
+    stageFig.set(stretch, mirror);
+    stageAnim.time = 0;
+  }
   const badge = $('#pl-badge');
   if (st.kind === 'prep') badge.textContent = t('getReady');
   else if (st.kind === 'rest') badge.textContent = st.breather ? `${t('restBadge')} · ${st.secs}${t('sec')}` : t(st.switchSides ? 'switchSides' : 'upNext');
@@ -896,8 +900,7 @@ function renderStep(s) {
   const segs = $('#pl-segments').children;
   const curIdx = st.kind === 'hold' ? st.index : s.moves.indexOf(st.next);
   for (let k = 0; k < segs.length; k++) {
-    segs[k].classList.toggle('done', k < curIdx);
-    if (k >= curIdx) segs[k].firstChild.style.width = '0';
+    segs[k].firstChild.style.width = k < curIdx ? '100%' : '0';
   }
   renderTick(s);
 }
@@ -916,7 +919,10 @@ function renderTick(s) {
     const cues = st.move.stretch.cues;
     const ci = Math.min(cues.length - 1, Math.floor(((1 - frac) * cues.length)));
     const cueEl = $('#pl-cue');
-    if (cueEl.textContent !== cues[ci]) cueEl.textContent = cues[ci];
+    if (cueEl.textContent !== cues[ci]) {
+      cueEl.textContent = cues[ci];
+      cueEl.animate([{ opacity: .4, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
+    }
   }
 }
 
