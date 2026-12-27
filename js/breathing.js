@@ -33,18 +33,17 @@ function square() {
 
 const secondsLabel = seconds => seconds + t('sec');
 
-export function setupBreathing(currentHabitat) {
+export function setupBreathing(currentHabitat, durationBadge) {
   const list = document.querySelector('#mindfulness-list');
-  const hues = { slow: 292, long: 184, box: 42 };
   list.innerHTML = Object.entries(exercises).map(([id, exercise]) => {
     const { phases, duration, title } = exercise;
     const meta = id === 'box' ? '4 × ' + secondsLabel(4)
       : phases.map(p => t(p.key) + ' ' + secondsLabel(p.seconds)).join(' · ');
     return `<button ${id === 'slow' ? 'id="zen-hub"' : ''} class="routine-card ripple" data-breath="${id}"
-        data-hue style="--h:${hues[id]}" aria-haspopup="dialog">
+        data-hue aria-haspopup="dialog">
       <span class="rc-thumb" aria-hidden="true">${id === 'box' ? square() : lotus(id === 'long')}${critterSVG(fibbie('zenny', 1))}</span>
       <span><span class="rc-title">${t(title)}</span><span class="rc-meta">${meta}</span></span>
-      <span class="rc-dur">${clock(duration)}</span>
+      ${durationBadge(duration)}
     </button>`;
   }).join('');
   list.onclick = e => {

@@ -18,6 +18,7 @@ Keep the bottom bar anchored through scrolling, browser toolbar changes, resizin
 - Show up to four recent, distinct owned forms. Tap for details. Drag to a prepared spot and let the friends hop into place or swap. An interrupted drag restores the arrangement. Keep names in the detail sheet. When the collection is empty, the guest Fibbie still leads to the album.
 - **Hiter začetek** offers a two-by-two grid of warm-up, strength, cool-down and relaxation. Rotate suggestions daily within their group. Show the purpose, duration and figure. A tap opens the routine preview and launch interaction. The card reflects activity across its whole group.
 - **Moje vadbe** puts the latest qualifying routine first, then every favorite without duplicates. Four friends is a limit on the scene only. Keep the distinct play and repeat buttons for one-tap starts, plus access to history and favorite editing.
+- Use one blue palette (OKLCH hue 262) for **Umirjanje** cards. All workout catalog cards use the same rounded minute badge with `min` below the number. Keep exact times in previews and countdowns, including 1:04 for box breathing.
 - Keep **Nagrade** easy to find. Explain the current chest cycle, next step, daily bonus, group counts and habitat odds there. Avoid repeating the workout buttons or calling the persistent trail “today’s chests”.
 
 ## A tiny world with two scales

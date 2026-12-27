@@ -254,7 +254,7 @@ h1, h2, h3, p { margin: 0; }
   display: grid; place-items: center; overflow: hidden;
 }
 .rc-thumb .fig { width: 100%; height: 100%; }
-#mindfulness-list { margin-top: 12px; }
+#mindfulness-list { --h: 262; margin-top: 12px; }
 #mindfulness-list .rc-thumb .br-track { stroke-dashoffset: 0; stroke: var(--primary); stroke-width: 6; }
 [data-breath] .rc-thumb svg { grid-area: 1 / 1; width: 66px; }
 [data-breath] .rc-thumb .critter { width: 46px; }

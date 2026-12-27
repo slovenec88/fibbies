@@ -187,8 +187,14 @@ async function run(browser) {
       });
     }
     assert.equal(await page.locator('#mindfulness-list [data-breath]').count(), 3);
+    const dark = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
+    const blue = dark ? 'oklch(0.37 0.085 262)' : 'oklch(0.9 0.07 262)';
     for (const [mode, time, seconds] of [['slow', '5:00', [3, 3]], ['long', '5:00', [4, 6]], ['box', '1:04', [4, 4, 4, 4]]]) {
       const card = page.locator('[data-breath="' + mode + '"]');
+      const colors = await card.locator('.rc-thumb, .rc-dur').evaluateAll(nodes => nodes.map(el => getComputedStyle(el).backgroundColor));
+      assert.deepEqual(colors, [blue, blue]);
+      const badge = card.locator('.rc-dur');
+      assert.equal(await badge.innerText(), (mode === 'box' ? '1' : '5') + '\nmin');
       const name = await card.locator('.rc-title').innerText();
       await card.click();
       assert.equal(await page.getAttribute('.br-scene', 'data-zen'), habitat);

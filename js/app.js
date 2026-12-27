@@ -81,7 +81,7 @@ const routineById = (id) => ROUTINES.find((r) => r.id === id);
 // HIIT repeats its moves round after round: count the different exercises, not the intervals.
 const moveCount = (r) => (r.hiit ? new Set(r.items.map(([id]) => id)).size : r.items.length);
 const movesText = (r, n = moveCount(r)) => t(r.cat === 'strength' ? 'exercises' : 'stretches', { n });
-const minutes = (r) => Math.max(1, Math.round(routineSeconds(r, settings.scale) / 60));
+const durationBadge = seconds => `<span class="rc-dur">${Math.max(1, Math.round(seconds / 60))}<small>min</small></span>`;
 const fmtTime = (s) => {
   s = Math.max(0, Math.ceil(s));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -305,7 +305,7 @@ function renderHome() {
 
   renderStretching();
   renderStrength();
-  setupBreathing(currentHabitat);
+  setupBreathing(currentHabitat, durationBadge);
 }
 
 /** Days with a session this week (Monday first). */
@@ -930,7 +930,7 @@ function routineCard(r) {
       <div class="rc-title">${esc(r.title)}</div>
       <div class="rc-meta">${tag} <span class="rc-n">${movesText(r)}</span></div>
     </div>
-    <div class="rc-dur">${minutes(r)}<small>min</small></div>`;
+    ${durationBadge(routineSeconds(r, settings.scale))}`;
   b.querySelector('.rc-thumb').appendChild(staticFig(heroStretch(r), 0.6));
   return b;
 }
