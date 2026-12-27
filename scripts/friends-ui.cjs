@@ -83,7 +83,13 @@ async function run(browser) {
   assert.equal(await guest.getAttribute('data-slot'), '1');
   await guest.tap();
   await page.waitForSelector('#album');
-  assert.equal(await page.locator('button.friends-tile').count(), 0);
+  assert.equal(await page.locator('.region').count(), 8);
+  assert.equal(await page.locator('.locals .unknown').count(), 42);
+  assert.equal(await page.locator('.region[data-region=jungle] .unknown').count(), 7);
+  assert.equal(await page.getAttribute('.region', 'data-region'), await page.getAttribute('.meadow .world', 'data-region'));
+  assert.deepEqual((await page.locator('.region header span').allInnerTexts()).slice(0, 2), ['Danes', 'Jutri']);
+  assert.equal(await page.locator('#album .world, #album .local').count(), 0);
+  await page.locator('.region img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
   await click('[data-panel=today]');
 
   // Copies can be merged in the album, but share one spot in the meadow.
@@ -108,11 +114,14 @@ async function run(browser) {
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   await fits('.camp');
   await click('#btn-album');
+  assert.deepEqual(await keys('.locals .local'), ['quaddy@1', 'hippy@1']);
+  assert.equal(await page.innerText('.local i'), '×2');
+  assert.equal(await page.innerText('.region[data-region=glade] header b'), '2 / 5');
+  await filter('all');
   assert.deepEqual(await keys('button.friends-tile'), ['hippy@1', 'g_8@1', 'quaddy@1']);
-  await filter('original');
-  assert.deepEqual(await keys('button.friends-tile'), ['hippy@1', 'quaddy@1']);
-  assert.ok(await page.isVisible('.friends-tile.locked'));
+  assert.equal(await page.locator('.region').count(), 0);
   await filter('wild');
+  await page.locator('.friends-tile img.critter').evaluate(img => img.decode());
   assert.deepEqual(await keys('button.friends-tile'), ['g_8@1']);
   await filter('pairs');
   assert.deepEqual(await keys('button.friends-tile'), ['hippy@1']);
@@ -189,6 +198,7 @@ async function run(browser) {
   await seed({ fibs: families, dex: { 'iskra@1': 1, 'iskra@3': 1, 'iskra@4': 1, 'g_12p7@1': 1, 'g_12p7@3': 2, 'g_12p7@4': 3 } });
   const today = await page.getAttribute('.meadow .world', 'data-region');
   await click('#btn-album');
+  await filter('all');
   for (const [sp, region] of Object.entries(homes)) {
     await click('button.friends-tile[data-fib="' + sp + '@2"]');
     await habitat(region);
@@ -209,14 +219,68 @@ async function run(browser) {
     assert.equal(await page.getAttribute('.meadow .world', 'data-region'), today);
   }
 
+  await seed({ fibs: [{ k: 'svilka@4', at: 1 }, { k: 'svilka@1', at: 2 }], catches: [{ k: 'svilka@1', at: 2 }] });
+  await click('#btn-album');
+  assert.deepEqual(await keys('.local'), ['svilka@1']);
+  await click('.local');
+  await habitat('moon');
+  await click('#fib-close');
+
+  // Album order follows the same local 02:00 day boundary as the meadow.
+  await page.clock.setFixedTime(new Date(2026, 11, 1, 1, 59));
+  await seed({});
+  await click('#btn-album');
+  const tomorrow = await page.locator('.region').nth(1).getAttribute('data-region');
+  await page.clock.setFixedTime(new Date(2026, 11, 1, 2, 1));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  assert.equal(await page.getAttribute('.region', 'data-region'), tomorrow);
+  assert.equal(await page.getAttribute('.meadow .world', 'data-region'), tomorrow);
+
+  // The next album visit reveals a returnee even when it is a duplicate
+  // and the user previously left a different filter selected.
+  for (const [escaped, panel] of [['g_8', 'wild'], ['svilka', 'original']]) {
+    const k = escaped + '@1';
+    await seed({ escaped, fibs: [{ k, at: 1 }] });
+    await click('#btn-album');
+    await filter('pairs');
+    await click('[data-panel=catalog]');
+    await click('#chips [data-cat=before]');
+    await click('#routine-list [data-open="runner-warmup"]');
+    await page.waitForSelector('#view-detail.active #dt-start');
+    await page.press('#dt-start', 'Enter');
+    await page.waitForSelector('#pl-play');
+    await page.evaluate(async () => {
+      const { Session } = await import('/js/session.js');
+      Session.prototype.activeSeconds = function () { return this.total; };
+      const moves = document.querySelectorAll('#pl-segments .seg').length;
+      for (let i = 0; i <= moves; i++) document.querySelector('#pl-next').click();
+    });
+    await click('#rw-skip');
+    await page.waitForSelector('.reward.done');
+    await click('#rw-home');
+    await page.waitForSelector('#view-home.active .camp');
+    await click('#btn-album');
+    assert.equal(await page.getAttribute('[data-friends-filter][aria-pressed=true]', 'data-friends-filter'), panel);
+    assert.deepEqual(await keys('#album .caught'), [k]);
+    await filter('all');
+    await click('[data-panel=today]');
+    await click('#btn-album');
+    assert.equal(await page.locator('#album .caught').count(), 0);
+  }
+
+  const collection = Object.fromEntries(await page.evaluate(async () => (await import('./js/fibbies.js')).FIBBIES.map(f => [f.id + '@4', 1])));
   for (const lang of ['sl', 'de', 'es', 'fr', 'it', 'pt', 'en']) {
-    await seed(merged, lang);
+    await seed({ ...merged, dex: { ...merged.dex, ...collection } }, lang);
     await fits('html');
     await fits('.camp');
     await shot(lang);
     await still('.camp');
     await click('#btn-album');
     await fits('#album');
+    assert.equal(await page.locator('.local').count(), 42);
+    assert.equal(new Set(await page.locator('.region header span').allTextContents()).size, 8);
+    await page.locator('.region img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
+    assert.ok(await page.locator('.region').evaluateAll(rows => rows.every(el => el.scrollWidth <= el.clientWidth)));
     await still('#album');
     await shot(lang + '-album');
     assert.equal(await page.locator('[data-friends-tab], .friends-entry').count(), 0);

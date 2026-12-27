@@ -26,11 +26,13 @@ Use the shared scenery in [garden.js](../js/garden.js). A droplet, leaf vein, pe
 
 | Context | Habitat source | Framing |
 | --- | --- | --- |
-| Fibbies tab and routine overview | Daily habitat, also used to favor local catches | Close-up, with Fibbies among natural details |
+| Fibbies tab and routine overview | Daily habitat, the home of all eligible Originals | Close-up, with Fibbies among natural details |
 | Launch | Same habitat as the preview | Pull back through the same scenery layers to reveal the instructor |
 | Individual move, active workout and guided breathing | Current habitat at entry | Wide view with clear limb contrast and room for the timer |
 | Reward and optional closing breaths | Habitat captured when the workout began | Keep the session consistent across the day boundary |
 | Friend details from the album or the home scene | The species’ `f.habitat`, including generated and legacy friends | Close-up in their own home for all four forms, including after a merge |
+
+The album opens on Originals grouped by home, with the current habitat first. Show discoveries, silhouettes and the next visit. Keep larger families of residents intact. Every new draw, including a duplicate, can only give an Original from the session habitat or a wild visitor from anywhere. An escaped friend returns as promised even after the scenery changes.
 
 The local day changes at **02:00**. Refresh an open preview and its launch pad together. Preserve the chosen duration, closing breaths and any held gesture. A running session keeps its habitat. A replay starts a fresh session. Workout type, HIIT and the displayed suggestion never select a separate biome.
 

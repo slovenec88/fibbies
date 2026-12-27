@@ -62,11 +62,33 @@ export const FIBBIES = [
     blurb: 'Every morning she stretches, and the sun comes up on her back.' },
   { id: 'iskra', habitat: 'cave', name: 'Iskra', feminine: true, rarity: 3, hue: 255, crystal: 'clear', body: '#b1ceff', dark: '#7876cc', shape: 'pear', eyes: 'sparkle', mouth: 'tongue', arms: 'wave',
     blurb: 'She’s gone diving for that quartz crystal three times. It’s on her forehead.' },
+  { id: 'zelod', habitat: 'glade', name: 'Oakie', rarity: 2, hue: 137, body: '#b3e583', dark: '#58a764', shape: 'round', eyes: 'wink', arms: 'out', mouth: 'smile', pattern: 'freckles', ornament: true,
+    blurb: 'He went out for an acorn. Came back wearing the hat.' },
+  { id: 'rosa', habitat: 'glade', name: 'Dew', feminine: true, rarity: 3, hue: 191, body: '#93ebe5', dark: '#2aaba7', shape: 'drop', eyes: 'big', arms: 'wave', mouth: 'w', pattern: 'none', ornament: true,
+    blurb: 'She keeps that drop balanced on her head. Even in the shower.' },
+  { id: 'zvonko', habitat: 'alps', name: 'Clang', rarity: 1, hue: 37, body: '#eeb887', dark: '#bc7e54', shape: 'bean', eyes: 'round', arms: 'out', mouth: 'open', pattern: 'none', ornament: true,
+    blurb: 'He took the shortcut to the summit. The sandwiches took the scenic route.' },
+  { id: 'planika', habitat: 'alps', name: 'Edel', feminine: true, rarity: 3, hue: 245, body: '#a6cafe', dark: '#5984cc', shape: 'pear', eyes: 'sleepy', arms: 'out', mouth: 'smile', pattern: 'freckles', ornament: true,
+    blurb: 'High above the clouds, she found a fuzzy bud. Perfect pillow.' },
+  { id: 'pika', habitat: 'savanna', name: 'Dot', feminine: true, rarity: 1, hue: 69, body: '#ffdb7c', dark: '#dc8836', shape: 'tall', eyes: 'wink', arms: 'wave', mouth: 'w', pattern: 'none', ornament: true,
+    blurb: 'She counts her spots every morning. The one on her back gets away with it.' },
+  { id: 'riko', habitat: 'savanna', name: 'Rory', rarity: 2, hue: 72, body: '#ffe48a', dark: '#e39632', shape: 'round', eyes: 'big', arms: 'out', mouth: 'fang', pattern: 'none', ornament: true,
+    blurb: 'He tried his very first roar. A grasshopper said “Bless you.”' },
+  { id: 'jurcek', habitat: 'moon', name: 'Button', rarity: 0, hue: 40, body: '#ffdfa5', dark: '#d88d58', shape: 'wide', eyes: 'round', arms: 'out', mouth: 'w', pattern: 'freckles', ornament: true,
+    blurb: 'Room for one thought under that cap. At the moment, it’s pancakes.' },
+  { id: 'luna', habitat: 'moon', name: 'Luna', feminine: true, rarity: 1, hue: 330, body: '#ffc1de', dark: '#cf6cab', shape: 'bean', eyes: 'sleepy', arms: 'wave', mouth: 'smile', pattern: 'heart', ornament: true,
+    blurb: 'One last lap around the porch light. Okay, one last last lap.' },
+  { id: 'brli', habitat: 'moon', name: 'Flick', rarity: 2, hue: 181, body: '#7ae7cd', dark: '#239991', shape: 'pear', eyes: 'sparkle', arms: 'out', mouth: 'open', pattern: 'none', ornament: true,
+    blurb: 'His tummy lights up. He swears he swallowed a star.' },
+  { id: 'svilka', habitat: 'moon', name: 'Hoot', feminine: true, rarity: 3, hue: 298, body: '#cca9fa', dark: '#9261d0', shape: 'round', eyes: 'big', arms: 'out', mouth: 'w', pattern: 'none', ornament: true,
+    blurb: 'Someone yawned in the dark. She knows exactly who.' },
+  { id: 'puhek', habitat: 'snow', name: 'Puff', rarity: 2, hue: 235, body: '#edfaff', dark: '#87b7e9', shape: 'bean', eyes: 'wink', arms: 'out', mouth: 'cat', pattern: 'none', ornament: true,
+    blurb: 'He dove headfirst into a snowdrift. You can still see both ears.' },
 ];
-const classicIds = new Set(FIBBIES.map(f => f.id));
-export const isClassic = id => classicIds.has(id);
+const classics = new Map(FIBBIES.map(f => [f.id, f]));
+export const isClassic = id => classics.has(id);
 export const species = id => typeof id === 'string' && (isClassic(id) || /^(?:g_?|w_)[0-9a-z]{1,7}$/.test(id));
-const classicById = (id) => FIBBIES.find((f) => f.id === id);
+const classicById = (id) => classics.get(id);
 
 // ---------- Genome ----------
 const SHAPES = ['bean', 'bean', 'round', 'pear', 'tall', 'wide', 'drop'];
@@ -140,6 +162,7 @@ export function speciesOf(sp) {
         ...CLASSIC, hue: c.hue, hue2: (c.hue + 180) % 360, acc: c.acc || 'none',
         arms: c.arms || CLASSIC.arms, mouth: c.mouth || CLASSIC.mouth, pattern: c.pattern || CLASSIC.pattern,
         eyes: c.eyes || 'round', shape: c.shape || 'bean', wings: pick(r, WINGS), name: c.name,
+        ...(c.ornament && { ornament: sp }),
         ...(c.crystal && { crystal: c.crystal }),
         ...(c.head && { head: c.head }), ...(c.body && { body: c.body, dark: c.dark }),
       },
@@ -169,7 +192,7 @@ export function parseKey(key) {
 export function fibbie(sp, stage = 1) {
   const s = speciesOf(sp);
   const g = { ...s.genome };
-  if (stage >= 2 && !g.crystal) {
+  if (stage >= 2 && !g.crystal && !g.ornament) {
     g.hue = (g.hue + 14 * (stage - 1)) % 360;
     if (g.pattern === 'none') g.pattern = 'spots';
     if (g.head === 'none' && !['headband', 'flowers', 'nightcap', 'crown', 'tall', 'leaf', 'bow', 'ears', 'santa', 'elfhat', 'snowman'].includes(g.acc)) g.head = 'tuft';
@@ -289,34 +312,38 @@ export function dropFibbie(tier, p, rand = Math.random, habitat) {
     // Evolved species still need fresh base copies. Only base copies affect pair weighting.
     counts.set(sp, (counts.get(sp) || 0) + (stage === 1 ? 1 : 0));
   }
-  const singles = [...counts].filter(([sp]) => speciesOf(sp).rarity <= Math.max(1, tier));
-  if (p.chests > 0 && singles.length && rand() < 0.5) {
-    // Prefer completing a pair.
-    const weights = singles.map(([sp, n]) => (n % 2 === 1 ? 3 : 1) * (speciesOf(sp).habitat === habitat ? 3 : 1));
-    let x = rand() * weights.reduce((a, b) => a + b, 0);
-    for (let i = 0; i < singles.length; i++) { x -= weights[i]; if (x <= 0) return singles[i][0]; }
-    return singles[singles.length - 1][0];
+  // Choose the group before picking a copy. Hundreds of wild discoveries
+  // should never drown out a handful of local families waiting for a pair.
+  const locals = [], visitors = [];
+  for (const [sp, n] of counts) {
+    const original = classicById(sp);
+    if (original && habitat && original.habitat !== habitat) continue;
+    const f = original || speciesOf(sp);
+    if (f.rarity > Math.max(1, tier)) continue;
+    const pool = habitat && original ? locals : visitors;
+    const weight = (n % 2 ? 3 : 1) * (!original && f.habitat === habitat ? 3 : 1);
+    pool.push({ sp, ceiling: (pool[pool.length - 1]?.ceiling || 0) + weight });
+  }
+  if (p.chests > 0 && (locals.length || visitors.length) && rand() < 0.5) {
+    const pool = locals.length && (!visitors.length || rand() < 0.6) ? locals : visitors;
+    const draw = rand() * pool[pool.length - 1].ceiling;
+    return pool.find(f => f.ceiling >= draw).sp;
   }
   // New species of a rolled rarity.
   const odds = NEW_RARITY[tier] || NEW_RARITY[0];
   let x = rand();
   let want = 0;
   while (want < 3 && x >= odds[want]) { x -= odds[want]; want++; }
-  // The originals are still out there to find.
-  const classics = FIBBIES.filter((f) => f.rarity === want && !p.dex[keyOf(f.id, 1)]);
-  // Keep the rarity roll. Favour locals within that rarity, even after all classics are caught.
-  const local = habitat && rand() < .5;
-  const nearby = local && classics.filter(f => f.habitat === habitat);
-  if (nearby?.length && rand() < .6) return pick(rand, nearby).id;
-  if (!local && classics.length && rand() < 0.35) return pick(rand, classics).id;
-  // The cave has only hand-designed species. A wild seed can never match it.
-  const localWild = local && habitat !== 'cave';
-  const mixed = localWild ? ['reef', 'jungle'].includes(habitat) && rand() < .5 : rand() < .35;
+  // Keep the rolled rarity even when its last local original is discovered.
+  const unseen = FIBBIES.filter(f => (!habitat || f.habitat === habitat) &&
+    f.rarity === want && !p.dex[keyOf(f.id, 1)]);
+  if (unseen.length && rand() < (habitat ? 0.6 : 0.35)) return pick(rand, unseen).id;
+  const mixed = rand() < 0.35;
   const wildKey = seed => mixed ? 'w_' + seed.toString(36) : seedToSp(seed);
   for (let i = 0; i < 2000; i++) {
     const seed = Math.floor(rand() * 4294967296) >>> 0;
     if (rarityOf(seed) !== want || p.dex[keyOf(wildKey(seed), 1)]) continue;
-    if (!localWild || i >= 1500 || speciesOf(wildKey(seed)).habitat === habitat) return wildKey(seed);
+    return wildKey(seed);
   }
   return wildKey(Math.floor(rand() * 4294967296));
 }

@@ -115,7 +115,7 @@ function legacyTrail(history) {
   return tiers.slice(tiers.length - tiers.length % TIERS.length);
 }
 
-const habitats = ['reef', 'jungle', 'snow', 'savanna', 'moon', 'alps', 'glade', 'cave'];
+export const habitats = ['reef', 'jungle', 'snow', 'savanna', 'moon', 'alps', 'glade', 'cave'];
 export function dailyHabitat(day) {
   const index = Math.floor(Date.parse(day + 'T00:00:00Z') / 86400000);
   return habitats[(index % habitats.length + habitats.length) % habitats.length];

@@ -383,14 +383,26 @@ function showTab(next) {
   catalog.hidden = $('.footnote').hidden = next !== 'catalog';
   albumPage.hidden = next !== 'album';
   $('#mine').hidden = $('#progress-card').hidden = next !== 'today';
-  if (!albumPage.hidden) renderAlbum();
+  if (!albumPage.hidden) {
+    if (pendingCatch) albumFilter = pendingCatch.classic ? 'original' : 'wild';
+    renderAlbum();
+  } else $('#album-body').replaceChildren();
   if (next === 'today') celebrateBonus(new Set(todayOrder()));
   for(const tab of tabs){
     if(tab.dataset.panel===next)tab.setAttribute('aria-current','page');
     else tab.removeAttribute('aria-current');
     if(tab.dataset.panel===next)animateTab(tab);
   }
-  homeScroll.scrollTop = active.dataset.panel === next ? 0 : position[next] || 0;
+  homeScroll.scrollTop = active.dataset.panel === next || (next === 'album' && pendingCatch) ? 0 : position[next] || 0;
+  if (next === 'album' && pendingCatch) {
+    // A catch can belong to yesterday's habitat if the workout crossed 02:00.
+    const tile = $('#album-body [data-fib^="' + pendingCatch.sp + '@"]');
+    pendingCatch = null;
+    if (tile) {
+      tile.classList.add('caught');
+      tile.scrollIntoView({ block: 'nearest' });
+    }
+  }
 }
 let palTaps = 0;
 for (const tab of tabs) tab.onclick = () => {
@@ -732,9 +744,10 @@ document.addEventListener('click', (e) => {
 
 // ---------- Fibbie album ----------
 
-let albumFilter = 'all';
+let albumFilter = 'original';
+let pendingCatch = null;
 function renderAlbum(profile = loadProfile()) {
-  $('#album-body').innerHTML = albumHTML(profile, albumFilter);
+  $('#album-body').innerHTML = albumHTML(profile, albumFilter, currentHabitat());
 }
 $('#album-body').onclick = (e) => {
   const control = e.target.closest('[data-friends-filter]');
@@ -1412,6 +1425,8 @@ function finish(s, at = Date.now()) {
     wakeLock.off();
     return retrySave(() => finish(s, at), leavePlayer);
   }
+  // Keep the normal return to home. Reveal the saved friend on the next visit to Album.
+  if (reward?.chest && !reward.ranAway) pendingCatch = reward.fibbie;
   // The completion line lasts longer than the delay before the first inhale.
   const cues = s.windDown && reward ? breathCues() : null;
   if (!cues) voiceGuide.say(t('say.done'));

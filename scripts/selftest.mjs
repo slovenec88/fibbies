@@ -494,21 +494,68 @@ await test('regularity counts active days once and never stacks with a daily str
     }
     assert.throws(() => S.replaceProgress({ 'limber.history': JSON.stringify([{ ...old[0], chestTier: 7 }]) }), /Invalid progress/);
   });
-  await test('habitats: daily rotation favours local Fibbies without restricting drops to locals', async () => {
-    const { speciesOf, dropFibbie, rng } = await import(new URL('fibbies.js', root));
+  await test('habitats: all originals and their repeats stay local, wild visitors can come from elsewhere', async () => {
+    const { FIBBIES, speciesOf, dropFibbie, rng, addFibbie } = await import(new URL('fibbies.js', root));
     const cycle = Array.from({ length: 8 }, (_, i) => dailyHabitat('2026-12-' + (24 + i)));
     assert.equal(new Set(cycle).size, 8);
     assert.equal(dailyHabitat('2027-01-01'), cycle[0]);
+    assert.equal(FIBBIES.length, 42);
+    const complete = prof(), rand = rng(27);
+    for (const f of FIBBIES) addFibbie(complete, f.id + '@1');
     for (const habitat of cycle) {
-      const hits = local => {
-        const random = rng(27);
-        return Array.from({ length: 240 }, (_, i) => speciesOf(dropFibbie(i % 4, prof(), random, local)))
-          .filter(f => f.habitat === habitat).length;
-      };
-      const local = hits(habitat);
-      assert.ok(local > hits() && local < 240, habitat);
+      const locals = FIBBIES.filter(f => f.habitat === habitat);
+      assert.equal(locals.length, habitat === 'jungle' ? 7 : 5);
+      assert.deepEqual(new Set(locals.map(f => f.rarity)), new Set([0, 1, 2, 3]));
+      for (const profile of [prof(), complete]) {
+        const seen = new Set();
+        let visitors = 0;
+        for (let i = 0; i < 2000; i++) {
+          const tier = i % 4;
+          const f = speciesOf(dropFibbie(tier, profile, rand, habitat));
+          if (f.classic) {
+            assert.equal(f.habitat, habitat, f.sp);
+            assert.ok(f.rarity <= (profile === complete ? Math.max(tier, 1) : tier + 1));
+            seen.add(f.sp);
+          } else {
+            if (f.habitat !== habitat) visitors++;
+            assert.ok(f.rarity <= tier + 1 && (tier !== 3 || f.rarity > 0));
+          }
+        }
+        assert.deepEqual(seen, new Set(locals.map(f => f.id)));
+        assert.ok(visitors > 0, habitat);
+      }
     }
   });
+
+  await test('habitats: a large wild collection cannot crowd evolved originals out of the repeat pool', async () => {
+    const { addFibbie, dropFibbie, rng, mergeFibbies } = await import(new URL('fibbies.js', root));
+    const p = prof(), rand = rng(58);
+    addFibbie(p, 'svilka@1');
+    addFibbie(p, 'svilka@1');
+    mergeFibbies(p, 'svilka@1');
+    for (let i = 1; i <= 200; i++) addFibbie(p, 'w_' + i.toString(36) + '@1');
+    const draws = Array.from({ length: 500 }, () => dropFibbie(3, p, rand, 'moon'));
+    const owls = draws.filter(id => id === 'svilka').length;
+    assert.ok(owls > 100 && owls < 200, owls);
+    assert.equal(dropFibbie(3, p, () => 0, 'moon'), 'svilka');
+    assert.notEqual(dropFibbie(3, p, () => 0, 'reef'), 'svilka');
+  });
+
+  await test('a returning friend crosses habitats exactly once, including after a backup', () => {
+    const p = { ...prof(), escaped: 'jurcek', lastRanAway: true };
+    reset({ 'limber.profile': JSON.stringify(p) });
+    const data = S.readBackupCode(S.makeBackupCode()).data;
+    const restored = JSON.parse(data['limber.profile']);
+    const run = () => computeReward({ holdSecs: 120, ratio: 1, skips: 0, scale: 1, priorToday: new Set(),
+      firstToday: false, streak: 1, profile: restored, habitat: 'reef' }, () => 0.1);
+    const first = run();
+    assert.ok(first.returning && !first.ranAway);
+    assert.equal(first.fibbie.sp, 'jurcek');
+    applyReward(restored, first);
+    assert.equal(restored.escaped, null);
+    assert.equal(run().fibbie.habitat, 'reef');
+  });
+
   await test('habitats: all eight macro and workout scenes have self-contained gradients offline', async () => {
     const { macro } = await import(new URL('garden.js', root));
     const skies = new Set();
@@ -634,12 +681,16 @@ await test('regularity counts active days once and never stacks with a daily str
     for (const sp of [...FIBBIES.map(f => f.id), ...mixed.slice(0, 20)]) {
       catchOne(p, sp);
       const { habitat } = fibbie(sp);
+      const forms = new Set();
       assert.doesNotMatch(habitatSVG(habitat), /undefined|NaN/);
       for (let stage = 1; stage <= 4; stage++) {
         const f = fibbie(sp, stage);
         assert.equal(f.habitat, habitat);
-        assert.doesNotMatch(critterSVG(f), /undefined|NaN/);
+        const art = critterSVG(f);
+        assert.doesNotMatch(art, /undefined|NaN/);
+        forms.add(art.replace(/fb\d+/g, 'fb'));
       }
+      if (fibbie(sp).genome.ornament) assert.equal(forms.size, 4, sp);
     }
     reset({ 'limber.profile': JSON.stringify(p) });
     assert.deepEqual(S.readBackupCode(S.makeBackupCode()).data, S.snapshotProgress());

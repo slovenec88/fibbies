@@ -50,7 +50,7 @@ The four suggestions on **Fibbies** change daily. Any workout in a group lights 
 
 Every completed workout earns a chest, including repeats. The path from wooden to rare, epic and legendary carries over to tomorrow. Every chest advances one step. More than 18 minutes of active time upgrades that workout’s chest to legendary, even on a repeat. Lift and release the lid three times, or four for a legendary chest.
 
-Explore eight habitats, including the Amethyst Cave where five friends grow crystals as they evolve. Each day brings a different habitat and better odds of meeting its Fibbies. If one escapes, it waits in **Rewards** and comes back to you after your next qualifying workout, even a repeat.
+Explore eight habitats, including the Amethyst Cave where five friends grow crystals as they evolve. The album groups all 42 Originals by habitat. Silhouettes show who’s still hiding, and each habitat shows when it returns. You can catch Originals only in their home habitat, including repeat catches. Wild Fibbies can visit anywhere. If one escapes, it waits in **Rewards** and comes back to you after your next qualifying workout, even a repeat.
 
 ### Collect and evolve
 

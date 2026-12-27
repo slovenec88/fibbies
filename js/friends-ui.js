@@ -3,8 +3,11 @@
 import { FIBBIES, MAX_STAGE, fibbie, parseKey, keyOf, countOf, recentCatches } from './fibbies.js';
 import { critterSVG, esc } from './critter.js';
 import { t } from './i18n.js';
+import { habitatSVG } from './habitats.js';
+import { habitats } from './rewards.js';
 
 const originals = new Set(FIBBIES.map(f => f.id));
+const residents = new Map(habitats.map(id => [id, FIBBIES.filter(f => f.habitat === id).sort((a, b) => a.rarity - b.rarity)]));
 const character = key => {
   const { sp, stage } = parseKey(key);
   return fibbie(sp, stage);
@@ -22,11 +25,9 @@ export function formsHTML(p, sp, active) {
 }
 
 function familyTile(row, latest) {
-  // A higher discovered form must not mask a lower-stage pair.
-  const target = row.pair || row.forms.find(f => f.count) || row.forms[0];
-  const f = character(target.key);
-  return `<button class="friends-tile ripple${latest ? ' latest' : ''}" style="--tone:${f.genome.hue}" data-fib="${esc(target.key)}" aria-haspopup="dialog">
-    ${critterSVG(f)}<b>${esc(fibbie(row.sp).name)}</b><small>${row.forms.length} / ${MAX_STAGE} · ${t('copyCount', { n: row.count })}</small>
+  const f = character(row.target.key);
+  return `<button class="friends-tile ripple${latest ? ' latest' : ''}" style="--tone:${f.genome.hue}" data-fib="${esc(row.target.key)}" aria-haspopup="dialog">
+    <img class="critter" alt="" loading="lazy" decoding="async" draggable="false" src="${svgURL(critterSVG(f))}"><b>${esc(fibbie(row.sp).name)}</b><small>${row.forms.length} / ${MAX_STAGE} · ${t('copyCount', { n: row.count })}</small>
     ${row.pair ? `<em>${t('friendsPair')}</em>` : ''}</button>`;
 }
 
@@ -46,31 +47,72 @@ function familyIndex(p) {
   for (const row of rows.values()) {
     row.forms.sort((a, b) => b.stage - a.stage);
     row.pair = row.forms.find(canMerge);
+    // Keep a pair reachable, then show the latest catch even if a higher form exists.
+    const caught = row.forms.find(f => f.count && f.key === p.catches?.[0]?.k);
+    row.target = row.pair || caught || row.forms.find(f => f.count) || row.forms[0];
   }
   return { formCount: keys.size, rows };
 }
 
-export function albumHTML(p, filter) {
+// Album art is still. The browser can decode each image once and only the
+// detail sheet needs live SVG nodes. Cache one portrait per original family.
+const backgrounds = new Map();
+const portraits = new Map();
+function svgURL(art) {
+  return 'data:image/svg+xml;base64,' + btoa(art.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+}
+function residentTile(f, row) {
+  const stage = row?.target.stage || 1;
+  let portrait = portraits.get(f.id);
+  if (portrait?.stage !== stage || portrait.locked !== !row) {
+    const form = fibbie(f.id, stage);
+    // Hiding the face should not turn a legendary aura into a solid disc.
+    if (!row) form.glow = 0;
+    portrait = { stage, url: svgURL(critterSVG(form)), locked: !row };
+    portraits.set(f.id, portrait);
+  }
+  const image = `<img class="critter" alt="" draggable="false" src="${portrait.url}">`;
+  if (!row) return `<div class="unknown" role="img" aria-label="${esc(t('unknownFibbie'))}">${image}<span>?</span></div>`;
+  const pair = row.pair ? `<i aria-hidden="true">×${row.pair.count}</i>` : '';
+  const label = [f.name, t('stageN', { n: stage }), t('copyCount', { n: row.target.count })];
+  if (pair) label.push(t('friendsPair'));
+  return `<button class="local" data-fib="${esc(row.target.key)}" aria-haspopup="dialog" aria-label="${esc(label.join(', '))}">
+    ${image}<span>${esc(f.name)}</span>${pair}</button>`;
+}
+
+function regions(rows, today) {
+  const offset = habitats.indexOf(today);
+  const cards = habitats.map((_, n) => {
+    const id = habitats[(offset + n) % habitats.length];
+    const list = residents.get(id);
+    const found = list.filter(f => rows.has(f.id)).length;
+    if (!backgrounds.has(id)) backgrounds.set(id, svgURL(habitatSVG(id, 'album')));
+    const tiles = list.map(f => residentTile(f, rows.get(f.id))).join('');
+    return `<section class="region" data-region="${id}">
+      <img class="panorama" alt="" draggable="false" src="${backgrounds.get(id)}">
+      <header><div><span>${t('habitatDay', { n })}</span><h3>${t('habitats')[id]}</h3></div><b>${found} / ${list.length}</b></header>
+      <div class="locals${list.length > 5 ? ' many' : ''}">${tiles}</div>
+    </section>`;
+  });
+  return `<div class="friends-results regions">${cards.join('')}</div>`;
+}
+
+export function albumHTML(p, filter, today) {
   const { formCount, rows } = familyIndex(p);
-  const latest = recentCatches(p)[0];
-  const latestSpecies = latest && parseKey(latest.k).sp;
-  const families = [...rows.values()].sort((a, b) =>
-    Number(b.sp === latestSpecies) - Number(a.sp === latestSpecies) || b.at - a.at);
+  const families = [...rows.values()];
   const pairs = families.filter(row => row.pair).length;
   const filters = { all: 'focus.all', original: 'friendsOriginal', wild: 'friendsWild', pairs: 'friendsPairs' };
-  const nav = `<div class="friends-stats"><span>${t('friendsCount', { n: rows.size })} · ${t('formsCount', { n: formCount })}</span>
-    </div>
+  const summary = filter === 'original' ? t('localTip') : filter === 'wild' ? t('wildTip')
+    : `${t('friendsCount', { n: rows.size })} · ${t('formsCount', { n: formCount })}`;
+  const nav = `<div class="friends-stats">${summary}</div>
     <div class="friends-filters">${Object.entries(filters).map(([id, label]) =>
-      `<button data-friends-filter="${id}" aria-pressed="${filter === id}">${t(label)}${id==="pairs"&&pairs?" · "+pairs:""}</button>`).join('')}</div>`;
-  const visible = families.filter(f => filter === 'all' || (filter === 'original' && f.original) ||
-    (filter === 'wild' && !f.original) || (filter === 'pairs' && f.pair));
-  let tiles = visible.map(row => familyTile(row, row.sp === latestSpecies)).join('');
-  let title = '';
-  if (filter === 'original') {
-    title = `<h3 class="al-head">${t('albumOriginals', { n: visible.length, of: originals.size })}</h3>`;
-    tiles += FIBBIES.filter(f => !rows.has(f.id)).map(f => `<div class="friends-tile locked">
-      ${critterSVG(fibbie(f.id), { className: 'sil' })}<span>?</span></div>`).join('');
-  }
+      `<button data-friends-filter="${id}" aria-pressed="${filter === id}">${t(label)}${id === 'pairs' && pairs ? ' · ' + pairs : ''}</button>`).join('')}</div>`;
+  if (filter === 'original') return nav + regions(rows, today);
+  const latest = recentCatches(p)[0];
+  const latestSpecies = latest && parseKey(latest.k).sp;
+  const tiles = families.filter(f => filter === 'all' || (filter === 'wild' ? !f.original : f.pair))
+    .sort((a, b) => Number(b.sp === latestSpecies) - Number(a.sp === latestSpecies) || b.at - a.at)
+    .map(row => familyTile(row, row.sp === latestSpecies)).join('');
   const empty = filter === 'wild' ? t('albumWildEmpty') : formCount ? t('friendsEmpty') : t('moreToFind');
-  return nav + title + `<div class="friends-results friends-grid">${tiles || `<p>${empty}</p>`}</div>`;
+  return nav + `<div class="friends-results friends-grid">${tiles || `<p>${empty}</p>`}</div>`;
 }
