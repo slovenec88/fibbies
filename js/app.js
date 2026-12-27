@@ -1273,7 +1273,6 @@ function syncLength() {
   if (showNotice) revealChange(next);
   const k = ['0.8', '1', '1.25', 'flex'].includes(String(settings.scale)) ? String(settings.scale) : '1';
   syncSeg('#set-scale', k);
-  $('#scale-current').textContent = $('#set-scale [aria-checked=true]').textContent;
   const note = $('#set-scale-note');
   const text = t(`scale.${k}`);
   if (note.textContent === text) return;
