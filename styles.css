@@ -314,7 +314,6 @@ h1, h2, h3, p { margin: 0; }
   background: color-mix(in oklch, var(--surface) 55%, transparent); font-weight: 600; font-size: 14px;
 }
 .stat-pill .ms { font-size: 18px; }
-.detail-fig { width: 62%; max-width: 260px; margin: 0 auto -6px; }
 .move-list { margin-top: 24px; display: grid; gap: 2px; counter-reset: mv; }
 .move-list h3 { font-size: 14px; font-weight: 600; color: var(--on-surface-variant); margin: 0 4px 10px; }
 .mr-rounds { display: flex; align-items: center; gap: 8px; margin: 14px 4px 6px; font-size: 14px; font-weight: 700; color: var(--primary); }
@@ -1656,19 +1655,12 @@ a.m3-item { text-decoration: none; }
   height: 100%;
   pointer-events: none;
 }
-.zen-bg .fs-landscape { width: 100%; height: 100%; }
 .zen-bg::after {
   content: "";
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse 66% 82% at 50% 62%, var(--zen-paper) 0%, transparent 100%);
   opacity: .66;
-}
-.detail-hero .zen-bg {
-  z-index: -1;
-  top: auto;
-  height: calc(100% + 65px);
-  mask-image: linear-gradient(transparent, #000 65px);
 }
 #pl-stage .fig-ground,
 .detail-hero .fig-ground {
@@ -1684,19 +1676,6 @@ a.m3-item { text-decoration: none; }
   max-height: 100%;
   position: absolute;
   bottom: 0;
-}
-.zen-bg .fs-glints {
-  animation: drift 6s ease-in-out infinite alternate;
-}
-@keyframes drift {
-  from {
-    transform: translate(-3px, 10px);
-    opacity: 0.28;
-  }
-  to {
-    transform: translate(5px, -12px);
-    opacity: 1;
-  }
 }
 .workout-launch {
   position: relative;
@@ -1799,7 +1778,7 @@ a.m3-item { text-decoration: none; }
   .launch-flight .pal-arm-r { animation: pal-cheer-r .21s ease-in-out infinite alternate; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .launch-buddy g, .zen-bg .fs-glints { animation: none; }
+  .launch-buddy g { animation: none; }
 }
 .move-preview-fig {
   position: relative;
@@ -1821,10 +1800,6 @@ a.m3-item { text-decoration: none; }
 #view-detail .detail-hero p {
   line-height: 1.28;
   margin-top: 8px;
-}
-#view-detail .detail-fig {
-  max-width: min(53%, 23dvh);
-  margin-bottom: 0;
 }
 @media (max-height: 740px) {
   #view-detail .detail-hero p {
@@ -2303,7 +2278,7 @@ html:has(dialog[open]) #home-scroll { overflow: hidden; }
 .workout-launch:not(.primed) .zen-label{display:flex;align-items:center;gap:4px}
 .workout-launch:not(.dragging):not(.primed) .zen-label svg{display:block;width:18px}
 @media(prefers-reduced-motion:no-preference){
-.workout-launch:not(.dragging) .zen-label svg{animation:nudgeDown 5.33s ease-in-out .85s infinite}
+.workout-launch:not(.dragging) .zen-label svg{animation:nudgeDown 5.33s ease-in-out .85s 1}
 @keyframes nudgeDown{0%,17.5%,100%{translate:0 0}10.8%{translate:0 4px}}}
 .workout-launch.dragging .zen-label{visibility:hidden}
 
@@ -2336,3 +2311,571 @@ html:has(dialog[open]) #home-scroll { overflow: hidden; }
 .bonus-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;padding:0;list-style:none;margin:12px 0 16px}
 .bonus-groups li{display:flex;align-items:center;justify-content:space-between;gap:4px;padding-block:4px;font-size:14px;color:var(--on-surface-variant)}
 .bonus-groups .done{font-weight:650;color:var(--primary)}
+/* Macro habitats and launch transition */
+.meadow:before {
+  background: linear-gradient(180deg, #011a2b35, transparent 34%);
+}
+.micro {
+  height: clamp(138px, 46vw, 215px);
+  position: relative;
+  overflow: hidden;
+  margin-top: 12px;
+  border-radius: 26px 26px 0 0;
+}
+.micro .host {
+  position: absolute;
+  bottom: 2%;
+  left: 30%;
+  width: 40%;
+  filter: drop-shadow(0 6px 3px #00172940);
+}
+.micro .host:before {
+  content: "";
+  position: absolute;
+  border-radius: 100%;
+}
+.host svg {
+  width: 100%;
+  display: block;
+  position: relative;
+}
+#zoom {
+  position: fixed;
+  z-index: 9000;
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+#pl-stage {
+  isolation: isolate;
+}
+#view-player.active {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .host svg {
+    animation: camp-breathe 3s ease-in-out infinite;
+    transform-origin: 50% 85%;
+  }
+  .sway {
+    animation: sway 5s ease-in-out alternate infinite;
+    transform-origin: bottom center;
+    transform-box: fill-box;
+  }
+  .float {
+    animation: air 3.2s ease-in-out infinite alternate;
+  }
+  @keyframes sway {
+    from {
+      transform: rotate(-1.6deg);
+    }
+    to {
+      transform: rotate(2deg);
+    }
+  }
+  @keyframes air {
+    0% {
+      opacity: 0.68;
+      transform: translateY(5px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(-5px);
+    }
+  }
+}
+.micro .host:before {
+  inset: 85% 22% 7%;
+  background: #10232943;
+  filter: blur(3px);
+}
+[data-place="snow"] .camp button:before,
+[data-zen="snow"] .host:before {
+  background: #3566a747;
+}
+[data-place="snow"] .camp button svg,
+[data-zen="snow"] .host {
+  filter: drop-shadow(0 3px 4px #37517936);
+}
+.meadow #stats,
+.meadow #btn-settings {
+  background: #031c2b9c;
+}
+#view-detail[inert] .launch-buddy {
+  visibility: hidden;
+}
+@media (max-height: 650px) {
+  .workout-launch {
+    height: 94px;
+    margin: 2px 0 5px;
+  }
+  .micro {
+    height: clamp(115px, 21dvh, 139px);
+  }
+  .micro .host {
+    max-width: 128px;
+    left: 50%;
+    translate: -50% 0;
+  }
+  .detail-hero h1 {
+    font-size: 26px;
+  }
+  .detail-hero .stat-pill {
+    padding-block: 5px;
+  }
+}
+.world,
+.world .plane {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+.world {
+  isolation: isolate;
+  background: #549584;
+}
+.meadow > .world {
+  z-index: -2;
+}
+.micro > .world {
+  z-index: 0;
+}
+.micro > .host {
+  z-index: 3;
+}
+.world .plane {
+  overflow: visible;
+}
+.world .closeup {
+  height: auto;
+  aspect-ratio: 390/211;
+  top: auto;
+  bottom: 0;
+}
+.world .marker {
+  transform-origin: 15% 81%;
+}
+.world .mate {
+  transform-origin: 93% 80%;
+}
+.world .perch {
+  transform-origin: 50% 80%;
+}
+.world .bits,
+.world .rim {
+  transform-origin: 50% 70%;
+}
+.world.wide .marker {
+  transform: translate(-3%, -23%) scale(0.265);
+}
+.world.wide .mate {
+  transform: translate(-4%, -19%) scale(0.38);
+}
+#pl-stage .zen-bg:after {
+  opacity: 0.34;
+}
+.world[data-region="moon"].wide:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 49%, #b5baff59, transparent 71%);
+}
+#view-detail[inert] .micro {
+  opacity: 0;
+}
+#zoom .host {
+  position: absolute;
+  opacity: 0;
+  filter: drop-shadow(0 6px 3px #00172940);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shine {
+    animation: glowline 3.6s ease-in-out infinite alternate;
+  }
+  .shimmer {
+    animation: glowline 2.4s ease-in-out -1s infinite alternate-reverse;
+  }
+  .shine:nth-child(odd),
+  .bob:nth-child(odd),
+  .glimmer:nth-child(odd),
+  .falling:nth-child(odd) {
+    animation-delay: -1.6s;
+  }
+  .shine:nth-child(3n),
+  .bob:nth-child(3n),
+  .glimmer:nth-child(3n),
+  .falling:nth-child(3n) {
+    animation-delay: -3.3s;
+  }
+  .foam {
+    animation: spatter 1.65s ease-in-out infinite alternate;
+  }
+  .rings {
+    animation: ringout 3.8s ease-out infinite;
+  }
+  .rings:nth-child(odd) {
+    animation-delay: -2.1s;
+  }
+  .waterfall {
+    stroke-dasharray: 13 23;
+    animation: cascade 1.24s linear infinite;
+  }
+  .flutter {
+    animation: wings 0.65s ease-in-out infinite alternate;
+  }
+  .drift {
+    animation: glide 6.4s ease-in-out infinite alternate;
+  }
+  .bob {
+    animation: bubbles 7s ease-in-out infinite;
+  }
+  .falling {
+    animation: snowfall 7s linear infinite;
+  }
+  .glimmer {
+    animation: forest-pulse 3.8s ease-in-out infinite alternate;
+  }
+  @keyframes glowline {
+    0% {
+      opacity: 0.32;
+      transform: translateX(-4px) scaleX(0.68);
+    }
+    100% {
+      opacity: 1;
+      transform: translateX(6px);
+    }
+  }
+  @keyframes spatter {
+    to {
+      transform: translateY(-2px) scale(1.14);
+    }
+  }
+  @keyframes ringout {
+    0% {
+      opacity: 0;
+      transform: scale(0.3);
+    }
+    24% {
+      opacity: 0.84;
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.32);
+    }
+  }
+  @keyframes cascade {
+    to {
+      stroke-dashoffset: -72;
+    }
+  }
+  @keyframes wings {
+    to {
+      transform: scaleX(0.26) rotate(-8deg);
+    }
+  }
+  @keyframes glide {
+    0% {
+      transform: translate(-4px, 0);
+    }
+    45% {
+      transform: translate(7px, -10px) rotate(7deg);
+    }
+    100% {
+      transform: translate(18px, 2px) rotate(-7deg);
+    }
+  }
+  @keyframes bubbles {
+    0% {
+      transform: translate(0, 40px);
+      opacity: 0;
+    }
+    24%,
+    67% {
+      opacity: 0.94;
+    }
+    100% {
+      transform: translate(9px, -32px);
+      opacity: 0;
+    }
+  }
+  @keyframes snowfall {
+    0% {
+      transform: translate(0, -35px);
+      opacity: 0;
+    }
+    24%,
+    67% {
+      opacity: 0.96;
+    }
+    100% {
+      transform: translate(-15px, 28px);
+      opacity: 0;
+    }
+  }
+  @keyframes forest-pulse {
+    0% {
+      opacity: 0.34;
+      transform: translate(3px, 4px);
+    }
+    100% {
+      opacity: 1;
+      transform: translate(-5px, -3px);
+    }
+  }
+}
+.world .bank {
+  transform: scale(1.31);
+  transform-origin: 50% 102%;
+}
+.world .vista {
+  transform: scale(1.26);
+  transform-origin: 48% 97%;
+}
+.world .shore {
+  transform: scale(1.46);
+  transform-origin: 40% 66%;
+}
+.world.wide .bank,
+.world.wide .vista,
+.world.wide .shore {
+  transform: scale(1);
+}
+.world[data-region="reef"] .vista {
+  transform-origin: 50% 25%;
+}
+.world[data-region="reef"]:not(.wide) .bank {
+  transform: scale(1.15);
+  transform-origin: 50% 40%;
+}
+.world .brook {
+  transform-origin: 32% 45%;
+}
+.world.wide .brook {
+  transform: translate(-17%, 0%) scale(0.48);
+  opacity: 0;
+}
+.world[data-region="glade"].wide .brook,
+.world[data-region="jungle"].wide .brook,
+.world[data-region="moon"].wide .brook {
+  opacity: 1;
+  transform: translate(-16%, -36%) scale(0.5);
+}
+.world.wide .bits {
+  transform: translate(6%, -56%) scale(.82);
+}
+.world.wide .rim {
+  transform: translateY(-3%);
+}
+.world.wide .perch {
+  transform: translate(-34%, -20%) scale(0.17);
+}
+.world[data-region="reef"].wide .perch,
+.world[data-region="savanna"].wide .perch,
+.world[data-region="snow"].wide .perch {
+  opacity: 0;
+}
+.world .perch {
+  transition: opacity 0.69s;
+}
+.world[data-region="snow"].wide .marker {
+  transform: translate(-14%, -20%) scale(0.31);
+}
+.world[data-region="snow"].wide .mate {
+  transform: translate(3%, -17%) scale(0.32);
+}
+.world .bits .drift {
+  opacity: 0.9;
+}
+.world.wide .bits .drift {
+  opacity: 0.32;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drip {
+    animation: dripping 5.2s cubic-bezier(0.58, 0.04, 0.84, 0.59) infinite;
+  }
+  .splash {
+    animation: wavelet 5.2s linear infinite;
+  }
+  @keyframes dripping {
+    0% {
+      transform: scale(0.3);
+      opacity: 0;
+    }
+    10% {
+      opacity: 1;
+    }
+    60% {
+      transform: scale(1);
+    }
+    67% {
+      transform: translateY(3px) scale(0.93, 1.3);
+    }
+    74% {
+      transform: translateY(53px);
+      opacity: 1;
+    }
+    75%,
+    100% {
+      transform: translateY(53px);
+      opacity: 0;
+    }
+  }
+  @keyframes wavelet {
+    0%,
+    73% {
+      transform: scale(0.08);
+      opacity: 0;
+    }
+    76% {
+      opacity: 1;
+    }
+    99%,
+    100% {
+      transform: scale(1.24);
+      opacity: 0;
+    }
+  }
+}
+.world {
+  contain: strict;
+}
+.world .plane > img,
+.life {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.world .plane > img {
+  object-fit: fill;
+}
+.life {
+  overflow: visible;
+}
+.world:not(.wide) .vista img {
+  filter: blur(1.7px);
+}
+.world:not(.wide) .bank img {
+  filter: blur(0.56px);
+}
+.world .rim img {
+  filter: blur(0.8px);
+}
+#zoom .life * {
+  animation-play-state: paused !important;
+}
+#zoom .plane {
+  will-change: transform;
+}
+#zoom .world {
+  contain: none;
+  overflow: visible;
+  background: none;
+}
+#zoom {
+  background: transparent;
+}
+.world .life .shine,
+.world .life .shimmer {
+  opacity: 0.6;
+}
+.world .closeup > img {
+  width: 124.6154%;
+  height: 145.4976%;
+  left: -12.3077%;
+  top: -22.7488%;
+}
+#view-detail[inert] .move-list {
+  visibility: hidden;
+}
+#zoom .plane img {
+  filter: none;
+}
+#pl-stage .zen-bg:has(.wide) {
+  contain: paint;
+}
+#dt-start {
+  background: transparent;
+  color: #fff;
+}
+#dt-start .launch-buddy {
+  height: 74%;
+  top: -13.8%;
+  z-index: 1;
+  transition: none;
+  filter: drop-shadow(0 3px 3px #002d301c);
+}
+#dt-start .zen-label {
+  color: white;
+  background: none;
+  animation: none;
+  padding: 0;
+}
+#dt-start.dragging .launch-caption {
+  opacity: 0;
+}
+#dt-start .spray {
+  opacity: 0;
+}
+#dt-start .launch-caption {
+  pointer-events: none;
+  z-index: 2;
+  inset: auto 0 4% 0;
+  margin: auto;
+  width: max-content;
+  padding: 5px 13px;
+  border-radius: 20px;
+  gap: 10px;
+  background: #081e2abb;
+  color: #fbfffe;
+  text-shadow: none;
+}
+#dt-start .zen-total {
+  padding: 0 0 0 10px;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  border-left: 1px solid #ffffff60;
+}
+#dt-start .launch-glints {
+  fill: #fff4ab;
+}
+#dt-start .launch-elastic {
+  border-radius: 26px;
+  overflow: hidden;
+}
+#dt-start.taking-off .launch-caption {
+  opacity: 0;
+}
+#view-detail[inert] {
+  max-width: 720px;
+  margin-inline: auto;
+  display: block;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8999;
+  overflow: hidden;
+  background: var(--surface);
+  animation: none;
+}
+/* Let the landscape settle during long workouts. Only the instructor needs continuous motion. */
+.world .life * {
+  animation-iteration-count: 2;
+}
+.launch-elastic *, .world.wide .life * {
+  animation-iteration-count: 1;
+}
+.world .life :is(.falling, .bob, .drip, .splash, .rings) {
+  animation-fill-mode: forwards;
+}
+.world.offscreen .life *,
+.world.offscreen + .host svg,
+body:has(dialog[open]) .view :is(.life, .host, #dt-start) * {
+  animation-play-state: paused;
+}

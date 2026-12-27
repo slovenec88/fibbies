@@ -22,11 +22,14 @@ async function run(browser) {
   const click = selector => page.locator(selector).click();
   const stored = key => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
   const launch = async () => {
+    // Hash navigation may briefly leave the previous workout's launch control in the DOM.
+    const start = page.locator('#view-detail.active #dt-start');
+    await start.waitFor();
     await page.evaluate(() => {
       window.elapsed = 0;
       performance.now = () => window.elapsed;
     });
-    await page.press('#dt-start', 'Enter');
+    await start.press('Enter');
     await page.waitForSelector('#player:not(.paused):visible');
     await click('#pl-next');
   };
@@ -67,6 +70,23 @@ async function run(browser) {
   await page.waitForSelector('#player:not(.paused)');
   assert.equal(await page.innerText('#pl-time'), frozen);
 
+  await click('#pl-play');
+  // Pausing stops work on the pose. A preview or a resume must wake it again.
+  await page.waitForSelector('#player.paused');
+  await page.evaluate(() => {
+    window.poseDraws = 0;
+    window.poseObserver = new MutationObserver(() => { window.poseDraws++; });
+    window.poseObserver.observe(document.querySelector('#pl-fig'), { attributes: true, subtree: true });
+  });
+  await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => window.poseDraws), 0);
+  await click('#pl-preview');
+  await page.waitForFunction(() => window.poseDraws > 1);
+  assert.ok(await page.isVisible('#player.paused'));
+  await click('#pl-play');
+  const draws = await page.evaluate(() => window.poseDraws);
+  await page.waitForFunction(n => window.poseDraws > n + 1, draws);
+  await page.evaluate(() => window.poseObserver.disconnect());
   await click('#pl-play');
   await click('#pl-sound');
   await page.keyboard.press('Escape');

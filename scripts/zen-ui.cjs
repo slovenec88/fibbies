@@ -3,6 +3,15 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
 
+// A correctly labelled habitat can still be blank if an SVG image failed to load.
+async function landscape(page, selector, habitat, wide) {
+  const scene = page.locator(selector + ' .world');
+  assert.equal(await scene.getAttribute('data-region'), habitat);
+  assert.equal(await scene.evaluate(el => el.classList.contains('wide')), wide);
+  assert.ok(await scene.locator('.vista img').isVisible(), selector);
+  await scene.locator('img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
+}
+
 // Force late audio and a mid-hold pause without depending on network or wall time.
 async function interruptions(page) {
   const result = await page.evaluate(async () => {
@@ -75,13 +84,18 @@ async function shortcuts(page) {
     const title = id.startsWith('top5-')
       ? ['Ogrevanje pred vadbo', 'Vaje za moč', 'Raztezanje po vadbi', 'Večerna sprostitev'][i]
       : await page.innerText('.detail-hero h1');
-    await page.press('#dt-start', 'Enter');
+    if (i === 0) {
+      const button = page.locator('#dt-start');
+      const start = await button.boundingBox();
+      const box = await page.locator('.launch-caption').boundingBox();
+      await button.tap({ position: { x: box.x + box.width / 2 - start.x, y: box.y + box.height / 2 - start.y } });
+    } else await page.press('#dt-start', 'Enter');
     await page.waitForSelector('#pl-next');
     assert.ok(page.url().endsWith('#/play/' + id));
     assert.equal(await page.innerText('#pl-routine'), title);
     assert.equal(await page.evaluate(() => window.flights), i === 1 ? 0 : 1);
     if (i !== 1) assert.ok(await page.evaluate(() => window.launchOffset < 40 && window.iconHeight > 0));
-    await page.waitForSelector('.launch-flight', { state: 'detached' });
+    await page.waitForSelector('.launch-flight, #zoom, #view-detail[inert]', { state: 'detached' });
     await page.goto('http://localhost/?test=' + i);
     await page.waitForSelector('.mission');
   }
@@ -89,6 +103,7 @@ async function shortcuts(page) {
 
 
 async function run(browser) {
+  const pads = new Map();
   const cases = [
     ['sl', 'top5-evening', 'evening'],
     ['fr', 'top5-after', 'after'],
@@ -102,6 +117,7 @@ async function run(browser) {
   for (const [index, [locale, id, zone]] of cases.entries()) {
     const page = await browser.newPage({
       locale,
+      hasTouch: true,
       viewport: { width: locale === 'sl' ? 390 : 320, height: locale === 'sl' ? 844 : 640 },
       colorScheme: ['de', 'fr', 'pt'].includes(locale) ? 'dark' : 'light',
       reducedMotion: locale === 'en' ? 'reduce' : 'no-preference',
@@ -138,6 +154,7 @@ async function run(browser) {
     }, 1 + index % 7);
     await page.goto('http://localhost/');
     const habitat = await page.getAttribute('.meadow', 'data-place');
+    await landscape(page, '.meadow', habitat, false);
     await click('#prize');
     assert.equal(await page.getAttribute('.trail-note', 'data-place'), habitat);
     await click('#sheet-home .sheet-done');
@@ -175,6 +192,7 @@ async function run(browser) {
       const name = await card.locator('.rc-title').innerText();
       await card.click();
       assert.equal(await page.getAttribute('.br-scene', 'data-zen'), habitat);
+      if (mode === 'slow') await landscape(page, '.br-scene', habitat, true);
       assert.equal(await page.innerText('#br-heading'), name);
       assert.equal(await page.innerText('#br-count'), time);
       assert.equal(await page.locator('[data-pace]').count(), 0);
@@ -196,6 +214,7 @@ async function run(browser) {
       location.hash = '#/r/' + id;
     }, id);
     await page.waitForSelector('.detail-hero[data-zen="' + habitat + '"]');
+    await landscape(page, '.detail-hero', habitat, false);
     assert.equal(await page.getAttribute('html', 'lang'), locale);
     const eligible = ['after', 'evening'].includes(zone);
     assert.equal(await page.locator('#zen-check').count(), eligible ? 1 : 0);
@@ -208,17 +227,25 @@ async function run(browser) {
     const box = await page.locator('.launch-buddy').boundingBox(),
       x = box.x + box.width / 2,
       y = box.y + box.height / 2;
-    const strands = await page.locator('.launch-elastic path').evaluateAll(nodes => nodes.map(n => n.getAttribute('stroke')));
-    assert.equal(new Set(strands).size, 3);
+    assert.equal(await page.getAttribute('.launch-elastic', 'data-place'), habitat);
+    const pad = page.locator('.launch-elastic .floatpad');
+    const rest = await pad.boundingBox();
+    assert.ok(rest.width > 0 && rest.height > 0);
+    const shape = await pad.innerHTML();
+    assert.doesNotMatch(shape, /NaN|undefined/);
+    pads.set(habitat, shape);
     assert.ok(await page.isVisible('.zen-label svg'));
     assert.equal(await page.innerText('.launch-hint'), await page.evaluate(async () => (await import('/js/i18n.js')).t('start')));
     async function pull(dy, cancel = false) {
       await page.mouse.move(x, y);
       await page.mouse.down();
+      const start = await pad.evaluate(el => el.getScreenCTM().f);
       await page.mouse.move(x, y + dy, { steps: 6 });
       assert.ok(await page.isHidden('.dragging .zen-label'));
       assert.equal(await page.locator('#dt-start.primed').count(), dy >= 5 ? 1 : 0);
       if (dy >= 5) {
+        // The pad can tilt and change shape. Measure its anchor, not its bounding box.
+        await page.waitForFunction(y => document.querySelector('.floatpad').getScreenCTM().f > y, start);
         assert.equal(await page.locator('.primed .pal-grin').evaluate(e => getComputedStyle(e).opacity), '1');
         await shot('ready');
       }
@@ -228,12 +255,15 @@ async function run(browser) {
     await pull(2);
     await pull(-10);
     await pull(12, true);
+    assert.equal(await page.locator('#dt-start.dragging, #dt-start.primed, .launch-flight, #zoom').count(), 0);
     assert.ok(page.url().endsWith('#/r/' + id));
     await page.evaluate(() => {
       window.flights = 0;
+      window.zooms = [];
       new MutationObserver(changes => {
         for (const change of changes) for (const node of change.addedNodes) {
           if (node.classList?.contains('launch-flight')) window.flights++;
+          if (node.id === 'zoom') window.zooms.push(node.querySelector('.world')?.dataset.region);
         }
       }).observe(document.body, { childList: true });
     });
@@ -246,12 +276,13 @@ async function run(browser) {
     } else await pull(locale === 'sl' ? 8 : 48);
     await page.waitForSelector('#player[data-zen="' + habitat + '"]');
     assert.equal(await page.evaluate(() => window.flights), locale === 'en' ? 0 : 1);
+    assert.deepEqual(await page.evaluate(() => window.zooms), locale === 'en' ? [] : [habitat]);
+    if (locale !== 'en') await page.waitForSelector('#zoom .world.wide .plane');
     await click('#pl-next');
-    await page.waitForSelector('.launch-flight', { state: 'detached' });
+    await page.waitForSelector('.launch-flight, #zoom, #view-detail[inert]', { state: 'detached' });
     await page.waitForTimeout(380);
     await shot('player');
-    assert.ok(await page.locator('#pl-stage .zen-bg .fs-landscape').isVisible());
-    assert.match(await page.getAttribute('#pl-stage .zen-bg rect', 'fill'), new RegExp(habitat + '\\)$'));
+    await landscape(page, '#pl-stage', habitat, true);
     assert.equal(await page.locator('#breathe[open]').count(), 0);
     if (eligible) {
       // Advance the session's active time without waiting through an entire routine.
@@ -318,6 +349,7 @@ async function run(browser) {
         await page.waitForSelector('#breathe[open][data-end]');
         const replayHabitat = await page.getAttribute('#player', 'data-zen');
         assert.notEqual(replayHabitat, habitat);
+        await landscape(page, '#pl-stage', replayHabitat, true);
         assert.equal(await page.getAttribute('.br-scene', 'data-zen'), replayHabitat);
         const replayed = await progress();
         assert.equal(JSON.parse(replayed[0]).length, 2);
@@ -346,6 +378,8 @@ async function run(browser) {
     await page.close();
     console.log(locale, zone, habitat, 'passed');
   }
+  assert.equal(pads.size, 7);
+  assert.equal(new Set(pads.values()).size, 7, 'each habitat needs its own pad');
 }
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });

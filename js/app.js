@@ -4,7 +4,9 @@ import { habitatSVG } from './habitats.js';
 import { addCard, resetCards, drawCards, celebrateCard, lightChests } from './challenge.js';
 import { STRETCHES, CATEGORIES, FOCUS, ROUTINES, routineSeconds, buildTimeline, sideLabel, holdSecs, routineScale } from './data.js';
 import { setLandscape } from './landscape.js';
-import { launchControl, launchQuick } from './launch.js';
+import { macro } from './garden.js';
+import { closeCamera } from './camera.js';
+import { launchControl, launchQuick, cancelFlight } from './launch.js';
 import { setupBreathing, openBreathing, breathCues, canWindDown, windDownSeconds } from './breathing.js';
 import { Figure } from './figure.js';
 import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
@@ -94,7 +96,7 @@ const dayKey = (at = new Date()) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const currentHabitat = () => dailyHabitat(dayKey());
-const firstStretch = (r) => STRETCHES[r.items[0][0]];
+
 const heroStretch = (r) => STRETCHES[r.hero || r.items[0][0]];
 
 function staticFig(stretch, t = 0.5, opts) {
@@ -107,13 +109,22 @@ function staticFig(stretch, t = 0.5, opts) {
 // Animated figures registry (single rAF loop)
 const animated = new Set();
 let lastFrame = performance.now();
+let framePending = false;
+function wakeFigures() {
+  if (!framePending) {
+    framePending = true;
+    requestAnimationFrame(frame);
+  }
+}
 function frame(ts) {
   const dt = Math.min(0.1, (ts - lastFrame) / 1000);
   lastFrame = ts;
-  if (currentView === 'home') drawCards(ts);
+  framePending = false;
+  let running = currentView === 'home' && drawCards(ts);
   for (const a of animated) {
     if (!a.fig.svg.isConnected) { animated.delete(a); continue; }
     if (a.paused?.() || a.fig.svg.closest('.view:not(.active)')) continue;
+    running = true;
     a.time += dt * (a.speed || 1);
     if (a.until != null && a.time >= a.until) {
       a.time = a.until;
@@ -121,12 +132,12 @@ function frame(ts) {
     }
     a.fig.animate(a.time);
   }
-  requestAnimationFrame(frame);
+  if (running) wakeFigures();
 }
-requestAnimationFrame(frame);
 function animate(fig, opts = {}) {
   const a = { fig, time: opts.offset || 0, ...opts };
   animated.add(a);
+  wakeFigures();
   return a;
 }
 
@@ -191,15 +202,21 @@ const scrollPosition = () => currentView === 'home' ? homeScroll.scrollTop : win
 let shownHash = null;
 let backNav = false; // set while handling a Back (popstate) navigation
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+let viewTransition;
 function show(name) {
   if (shownHash != null && currentView && currentView !== 'player') scrollMemory.set(shownHash, scrollPosition());
   const target = location.hash || '#/';
   const restoreTo = backNav ? scrollMemory.get(target) : target === shownHash ? scrollPosition() : undefined;
   shownHash = target;
+  // An older async swap must not hide a workout launched before it ran.
+  viewTransition?.skipTransition();
+  viewTransition = null;
   const swap = () => {
+    if (shownHash !== target) return;
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === name));
     if (currentView === 'home' && name !== 'home') hidePalNote();
     currentView = name;
+    wakeFigures();
     if (name === 'home' && levelNoticePending) setTimeout(showLevelNotice, 1200);
     if (name === 'player') $('#snackbar').classList.remove('show');
     if (name === 'home') homeScroll.scrollTop = restoreTo ?? 0;
@@ -207,10 +224,18 @@ function show(name) {
     else if (name !== 'player') window.scrollTo(0, 0);
     updateThemeColor();
   };
-  if (document.startViewTransition && currentView && currentView !== name) {
+  // The launch animates the actual landscape, so swap to the player synchronously.
+  if (name !== 'player') {
+    closeCamera();
+    cancelFlight();
+  }
+  if (name !== 'player' && document.startViewTransition && currentView && currentView !== name) {
     const vt = document.startViewTransition(swap);
     vt.ready?.catch(() => {});
-    vt.finished?.catch(() => {});
+    viewTransition = vt;
+    vt.finished?.catch(() => {}).then(() => {
+      if (viewTransition === vt) viewTransition = null;
+    });
     vt.updateCallbackDone?.catch(() => {});
   } else swap();
 }
@@ -244,7 +269,10 @@ function refreshIfNewDay() {
     // Keep the selected length, wind-down and any gesture in progress.
     const habitat = currentHabitat();
     const hero = $('.detail-hero');
-    if (hero.dataset.zen !== habitat) setLandscape($('.zen-backdrop', hero), habitat, hero);
+    if (hero.dataset.zen !== habitat) {
+      detailLandscape(hero, habitat);
+      stopLaunch?.setHabitat(habitat);
+    }
     if (movePreview.open && movePreviewFig.dataset.zen !== habitat) setLandscape(movePreviewFig, habitat);
     scheduleDayRefresh();
   } else if (currentView === 'home' && homeDay !== dayKey() && !document.querySelector('dialog[open]')) {
@@ -392,6 +420,11 @@ function team(profile) {
   }).join('');
 }
 
+// Pause only the two close-ups when they scroll away. A new render replaces
+// their DOM, so stop observing the detached artwork before replacing it.
+const sceneryVisibility = new IntersectionObserver(entries => {
+  for (const entry of entries) entry.target.classList.toggle('offscreen', !entry.isIntersecting);
+});
 function renderProgress(p) {
   const lp = levelProgress(p.xp),
     order = todayOrder(),
@@ -410,9 +443,11 @@ function renderProgress(p) {
     const aria = `${label}, ${r.title}, ${time}`;
     return { id: r.id, cat, rank, time, aria, label };
   });
+  const previous = $('.meadow .world');
+  if (previous) sceneryVisibility.unobserve(previous);
   $('#progress-card').innerHTML = `
     <div class="meadow" data-place="${place}">
-      ${habitatSVG(place, 'meadow')}
+      ${macro(place, 'meadow')}
       <div class="home-head">
         <button id="stats" aria-haspopup="dialog" aria-label="${st} ${t('statStreak',{n:st})} · ${t('level',{n:lp.level})}"><span class="ms filled" aria-hidden="true">local_fire_department</span>${st}<span class="lvtag">${t('level',{n:lp.level})}</span></button>
         <button id="btn-settings" class="icon-btn" aria-label="${t('settings')}"><span class="ms" aria-hidden="true">tune</span></button>
@@ -421,9 +456,10 @@ function renderProgress(p) {
     </div>
     <div class="home-title"><h2>${t('quickStartTitle')}</h2><button class="home-link" id="prize" aria-haspopup="dialog">${t('todayChests')}</button></div>
     <div class="quick-starts" id="quick-starts"></div>`;
+  sceneryVisibility.observe($('.meadow .world'));
   arrangeFriends($('.camp'));
   $('.camp .wild')?.addEventListener('click',()=>showTab('album'));
-  resetCards();
+  resetCards(wakeFigures);
   renderQuickStarts(options);
   $('#prize').onclick = () => {
     refreshIfNewDay();
@@ -961,6 +997,19 @@ document.addEventListener('click', (e) => {
 // ---------- Detail ----------
 let refreshDetail;
 let stopLaunch;
+let detailWorld;
+function detailLandscape(hero, habitat) {
+  if (detailWorld) sceneryVisibility.unobserve(detailWorld);
+  setLandscape($('.zen-backdrop', hero), habitat, hero);
+  detailWorld = $('.world', hero);
+  sceneryVisibility.observe(detailWorld);
+  // Build the first pose and reuse the decoded scenery before the first pull.
+  // Direct starts also call prepareStage, so this is never on the critical path.
+  const source = detailWorld;
+  window.requestIdleCallback?.(() => {
+    if (source === detailWorld && !document.hidden) prepareStage(habitat);
+  });
+}
 function renderDetail(r, override = null, windDown = false) {
   stopLaunch?.();
   const v = $('#view-detail');
@@ -988,7 +1037,7 @@ function renderDetail(r, override = null, windDown = false) {
         <span class="stat-pill"><span aria-hidden="true" class="ms">format_list_bulleted</span>${movesText(r)}</span>
         ${moves.some((m) => m.side) ? `<span class="stat-pill"><span aria-hidden="true" class="ms">swap_horiz</span>${t('bothSides')}</span>` : ''}
       </div>
-      <div class="zen-backdrop"><div class="detail-fig"></div></div>
+      <div class="zen-backdrop micro" aria-hidden="true"></div>
     </div>
     <h3 id="dt-length">${t('thisLength')}</h3>
     <div class="lengths" role="group" aria-labelledby="dt-length">
@@ -1004,13 +1053,11 @@ function renderDetail(r, override = null, windDown = false) {
     <div class="start-bar">
       <button class="workout-launch" id="dt-start" aria-describedby="dt-time"><span id="dt-time" aria-live="polite"></span></button>
     </div>`;
-  setLandscape(v.querySelector('.zen-backdrop'), currentHabitat(), v.querySelector('.detail-hero'));
+  const habitat = currentHabitat();
+  detailLandscape(v.querySelector('.detail-hero'), habitat);
   scheduleDayRefresh();
   const ending = v.querySelector('#zen-check');
   if (ending) ending.onchange = () => { windDown = ending.checked; };
-  const df = new Figure(firstStretch(r));
-  v.querySelector('.detail-fig').appendChild(df.svg);
-  animate(df, { paused: () => movePreview.open });
   const ml = v.querySelector('.move-list');
   const times = [];
   const addRow = ([id, secs, rest]) => {
@@ -1064,7 +1111,7 @@ function renderDetail(r, override = null, windDown = false) {
     if (!b || b.getAttribute('aria-pressed') === 'true') return;
     setLength(b.dataset.v === 'flex' ? 'flex' : Number(b.dataset.v), true);
   };
-  stopLaunch = launchControl($('#dt-start'), () => startRoutine(r.id, scale, false, windDown));
+  stopLaunch = launchControl($('#dt-start'), () => startRoutine(r.id, scale, false, windDown), habitat);
 }
 
 const movePreview = $('#sheet-move');
@@ -1111,12 +1158,24 @@ let defaultAtStart;
 
 const playerTitle = r => (r.top && t('purpose')[r.cat]) || r.title;
 
+function prepareStage(habitat) {
+  setLandscape($('#pl-stage'), habitat, $('#player'));
+  if (!stageFig) {
+    stageFig = new Figure(STRETCHES.stand);
+    $('#pl-fig').appendChild(stageFig.svg);
+    stageAnim = animate(stageFig, {
+      paused: () => !session || session.finished || (session.paused && stageAnim.until == null),
+      onStop: stopPreview,
+    });
+  }
+}
+
 function openPlayer(r, scale, windDown) {
   session?.destroy();
   $('#pl-sound').disabled = false;
   const pl = $('#player');
   const habitat = currentHabitat();
-  setLandscape($('#pl-stage'), habitat, pl);
+  prepareStage(habitat);
   $('#pl-routine').textContent = playerTitle(r);
   pl.dataset.hue = '';
   pl.style.setProperty('--h', r.hue);
@@ -1132,14 +1191,6 @@ function openPlayer(r, scale, windDown) {
   session.windDown = windDown && canWindDown(r);
   // segments: one per hold
   $('#pl-segments').innerHTML = session.moves.map(() => '<div class="seg"><i></i></div>').join('');
-  if (!stageFig) {
-    stageFig = new Figure(STRETCHES.stand);
-    $('#pl-fig').appendChild(stageFig.svg);
-    stageAnim = animate(stageFig, {
-      paused: () => !session || session.finished || (session.paused && stageAnim.until == null),
-      onStop: stopPreview,
-    });
-  }
   wakeLock.on();
   session.start();
   setPausedUI(false);
@@ -1152,6 +1203,7 @@ function stopPreview() {
 }
 previewButton.onclick = () => {
   if (!session?.paused || session.finished) return;
+  wakeFigures();
   stageAnim.until = stageAnim.time + (stageFig.stretch.period || 6);
   previewButton.disabled = true;
 };
@@ -1237,6 +1289,7 @@ function renderTick(s) {
 }
 
 function setPausedUI(p) {
+  if (!p) wakeFigures();
   stopPreview();
   $('#player').classList.toggle('paused', p);
   if (p) revealChange(previewButton);
@@ -1598,6 +1651,8 @@ function route() {
   const [, view, id] = hash.split('/');
   stopLaunch?.();
   stopLaunch = null;
+  if (detailWorld) sceneryVisibility.unobserve(detailWorld);
+  detailWorld = null;
   if ($('#breathe').open) $('#breathe').close();
 
   // Back must not detach a pending save from its player and reward screen.
@@ -1873,7 +1928,9 @@ try {
 // Left over from older versions: the cloud save, and saved filters (they now start empty each launch).
 try { for (const k of ['fibbies.cloud', 'limber.cat', 'limber.focus']) localStorage.removeItem(k); } catch { /* ignore */ }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { refreshIfNewDay(); welcomeHome(); showLevelNotice(); return; }
+  if (!document.hidden) { wakeFigures(); refreshIfNewDay(); welcomeHome(); showLevelNotice(); return; }
+  closeCamera();
+  cancelFlight();
   resumeAfterSettings = null;
   if (session && !session.finished && !session.paused) { session.pause(); setPausedUI(true); wakeLock.off(); }
   if (pendingReload && safeToReload()) location.reload(); // apply a waiting update while nobody is looking

@@ -1,4 +1,11 @@
-import { habitatSVG } from './habitats.js';
+import { macro } from './garden.js';
+import { critterSVG } from './critter.js';
+import { fibbie } from './fibbies.js';
+
+const hosts = {
+  glade: 'hippy', jungle: 'moki', snow: 'prancy', moon: 'snoozy',
+  reef: 'shelly', alps: 'calfy', savanna: 'sprinty',
+};
 
 // Light surfaces and contrasting limbs keep the demonstration legible in each habitat.
 const palettes = {
@@ -13,12 +20,17 @@ const palettes = {
 
 let scene = 0;
 export function setLandscape(host, habitat, paletteHost = host) {
+  if (paletteHost.dataset.zen === habitat && host.querySelector('.world')) return;
   paletteHost.dataset.zen = habitat;
   ['paper', 'ink', 'far', 'dark'].forEach((key, i) =>
     paletteHost.style.setProperty('--zen-' + key, palettes[habitat][i]),
   );
+  if (host.classList.contains('micro')) {
+    host.innerHTML = macro(habitat, 'detail') + '<div class="host">' + critterSVG(fibbie(hosts[habitat])) + '</div>';
+    return;
+  }
   host.querySelector('.zen-bg')?.remove();
   // Preview and player can coexist. Each SVG needs its own gradient IDs.
-  const art = habitatSVG(habitat, 'workout' + ++scene);
+  const art = macro(habitat, 'workout' + ++scene, true);
   host.insertAdjacentHTML('afterbegin', `<div class="zen-bg" aria-hidden="true">${art}</div>`);
 }

@@ -144,6 +144,17 @@ async function run(browser) {
   await page.waitForSelector('.daily-art canvas', { state: 'detached' });
   await page.waitForTimeout(220);
   assert.notEqual(await pixels(), behind);
+  // The home animation loop should sleep on another tab, then wake even
+  // when no workout, gesture or reward has taken place in the meantime.
+  await click('[data-panel=catalog]');
+  await page.waitForSelector('.meadow .world.offscreen', { state: 'attached' });
+  const hidden = await pixels();
+  await page.waitForTimeout(210);
+  assert.equal(await pixels(), hidden);
+  await click('[data-panel=today]');
+  await page.waitForSelector('.meadow .world:not(.offscreen)');
+  await page.waitForTimeout(210);
+  assert.notEqual(await pixels(), hidden);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForTimeout(150);
   const still = await pixels();

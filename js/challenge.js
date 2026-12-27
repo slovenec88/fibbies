@@ -21,13 +21,16 @@ function light(j) {
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const cards = new Map();
+let wakeCards;
 const observer = new IntersectionObserver((entries) => {
   for (const { target, isIntersecting } of entries) {
     const card = cards.get(target);
     if (card) card.visible = isIntersecting;
+    if (card && isIntersecting) wakeCards();
   }
 });
-export function resetCards() {
+export function resetCards(wake) {
+  wakeCards = wake;
   observer.disconnect();
   cards.clear();
 }
@@ -75,6 +78,7 @@ function chestLight(art, tier, start) {
 export function lightChests(sheet) {
   const start = performance.now() / 1000;
   chestLights = Array.from(sheet.querySelectorAll('.daily-art'), art => chestLight(art, Number(art.dataset.tier), start)).filter(Boolean);
+  wakeCards();
   sheet.addEventListener('close', () => { if (!sheet.open) chestLights = []; }, { once: true });
 }
 
@@ -144,20 +148,25 @@ function treasureWave(stamp, tier, age) {
 
 let last = 0;
 export function drawCards(ms) {
-  if (reduce.matches || ms - last < 33 || document.hidden) return;
+  if (reduce.matches || document.hidden) return false;
+  if (ms - last < 33) return true;
   const dt = Math.min(0.08, (ms - last) / 1000);
   last = ms;
   if (chestLights.length) {
     for (const chest of chestLights) paintChest(chest, ms / 1000);
-    return;
+    return true;
   }
+  let running = false;
   for (const card of cards.values()) {
     if (!card.visible) continue;
+    running = true;
     card.age += dt;
     paint(card.ctx, card.category, card.j, ms / 1000, card.age);
   }
+  return running;
 }
 reduce.addEventListener('change', () => {
+  wakeCards?.();
   for (const card of cards.values()) {
     card.age = 5;
     paint(card.ctx, card.category, card.j, 0, 5);

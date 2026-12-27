@@ -509,6 +509,28 @@ await test('regularity counts active days once and never stacks with a daily str
       assert.ok(local > hits() && local < 240, habitat);
     }
   });
+  await test('habitats: all seven macro and workout scenes have self-contained gradients offline', async () => {
+    const { macro } = await import(new URL('garden.js', root));
+    const skies = new Set();
+    for (let i = 0; i < 7; i++) {
+      const habitat = dailyHabitat('2026-12-' + (24 + i));
+      const home = macro(habitat, 'home');
+      const player = macro(habitat, 'stage', true);
+      const planes = scene => Array.from(scene.matchAll(/src="data:image\/svg\+xml;base64,([^"]+)"/g), m => atob(m[1]));
+      const art = planes(home);
+      assert.ok(art.length, habitat);
+      skies.add(art[0]);
+      assert.deepEqual(planes(player), art, 'the camera should reuse the daily landscape');
+      // Each static image has its own namespace. Animated accents share the page.
+      for (const svg of [home + player, ...art]) {
+        assert.doesNotMatch(svg, /NaN|undefined|Infinity/, habitat);
+        const ids = Array.from(svg.matchAll(/ id="([^"]+)"/g), m => m[1]);
+        assert.equal(new Set(ids).size, ids.length, habitat + ' duplicate gradient');
+        for (const [, id] of svg.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids.includes(id), habitat + ' missing ' + id);
+      }
+    }
+    assert.equal(skies.size, 7);
+  });
   await test('chests: more than 18 minutes always opens a legendary chest', async () => {
     const long = (cat, prior, secs) => computeReward({ routine: { cat, items: [] }, holdSecs: 300, ratio: 1, secs, skips: 0, scale: 1, priorToday: new Set(prior), firstToday: false, streak: 1, profile: prof() }, () => 0.99);
     const all = ['before', 'after', 'evening', 'strength'];

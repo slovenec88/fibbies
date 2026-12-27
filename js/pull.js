@@ -9,10 +9,10 @@ export const center = (el) => {
 
 // A captured pointer can travel beyond the target. An interrupted gesture never
 // commits. Space works on the focused control, Enter is the single-key alternative.
-export function bindPull(el, direction, hint, label, draw, commit, { travel, threshold = 1, focus = true, onStart } = {}) {
+export function bindPull(el, direction, hint, label, draw, commit, { travel, threshold = 1, focus = true, onStart, tapTarget } = {}) {
   const ctrl = new AbortController();
   const on = (event, fn) => el.addEventListener(event, fn, { signal: ctrl.signal });
-  let pointer = null,
+  let pointer = null, tapOrigin = null,
     start,
     distance,
     sign,
@@ -45,7 +45,9 @@ export function bindPull(el, direction, hint, label, draw, commit, { travel, thr
     held = false;
     cancelAnimationFrame(frame);
     el.classList.remove('dragging');
-    if (!cancel && amount >= threshold) {
+    const tapped = !!tapOrigin;
+    tapOrigin = null;
+    if (!cancel && (amount >= threshold || tapped)) {
       stop();
       commit();
     } else move(0);
@@ -54,6 +56,10 @@ export function bindPull(el, direction, hint, label, draw, commit, { travel, thr
   on('pointerdown', (e) => {
     if (pointer !== null || held || e.button !== 0) return;
     e.preventDefault();
+    const box = tapTarget?.getBoundingClientRect();
+    if (box && e.clientX >= box.left && e.clientX <= box.right &&
+        e.clientY >= box.top - 5 && e.clientY <= box.bottom + 5)
+      tapOrigin = [e.clientX, e.clientY];
     onStart?.();
     pointer = e.pointerId;
     el.setPointerCapture(pointer);
@@ -62,7 +68,10 @@ export function bindPull(el, direction, hint, label, draw, commit, { travel, thr
     distance = travel ?? (horizontal ? el.clientWidth * 0.16 : Math.min(innerHeight * 0.125, direction === 'up' ? 71 : 106));
     el.classList.add('dragging');
   });
-  const drag = (e) => move(((position(e) - start) * sign) / distance);
+  const drag = (e) => {
+    if (tapOrigin && Math.hypot(e.clientX - tapOrigin[0], e.clientY - tapOrigin[1]) > 8) tapOrigin = null;
+    move(((position(e) - start) * sign) / distance);
+  };
   on('pointermove', (e) => {
     if (pointer === e.pointerId) drag(e);
   });
