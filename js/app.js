@@ -176,18 +176,21 @@ const safeToReload = () => !session && !rewardPlayer && !document.querySelector(
 // Scroll position of each screen (by URL), so Back returns to where you were instead of the top.
 // New screens opened by a tap still start at the top.
 const scrollMemory = new Map();
+const homeScroll = $('#home-scroll');
+const scrollPosition = () => currentView === 'home' ? homeScroll.scrollTop : window.scrollY;
 let shownHash = null;
 let backNav = false; // set while handling a Back (popstate) navigation
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 function show(name) {
-  if (shownHash != null && currentView && currentView !== 'player') scrollMemory.set(shownHash, window.scrollY);
+  if (shownHash != null && currentView && currentView !== 'player') scrollMemory.set(shownHash, scrollPosition());
   const target = location.hash || '#/';
-  const restoreTo = backNav ? scrollMemory.get(target) : target === shownHash ? window.scrollY : undefined;
+  const restoreTo = backNav ? scrollMemory.get(target) : target === shownHash ? scrollPosition() : undefined;
   shownHash = target;
   const swap = () => {
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === name));
     currentView = name;
-    if (restoreTo != null) window.scrollTo(0, restoreTo);
+    if (name === 'home') homeScroll.scrollTop = restoreTo ?? 0;
+    else if (restoreTo != null) window.scrollTo(0, restoreTo);
     else if (name !== 'player') window.scrollTo(0, 0);
     updateThemeColor();
   };
@@ -329,7 +332,7 @@ function animateTab(tab) {
 }
 function showTab(next) {
   const active=$('[data-panel][aria-current]');
-  if (currentView === 'home') position[active.dataset.panel] = window.scrollY;
+  if (currentView === 'home') position[active.dataset.panel] = homeScroll.scrollTop;
   catalog.hidden = $('.footnote').hidden = next !== 'catalog';
   albumPage.hidden = next !== 'album';
   $('#mine').hidden = $('#progress-card').hidden = next !== 'today';
@@ -340,7 +343,7 @@ function showTab(next) {
     else tab.removeAttribute('aria-current');
     if(tab.dataset.panel===next)animateTab(tab);
   }
-  window.scrollTo(0,active.dataset.panel===next?0:position[next]||0);
+  homeScroll.scrollTop = active.dataset.panel === next ? 0 : position[next] || 0;
 }
 for(const tab of tabs)tab.onclick=()=>showTab(tab.dataset.panel);
 function team(profile) {
@@ -658,7 +661,7 @@ $('#album-body').onclick = (e) => {
   albumFilter = control.dataset.friendsFilter;
   renderAlbum();
   $('[data-friends-filter][aria-pressed=true]').focus({ preventScroll: true });
-  window.scrollTo(0,0);
+  homeScroll.scrollTop = 0;
 };
 
 // ---------- Weekly flexibility check ----------
