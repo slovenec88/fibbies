@@ -1,4 +1,7 @@
 import { STRETCHES, CATEGORIES, FOCUS, ROUTINES, routineSeconds, buildTimeline, sideLabel, holdSecs, routineScale } from './data.js';
+import { environment, setLandscape } from './landscape.js';
+import { launchControl } from './launch.js';
+import { setupBreathing, openBreathing, canWindDown, windDownSeconds } from './breathing.js';
 import { Figure } from './figure.js';
 import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
 import { wakeLock } from './wakelock.js';
@@ -20,6 +23,7 @@ import { APP_VERSION } from './version.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 setupInstallPrompt();
+setupBreathing();
 
 // ---------- Storage ----------
 // All reads and writes go through js/storage.js (unreadable data is rescued, failed writes reported).
@@ -788,7 +792,9 @@ document.addEventListener('click', (e) => {
 
 // ---------- Detail ----------
 let refreshDetail;
-function renderDetail(r, override = null) {
+let stopLaunch;
+function renderDetail(r, override = null, windDown = false) {
+  stopLaunch?.();
   const v = $('#view-detail');
   let scale = override ?? settings.scale;
   const { moves } = buildTimeline(r, scale);
@@ -813,17 +819,25 @@ function renderDetail(r, override = null) {
         <span class="stat-pill"><span aria-hidden="true" class="ms">format_list_bulleted</span>${movesText(r)}</span>
         ${moves.some((m) => m.side) ? `<span class="stat-pill"><span aria-hidden="true" class="ms">swap_horiz</span>${t('bothSides')}</span>` : ''}
       </div>
-      <div class="detail-fig"></div>
+      <div class="zen-backdrop"><div class="detail-fig"></div></div>
     </div>
     <h3 id="dt-length">${t('thisLength')}</h3>
     <div class="lengths" role="group" aria-labelledby="dt-length">
       ${lengths.map(([value, label]) => `<button class="ripple" data-v="${value}">${esc(label)}<b>${fmtTime(routineSeconds(r, value))}</b></button>`).join('')}
     </div>
+    ${canWindDown(r) ? `<label class="zen-choice">
+      <span class="ms" aria-hidden="true">spa</span>
+      <span><b>${t('threeBreaths')}</b><small>${t('afterLast')} · +${windDownSeconds}${t('sec')}</small></span>
+      <input type="checkbox" class="switch" id="zen-check" ${windDown ? 'checked' : ''}>
+    </label>` : ''}
     <div class="detail-tip"><span aria-hidden="true" class="ms">volume_up</span><span>${t('soundTip')}</span></div>
     <div class="move-list"><h3>${t('whatYoullDo')}</h3></div>
     <div class="start-bar">
-      <button class="fab-ext ripple" id="dt-start"><span aria-hidden="true" class="ms filled">play_arrow</span><span id="dt-time" aria-live="polite"></span></button>
+      <button class="workout-launch" id="dt-start" aria-describedby="dt-time"><span id="dt-time" aria-live="polite"></span></button>
     </div>`;
+  setLandscape(v.querySelector('.zen-backdrop'), environment(r), v.querySelector('.detail-hero'));
+  const ending = v.querySelector('#zen-check');
+  if (ending) ending.onchange = () => { windDown = ending.checked; };
   const df = new Figure(firstStretch(r));
   v.querySelector('.detail-fig').appendChild(df.svg);
   animate(df, { paused: () => movePreview.open });
@@ -842,7 +856,7 @@ function renderDetail(r, override = null) {
       <span class="ms mr-more" aria-hidden="true">chevron_right</span>`;
     row.querySelector('.mr-thumb').appendChild(staticFig(s, 0.5));
     times.push({ el: row.querySelector('.mr-time span'), s, secs });
-    row.onclick = () => openMovePreview(id, r.hue);
+    row.onclick = () => openMovePreview(id, r);
     ml.appendChild(row);
   };
   if (r.blocks) {
@@ -859,13 +873,13 @@ function renderDetail(r, override = null) {
   } else r.items.forEach(addRow);
   $('#dt-back').onclick = () => back();
   $('#dt-settings').onclick = openSettings;
-  refreshDetail = () => renderDetail(r, override);
+  refreshDetail = () => renderDetail(r, override, windDown);
   function setLength(value, animateChange = false) {
     scale = value;
     if (animateChange) override = value;
     const selected = routineScale(r, scale);
     v.querySelectorAll('.lengths button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === String(selected)));
-    $('#dt-time').textContent = `${t('start')} · ${fmtTime(routineSeconds(r, scale))}`;
+    $('#dt-time').textContent = fmtTime(routineSeconds(r, scale));
     for (const { el, s, secs } of times) {
       el.textContent = holdSecs(s, secs, routineScale(r, scale), r.cat === 'strength') + t('sec');
     }
@@ -880,20 +894,21 @@ function renderDetail(r, override = null) {
     if (!b || b.getAttribute('aria-pressed') === 'true') return;
     setLength(b.dataset.v === 'flex' ? 'flex' : Number(b.dataset.v), true);
   };
-  $('#dt-start').onclick = () => startRoutine(r.id, scale);
+  stopLaunch = launchControl($('#dt-start'), () => startRoutine(r.id, scale, false, windDown));
 }
 
 const movePreview = $('#sheet-move');
 const movePreviewFig = $('#move-preview-fig');
 const movePreviewClose = $('#move-preview-close');
 let movePreviewAnimation;
-function openMovePreview(id, hue) {
+function openMovePreview(id, r) {
   const stretch = STRETCHES[id];
-  movePreview.style.setProperty('--h', hue);
+  movePreview.style.setProperty('--h', r.hue);
   $('#move-preview-title').textContent = stretch.name;
   $('#move-preview-guide').textContent = exerciseGuide(id);
   const figure = new Figure(stretch);
   movePreviewFig.replaceChildren(figure.svg);
+  setLandscape(movePreviewFig, environment(r));
   animated.delete(movePreviewAnimation);
   movePreviewAnimation = animate(figure, { paused: () => !movePreview.open });
   movePreview.scrollTop = 0;
@@ -914,18 +929,19 @@ let stageAnim = null;
 let nextFig = null;
 const RING = 2 * Math.PI * 52;
 
-function startRoutine(id, scale = settings.scale, repeat = false) {
+function startRoutine(id, scale = settings.scale, repeat = false, windDown = false) {
   unlockAudio();
   wakeLock.on();
-  pendingStart = { id, scale };
+  pendingStart = { id, scale, windDown };
   (repeat ? replace : go)(`#/play/${id}`);
 }
 let pendingStart = null;
 let defaultAtStart;
 
-function openPlayer(r, scale) {
+function openPlayer(r, scale, windDown) {
   session?.destroy();
   const pl = $('#player');
+  setLandscape($('#pl-stage'), environment(r), pl);
   $('#pl-routine').textContent = r.title;
   pl.dataset.hue = '';
   pl.style.setProperty('--h', r.hue);
@@ -936,6 +952,7 @@ function openPlayer(r, scale) {
     onTick: renderTick,
     onDone: finish,
   });
+  session.windDown = windDown && canWindDown(r);
   // segments: one per hold
   $('#pl-segments').innerHTML = session.moves.map(() => '<div class="seg"><i></i></div>').join('');
   if (!stageFig) {
@@ -1157,9 +1174,14 @@ function finish(s, at = Date.now()) {
   doneTimer = setTimeout(() => {
     doneTimer = null;
     if (currentView !== 'player' || session !== s) return;
-    session = null;
-    allowLeave = true;
-    replace(`#/done/${s.routine.id}`);
+    const showReward = () => {
+      if (session !== s || currentView !== 'player') return;
+      session = null;
+      allowLeave = true;
+      replace(`#/done/${s.routine.id}`);
+    };
+    if (s.windDown && reward) openBreathing(environment(s.routine), showReward);
+    else showReward();
   }, 900);
 }
 
@@ -1376,6 +1398,9 @@ function route() {
   if (movePreview.open) movePreview.close();
   const hash = location.hash || '#/';
   const [, view, id] = hash.split('/');
+  stopLaunch?.();
+  stopLaunch = null;
+  if ($('#breathe').open) $('#breathe').close();
 
   // Back must not detach a pending save from its player and reward screen.
   if (currentView === 'player' && session?.finished && saveDialog.open) {
@@ -1398,10 +1423,10 @@ function route() {
   } else if (view === 'play' && routineById(id)) {
     if (pendingStart?.id === id || (session && session.routine.id === id && !session.finished)) {
       if (pendingStart?.id === id) {
-        const { scale } = pendingStart;
+        const { scale, windDown } = pendingStart;
         pendingStart = null;
         show('player');
-        openPlayer(routineById(id), scale);
+        openPlayer(routineById(id), scale, windDown);
       } else show('player');
     } else {
       // reload on player URL: go to the routine page instead (needs a tap to start audio)

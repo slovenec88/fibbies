@@ -30,6 +30,14 @@ Take a 2-Minute Reset at your desk, warm up before a run, try a strength routine
 <img src="docs/screenshots/exercise-preview.png" width="200" alt="Arm Circles preview with an illustrated figure and a short guide">
 </div>
 
+In a routine preview, pull the Fibbie down and release to begin. On a keyboard, press Enter or hold Space and release. The four quick starts on Home still begin immediately.
+
+### Take a breathing break
+
+Choose **Slow breathing** on Home for about five minutes with Zenny. Choose three, four or five seconds for each inhale and exhale. The flower is a guide. Breathe at a comfortable pace, without holding your breath.
+
+After-workout and evening routines also offer **Three calm breaths**. Turn it on before launching the routine for a 24-second wind-down. Progress is saved first, so skipping the wind-down keeps the same reward. Standalone breathing does not earn XP or chests.
+
 ### Open a chest
 
 Your first warm-up, cooldown, evening routine, and strength session each earn a chest that day. Chests get better as you try more kinds of routines. Lift and release the lid three times, or four for a legendary chest. Quick resets and repeat routines still earn fibers and XP. Pull the loops apart three times to loosen the knot and send the fibers into the counter.
