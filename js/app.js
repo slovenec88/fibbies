@@ -214,6 +214,7 @@ let homeDay = null; // the day the home screen was drawn for
 const refreshIfNewDay = () => { if (currentView === 'home' && homeDay !== dayKey() && !document.querySelector('dialog[open]')) renderHome(); };
 function renderHome() {
   homeDay = dayKey();
+  syncLength();
   renderProgress();
   renderQuickStarts();
   renderCollection();
@@ -1303,46 +1304,81 @@ function loosenKnot(v, total) {
 
 // ---------- Settings sheet ----------
 const sheet = $('#sheet-settings');
+const langSheet = $('#lang-sheet');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+$('#set-lang').innerHTML = LANGS.map((l, i) => `<button class="m3-item ripple" style="--i:${i}" data-v="${l.id}" role="radio" lang="${l.id}"><span class="li-text"><b>${l.label}</b></span><span class="m3-radio" aria-hidden="true"></span></button>`).join('');
+$('#lang-open').onclick = () => {
+  langSheet.showModal();
+  $('#set-lang [aria-checked="true"]').focus();
+};
+$('#lang-close').onclick = () => langSheet.close();
+
+const settingsPal = $('#set-pal');
+settingsPal.disabled = reducedMotion.matches;
+reducedMotion.addEventListener('change', () => { settingsPal.disabled = reducedMotion.matches; });
+settingsPal.innerHTML = critterSVG(fibbie('quaddy'));
+settingsPal.onclick = () => {
+  if (reducedMotion.matches) return;
+  const pal = $('svg', settingsPal);
+  pal.getAnimations().forEach(a => a.cancel());
+  pal.animate([
+    { transform: 'none' },
+    { transform: 'scale(1.2,.72)', offset: .16, easing: 'ease-out' },
+    { transform: 'translateY(-21px) rotate(-14deg) scale(.92,1.12)', offset: .48, easing: 'ease-in' },
+    { transform: 'scale(1.16,.8)', offset: .8 },
+    { transform: 'none' },
+  ], { duration: 620 });
+};
+
 const settingsError = $('#set-error');
 function saveSetting(key, value) {
+  const error = key === 'scale' ? $('#scale-error') : settingsError;
   if (!writeJSON('limber.settings', { ...settings, [key]: value })) {
     syncSettings();
-    settingsError.hidden = false;
-    revealChange(settingsError);
+    error.hidden = false;
+    revealChange(error);
     return false;
   }
-  settingsError.hidden = true;
+  error.hidden = true;
   settings[key] = value;
   return true;
 }
 function syncSettings() {
   $('#set-voice').checked = settings.voice;
-  syncSeg('#set-scale', String(settings.scale));
-  syncSeg('#set-lang', settings.lang);
-  setScaleNote();
+  syncLanguage();
+  syncLength();
+}
+function syncLanguage() {
+  const language = LANGS.find(l => l.id === settings.lang) || LANGS[0];
+  syncSeg('#set-lang', language.id);
+  const current = $('#lang-current');
+  current.lang = language.id;
+  current.textContent = language.label;
 }
 function openSettings() {
   settingsError.hidden = true;
-  $('#set-lang').innerHTML = LANGS.map((l) => `<button class="m3-item ripple" data-v="${l.id}" role="radio" lang="${l.id}"><span class="li-text"><b>${l.label}</b></span><span class="m3-radio" aria-hidden="true"></span></button>`).join('');
   syncSettings();
   checkVoice();
   $('#app-version').textContent = t('appVersion', { v: APP_VERSION });
   sheet.showModal();
+  sheet.scrollTop = 0;
 }
-function setScaleNote() {
+function syncLength() {
   const next = $('#set-scale-next');
   const changed = session && !session.finished && defaultAtStart !== settings.scale && session.scale !== routineScale(session.routine, settings.scale);
   const showNotice = next.hidden && changed;
   next.hidden = !changed;
   if (showNotice) revealChange(next);
   const k = ['0.8', '1', '1.25', 'flex'].includes(String(settings.scale)) ? String(settings.scale) : '1';
+  syncSeg('#set-scale', k);
+  $('#scale-current').textContent = $('#set-scale [aria-checked=true]').textContent;
   const note = $('#set-scale-note');
   const text = t(`scale.${k}`);
   if (note.textContent === text) return;
   const from = note.offsetHeight;
   note.getAnimations().forEach(a => a.cancel());
   note.textContent = text;
-  if (from) {
+  if (from && !reducedMotion.matches) {
     revealChange(note);
     const to = note.offsetHeight;
     if (from !== to) note.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 180, easing: 'ease-out' });
@@ -1362,16 +1398,20 @@ async function checkVoice() {
 }
 $('#set-lang-install').onclick = () => native.openTtsInstall();
 $('#set-lang').onclick = (e) => {
-  const b = e.target.closest('button'); if (!b || b.dataset.v === settings.lang) return;
+  const b = e.target.closest('button');
+  if (!b) return;
+  langSheet.close();
+  if (b.dataset.v === settings.lang) return;
   if (!saveSetting('lang', b.dataset.v)) return;
-  syncSeg('#set-lang', b.dataset.v);
+  syncLanguage();
+  revealChange($('#lang-current'));
   setLang(b.dataset.v);
 };
 onLangChange(() => {
   localizeContent();
   translateDom();
   if (flexSheet.open) renderFlex();
-  setScaleNote();
+  syncLength();
   checkVoice();
   if (session && !session.finished) { $('#pl-routine').textContent = session.routine.title; renderStep(session); setPausedUI(session.paused); }
 });
@@ -1399,16 +1439,10 @@ $('#set-scale').onclick = (e) => {
   const previous = $('#set-scale [aria-checked="true"]');
   if (previous === b) return;
   if (!saveSetting('scale', b.dataset.v === 'flex' ? 'flex' : Number(b.dataset.v))) return;
-  syncSeg('#set-scale', b.dataset.v);
-  // Slide only the fill. Translated labels give each segment a different width.
-  if (previous && window.KeyframeEffect && 'pseudoElement' in KeyframeEffect.prototype) {
-    previous.getAnimations().forEach(a => { if (a.effect.pseudoElement) a.cancel(); });
-    const dx = previous.offsetLeft - b.offsetLeft;
-    const scale = previous.offsetWidth / b.offsetWidth;
-    b.animate([{ transform: `translateX(${dx}px) scaleX(${scale})` }, { transform: 'none' }],
-      { pseudoElement: '::before', duration: 230, easing: 'cubic-bezier(.2,.8,.2,1)' });
-  }
-  setScaleNote();
+  syncLength();
+  renderQuickStarts();
+  renderStretching();
+  renderStrength();
 };
 
 // ---------- Router ----------
@@ -1558,7 +1592,7 @@ function dragToClose(dlg, canClose = () => true) {
     cancel();
   });
 }
-for (const s of [sheet, flexSheet, albumSheet, movePreview]) dragToClose(s);
+for (const s of [sheet, langSheet, flexSheet, albumSheet, movePreview]) dragToClose(s);
 dragToClose(fibSheet, () => !merging);
 
 // ---------- Safety note ----------

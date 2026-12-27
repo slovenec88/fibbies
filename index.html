@@ -40,6 +40,20 @@
       <div class="quick-starts" id="quick-starts"></div>
       <section class="collection" id="collection" aria-label="Fibbie friends" data-i18n-aria="fibbieFriends"></section>
 
+      <details class="home-length">
+        <summary><span id="sec-hold" data-i18n="holdLength">Default session length</span><b id="scale-current"></b></summary>
+        <div class="m3-item col">
+          <div class="segmented" id="set-scale" role="radiogroup" aria-labelledby="sec-hold">
+            <button data-v="0.8" role="radio" data-i18n="short">Short</button>
+            <button data-v="1" role="radio" data-i18n="standard">Standard</button>
+            <button data-v="1.25" role="radio" data-i18n="long">Long</button>
+            <button data-v="flex" role="radio" data-i18n="flex60">Max</button>
+          </div>
+          <p class="set-note" id="scale-error" role="alert" hidden data-i18n="settingsFailed">Could not save this setting. The previous value is still in use.</p>
+          <p class="set-note" id="set-scale-note"></p>
+        </div>
+      </details>
+
       <h2 class="sec-title" id="stretching-title" data-i18n="stretchingTitle">Stretching</h2>
       <div class="chips" id="chips" role="tablist" aria-label="Categories" data-i18n-aria="categories"></div>
       <div class="routine-list" id="routine-list"></div>
@@ -116,7 +130,10 @@
   <!-- Settings sheet -->
   <dialog class="sheet settings-sheet" id="sheet-settings" aria-label="Settings" data-i18n-aria="settings">
     <div class="sheet-handle" aria-hidden="true"></div>
-    <h2 class="sheet-title" data-i18n="settings">Settings</h2>
+    <header class="settings-head">
+      <h2 class="sheet-title" data-i18n="settings">Settings</h2>
+      <button id="set-pal" data-i18n-aria="playAnimation" aria-label="Play animation"></button>
+    </header>
 
     <p class="set-note" id="set-error" role="alert" hidden data-i18n="settingsFailed">Could not save this setting. The previous value is still in use.</p>
     <div class="m3-group" id="install-settings" hidden>
@@ -134,38 +151,28 @@
       </div>
     </div>
 
-    <h3 class="m3-section" data-i18n="voiceSection">Voice</h3>
     <div class="m3-group">
       <label class="m3-item ripple">
         <span class="m3-lead"><span aria-hidden="true" class="ms">record_voice_over</span></span>
         <span class="li-text"><b data-i18n="voiceGuidance">Voice guidance</b><small data-i18n="voiceGuidanceSub">Spoken names, tips and side switches</small></span>
         <input type="checkbox" class="switch" id="set-voice">
       </label>
+      <button class="m3-item ripple" id="lang-open" aria-haspopup="dialog" aria-controls="lang-sheet">
+        <span class="m3-lead" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></span>
+        <span class="li-text"><b data-i18n="language">Language</b></span>
+        <span id="lang-current"></span>
+      </button>
     </div>
 
-    <h3 class="m3-section" id="sec-hold" data-i18n="holdLength">Session length</h3>
-    <div class="m3-group">
-      <div class="m3-item col">
-        <div class="segmented" id="set-scale" role="radiogroup" aria-labelledby="sec-hold">
-          <button data-v="0.8" role="radio" data-i18n="short">Short</button>
-          <button data-v="1" role="radio" data-i18n="standard">Standard</button>
-          <button data-v="1.25" role="radio" data-i18n="long">Long</button>
-          <button data-v="flex" role="radio" data-i18n="flex60">Max</button>
-        </div>
-        <p class="set-note" id="set-scale-next" role="status" hidden data-i18n="holdNextSession">The new length applies from your next session</p>
-        <p class="set-note" id="set-scale-note"></p>
-      </div>
-    </div>
-
-    <h3 class="m3-section" id="sec-lang" data-i18n="language">Language</h3>
-    <div class="m3-group" id="set-lang" role="radiogroup" aria-labelledby="sec-lang"></div>
     <div class="set-note lang-note" id="set-lang-note" hidden>
       <span data-i18n="noVoice"></span>
       <button class="btn tonal ripple" id="set-lang-install" hidden><span aria-hidden="true" class="ms">download</span><span data-i18n="installVoice">Install voice</span></button>
     </div>
 
-    <h3 class="m3-section" data-i18n="backupSection">Your progress</h3>
-    <div class="m3-group">
+    <p class="set-note" id="set-scale-next" role="status" hidden data-i18n="holdNextSession">The new length applies from your next session</p>
+
+    <section class="m3-group">
+      <h3 class="m3-section" data-i18n="backupSection">Your progress</h3>
       <button class="m3-item ripple" id="set-backup-copy">
         <span class="m3-lead"><span aria-hidden="true" class="ms">content_copy</span></span>
         <span class="li-text"><b data-i18n="backupCopy">Copy backup code</b><small role="status" data-i18n="backupCopySub">Keep it in a note or an email to yourself</small></span>
@@ -174,10 +181,10 @@
         <span class="m3-lead"><span aria-hidden="true" class="ms">settings_backup_restore</span></span>
         <span class="li-text"><b data-i18n="backupRestore">Restore from backup code</b><small data-i18n="backupRestoreSub">Replaces the progress on this phone</small></span>
       </button>
-    </div>
+    </section>
 
-    <h3 class="m3-section" data-i18n="about">About</h3>
-    <div class="m3-group">
+    <section class="m3-group">
+      <h3 class="m3-section" data-i18n="about">About</h3>
       <a class="m3-item ripple" id="privacy-link" href="https://juringari.com/fibbies/privacy/" target="_blank" rel="noopener noreferrer">
         <span class="m3-lead"><span aria-hidden="true" class="ms">info</span></span>
         <span class="li-text"><b data-i18n="privacyPolicy">Privacy policy</b></span>
@@ -188,9 +195,16 @@
         <span class="li-text"><b data-i18n="sourceCode">Source code</b><small data-i18n="sourceCodeSub">Free and open source (AGPL-3.0), by Davor Val Vega</small></span>
         <span aria-hidden="true" class="ms m3-trail">open_in_new</span>
       </a>
-    </div>
+    </section>
     <button class="btn filled ripple sheet-done" id="set-close" data-i18n="done">Done</button>
     <p class="app-version" id="app-version"></p>
+  </dialog>
+
+  <dialog class="sheet" id="lang-sheet" aria-labelledby="sec-lang">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <h2 class="sheet-title" id="sec-lang" data-i18n="language">Language</h2>
+    <div class="m3-group" id="set-lang" role="radiogroup" aria-labelledby="sec-lang"></div>
+    <button class="btn tonal ripple sheet-done" id="lang-close" data-i18n="done">Done</button>
   </dialog>
 
   <!-- Fibbie details and merging -->

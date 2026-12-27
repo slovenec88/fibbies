@@ -235,7 +235,7 @@ export const UI = {
   "voiceSection": "Voz",
   voiceGuidance: "Guia por voz",
   voiceGuidanceSub: "Nomes, dicas e trocas de lado em voz alta",
-  holdLength: "Duração da sessão",
+  holdLength: "Duração padrão",
   short: "Curta", standard: "Padrão", long: "Longa", flex60: "Max",
   language: "Idioma",
   done: "Pronto",

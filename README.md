@@ -23,7 +23,7 @@ Take a 2-Minute Reset at your desk, warm up before a run, try a strength routine
 
 ### Follow the stretch
 
-[An animated figure](docs/screenshots/guided-session.png) shows each move and a timer keeps you on pace. Spoken cues tell you when to start, switch sides, or move on. You can pause or skip ahead, and **Session length** in Settings adjusts both stretches and strength exercises.
+[An animated figure](docs/screenshots/guided-session.png) shows each move and a timer keeps you on pace. Spoken cues tell you when to start, switch sides, or move on. You can pause or skip ahead, and **Default session length** on the home screen adjusts both stretches and strength exercises. You can also pick a different length for just one session before you start.
 
 <div align="center">
 <img src="docs/screenshots/routine.png" width="200" alt="Top Strength routine with the exercise list and durations">

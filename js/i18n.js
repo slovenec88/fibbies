@@ -279,7 +279,7 @@ const EN = {
   'voiceSection': 'Voice',
   voiceGuidance: 'Voice guidance',
   voiceGuidanceSub: 'Spoken names, tips and side switches',
-  holdLength: "Session length",
+  holdLength: "Default session length",
   short: 'Short', standard: 'Standard', long: 'Long', flex60: 'Max',
   language: 'Language',
   done: 'Done',

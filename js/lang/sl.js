@@ -239,7 +239,7 @@ export const UI = {
   'voiceSection': 'Glas',
   voiceGuidance: 'Glasovno vodenje',
   voiceGuidanceSub: 'Imena vaj, nasveti in menjava strani',
-  holdLength: "Dolžina vadbe",
+  holdLength: "Privzeta dolžina vadbe",
   short: 'Kratko', standard: 'Običajno', long: 'Dolgo', flex60: 'Max',
   language: 'Jezik',
   done: 'Končano',

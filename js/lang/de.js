@@ -235,7 +235,7 @@ export const UI = {
   "voiceSection": "Stimme",
   voiceGuidance: "Sprachführung",
   voiceGuidanceSub: "Übungsnamen, Tipps und Seitenwechsel",
-  holdLength: "Trainingsdauer",
+  holdLength: "Standarddauer",
   short: "Kurz", standard: "Normal", long: "Lang", flex60: "Max",
   language: "Sprache",
   done: "Fertig",
