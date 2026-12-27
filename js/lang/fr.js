@@ -138,7 +138,6 @@ export const UI = {
   slowBreathing: "Respiration lente",
   threeBreaths: "Trois respirations calmes",
   afterLast: "Après le dernier exercice",
-  moonPond: "Étang au clair de lune",
   timeForYou: "Un moment pour toi",
   longExhale: "Expiration prolongée",
   boxBreathing: "Respiration carrée",

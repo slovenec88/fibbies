@@ -141,7 +141,6 @@ export const UI = {
   slowBreathing: "Počasno dihanje",
   threeBreaths: "Trije mirni dihi",
   afterLast: "Po zadnji vaji",
-  moonPond: "Mesečev ribnik",
   timeForYou: "Trenutek zase",
   longExhale: "Daljši izdih",
   boxBreathing: "Dihanje v kvadratu",

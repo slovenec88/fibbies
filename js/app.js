@@ -3,7 +3,7 @@ import { habitatNote } from './trail.js';
 import { habitatSVG } from './habitats.js';
 import { addCard, resetCards, drawCards, celebrateCard, lightChests } from './challenge.js';
 import { STRETCHES, CATEGORIES, FOCUS, ROUTINES, routineSeconds, buildTimeline, sideLabel, holdSecs, routineScale } from './data.js';
-import { environment, setLandscape } from './landscape.js';
+import { setLandscape } from './landscape.js';
 import { launchControl, launchQuick } from './launch.js';
 import { setupBreathing, openBreathing, breathCues, canWindDown, windDownSeconds } from './breathing.js';
 import { Figure } from './figure.js';
@@ -93,6 +93,7 @@ const dayKey = (at = new Date()) => {
   if (d.getHours() < DAY_ENDS_AT) d.setDate(d.getDate() - 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+const currentHabitat = () => dailyHabitat(dayKey());
 const firstStretch = (r) => STRETCHES[r.items[0][0]];
 const heroStretch = (r) => STRETCHES[r.hero || r.items[0][0]];
 
@@ -246,7 +247,7 @@ function renderHome() {
 
   renderStretching();
   renderStrength();
-  setupBreathing();
+  setupBreathing(currentHabitat);
 }
 
 /** Days with a session this week (Monday first). */
@@ -977,7 +978,7 @@ function renderDetail(r, override = null, windDown = false) {
     <div class="start-bar">
       <button class="workout-launch" id="dt-start" aria-describedby="dt-time"><span id="dt-time" aria-live="polite"></span></button>
     </div>`;
-  setLandscape(v.querySelector('.zen-backdrop'), environment(r), v.querySelector('.detail-hero'));
+  setLandscape(v.querySelector('.zen-backdrop'), currentHabitat(), v.querySelector('.detail-hero'));
   const ending = v.querySelector('#zen-check');
   if (ending) ending.onchange = () => { windDown = ending.checked; };
   const df = new Figure(firstStretch(r));
@@ -1050,7 +1051,7 @@ function openMovePreview(id, r) {
   $('#move-preview-guide').textContent = exerciseGuide(id);
   const figure = new Figure(stretch);
   movePreviewFig.replaceChildren(figure.svg);
-  setLandscape(movePreviewFig, environment(r));
+  setLandscape(movePreviewFig, currentHabitat());
   animated.delete(movePreviewAnimation);
   movePreviewAnimation = animate(figure, { paused: () => !movePreview.open });
   movePreview.scrollTop = 0;
@@ -1086,7 +1087,8 @@ const playerTitle = r => (r.top && t('purpose')[r.cat]) || r.title;
 function openPlayer(r, scale, windDown) {
   session?.destroy();
   const pl = $('#player');
-  setLandscape($('#pl-stage'), environment(r), pl);
+  const habitat = currentHabitat();
+  setLandscape($('#pl-stage'), habitat, pl);
   $('#pl-routine').textContent = playerTitle(r);
   pl.dataset.hue = '';
   pl.style.setProperty('--h', r.hue);
@@ -1097,6 +1099,8 @@ function openPlayer(r, scale, windDown) {
     onTick: renderTick,
     onDone: finish,
   });
+  // Keep the displayed drop bonus even if the workout crosses the 2 AM reset.
+  session.habitat = habitat;
   session.windDown = windDown && canWindDown(r);
   // segments: one per hold
   $('#pl-segments').innerHTML = session.moves.map(() => '<div class="seg"><i></i></div>').join('');
@@ -1305,7 +1309,7 @@ function finish(s, at = Date.now()) {
     routine: s.routine,
     holdSecs: s.moves.reduce((acc, m) => acc + m.secs, 0),
     ratio, secs, skips: s.skips, scale: s.scale, priorToday, firstToday,
-    streak: streak(at), regular: regularDays(log, day), profile, habitat: dailyHabitat(day),
+    streak: streak(at), regular: regularDays(log, day), profile, habitat: s.habitat,
   });
   if (reward?.chest) entry.chestTier = reward.tier;
   if (reward) applyReward(profile, reward);
@@ -1329,7 +1333,7 @@ function finish(s, at = Date.now()) {
       allowLeave = true;
       replace(`#/done/${s.routine.id}`);
     };
-    if (cues) openBreathing(environment(s.routine), showReward, cues);
+    if (cues) openBreathing(s.habitat, showReward, cues);
     else showReward();
   }, 900);
 }

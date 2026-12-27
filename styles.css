@@ -1652,6 +1652,14 @@ a.m3-item { text-decoration: none; }
   height: 100%;
   pointer-events: none;
 }
+.zen-bg .fs-landscape { width: 100%; height: 100%; }
+.zen-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 66% 82% at 50% 62%, var(--zen-paper) 0%, transparent 100%);
+  opacity: .66;
+}
 .detail-hero .zen-bg {
   z-index: -1;
   top: auto;
@@ -1673,7 +1681,7 @@ a.m3-item { text-decoration: none; }
   position: absolute;
   bottom: 0;
 }
-.pollen {
+.zen-bg .fs-glints {
   animation: drift 6s ease-in-out infinite alternate;
 }
 @keyframes drift {
@@ -1787,7 +1795,7 @@ a.m3-item { text-decoration: none; }
   .launch-flight .pal-arm-r { animation: pal-cheer-r .21s ease-in-out infinite alternate; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .launch-buddy g, .pollen { animation: none; }
+  .launch-buddy g, .zen-bg .fs-glints { animation: none; }
 }
 .move-preview-fig {
   position: relative;
@@ -1980,8 +1988,9 @@ a.m3-item { text-decoration: none; }
   line-height: 1.1;
   margin-top: 5px;
 }
-#breathe[data-end] .br-title {
-  color: var(--zen-ink);
+.br-scene .zen-bg::after {
+  background: linear-gradient(#09192ce6, #09192c99 20%, transparent 48%);
+  opacity: 1;
 }
 .br-orbit {
   position: absolute;
@@ -2135,6 +2144,7 @@ a.m3-item { text-decoration: none; }
   text-shadow: 0 1px 5px #34224e;
 }
 #breathe[data-end] .br-title {
+  color: var(--zen-ink);
   background: #fffcf0dd;
   max-width: 80%;
   margin: auto;

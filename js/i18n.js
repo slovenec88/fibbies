@@ -172,7 +172,6 @@ const EN = {
   slowBreathing: "Slow breathing",
   threeBreaths: "Three calm breaths",
   afterLast: "After the last exercise",
-  moonPond: "Moonlit pond",
   timeForYou: "A moment for yourself",
   longExhale: "Longer exhale",
   boxBreathing: "Box breathing",

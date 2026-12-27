@@ -99,7 +99,7 @@ async function run(browser) {
     ['es', 'hiit-starter', 'hiit'],
     ['en', 'hiit-tabata', 'hiit'],
   ];
-  for (const [locale, id, zone] of cases) {
+  for (const [index, [locale, id, zone]] of cases.entries()) {
     const page = await browser.newPage({
       locale,
       viewport: { width: locale === 'sl' ? 390 : 320, height: locale === 'sl' ? 844 : 640 },
@@ -126,7 +126,21 @@ async function run(browser) {
     const click = (sel) => page.locator(sel).click();
     const progress = () =>
       page.evaluate(() => ['limber.history', 'limber.profile'].map((k) => localStorage.getItem(k)));
+    // All seven habitats, including two different routines on the same day.
+    await page.addInitScript(day => {
+      // Only offset the calendar. The breathing tests control performance.now independently.
+      let offset = new Date(2026, 11, day, 12).getTime() - Date.now();
+      window.nextWorkoutDay = () => { offset += 86400000; };
+      window.Date = class extends Date {
+        constructor(...args) { super(...(args.length ? args : [Date.now()])); }
+        static now() { return super.now() + offset; }
+      };
+    }, 1 + index % 7);
     await page.goto('http://localhost/');
+    const habitat = await page.getAttribute('.meadow', 'data-place');
+    await click('#prize');
+    assert.equal(await page.getAttribute('.trail-note', 'data-place'), habitat);
+    await click('#sheet-home .sheet-done');
     await click('[data-panel=catalog]');
     const headings = await page.locator('#view-home .sec-title').evaluateAll(nodes => nodes.map(n => n.id));
     assert.deepEqual(headings, ['stretching-title', 'strength-title', 'mindfulness-title']);
@@ -160,6 +174,7 @@ async function run(browser) {
       const card = page.locator('[data-breath="' + mode + '"]');
       const name = await card.locator('.rc-title').innerText();
       await card.click();
+      assert.equal(await page.getAttribute('.br-scene', 'data-zen'), habitat);
       assert.equal(await page.innerText('#br-heading'), name);
       assert.equal(await page.innerText('#br-count'), time);
       assert.equal(await page.locator('[data-pace]').count(), 0);
@@ -180,13 +195,13 @@ async function run(browser) {
     await page.evaluate((id) => {
       location.hash = '#/r/' + id;
     }, id);
-    await page.waitForSelector('.detail-hero[data-zen="' + zone + '"]');
+    await page.waitForSelector('.detail-hero[data-zen="' + habitat + '"]');
     assert.equal(await page.getAttribute('html', 'lang'), locale);
     const eligible = ['after', 'evening'].includes(zone);
     assert.equal(await page.locator('#zen-check').count(), eligible ? 1 : 0);
     if (eligible) await page.check('#zen-check');
     await click('.mr-thumb >> nth=0');
-    await page.waitForSelector('#move-preview-fig[data-zen="' + zone + '"] .zen-bg');
+    await page.waitForSelector('#move-preview-fig[data-zen="' + habitat + '"] .zen-bg');
     await click('#move-preview-close');
     await page.evaluate(() => window.scrollTo(0, 0));
     await shot('detail');
@@ -229,13 +244,14 @@ async function run(browser) {
       await page.waitForSelector('#dt-start.primed');
       await page.keyboard.up('Space');
     } else await pull(locale === 'sl' ? 8 : 48);
-    await page.waitForSelector('#player[data-zen="' + zone + '"]');
+    await page.waitForSelector('#player[data-zen="' + habitat + '"]');
     assert.equal(await page.evaluate(() => window.flights), locale === 'en' ? 0 : 1);
     await click('#pl-next');
     await page.waitForSelector('.launch-flight', { state: 'detached' });
     await page.waitForTimeout(380);
     await shot('player');
-    assert.ok(await page.locator('#pl-stage .zen-bg').isVisible());
+    assert.ok(await page.locator('#pl-stage .zen-bg .fs-landscape').isVisible());
+    assert.match(await page.getAttribute('#pl-stage .zen-bg rect', 'fill'), new RegExp(habitat + '\\)$'));
     assert.equal(await page.locator('#breathe[open]').count(), 0);
     if (eligible) {
       // Advance the session's active time without waiting through an entire routine.
@@ -251,6 +267,8 @@ async function run(browser) {
       if (locale === 'sl') {
         // A failed save must finish retrying before the ending can start.
         await page.evaluate(() => {
+          // A new daily habitat becomes active before the workout finishes.
+          window.nextWorkoutDay();
           const save = Storage.prototype.setItem;
           Storage.prototype.setItem = function (key, value) {
             if (key === 'limber.history') {
@@ -272,6 +290,7 @@ async function run(browser) {
         });
       }
       await page.waitForSelector('#breathe[open][data-end]');
+      assert.equal(await page.getAttribute('.br-scene', 'data-zen'), habitat);
       const saved = await progress();
       assert.equal(JSON.parse(saved[0]).length, 1);
       if (locale === 'sl') {
@@ -284,6 +303,7 @@ async function run(browser) {
         await click('.br-go');
         await page.waitForFunction(() => document.querySelector('#br-count').textContent === '0:23');
       }
+      assert.notEqual(await page.locator('.br-title').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
       await shot('ending');
       if (locale === 'sl') await click('.br-skip');
       else if (locale === 'fr') await page.keyboard.press('Escape');
@@ -296,6 +316,9 @@ async function run(browser) {
         await page.waitForSelector('#pl-next');
         await finish();
         await page.waitForSelector('#breathe[open][data-end]');
+        const replayHabitat = await page.getAttribute('#player', 'data-zen');
+        assert.notEqual(replayHabitat, habitat);
+        assert.equal(await page.getAttribute('.br-scene', 'data-zen'), replayHabitat);
         const replayed = await progress();
         assert.equal(JSON.parse(replayed[0]).length, 2);
         assert.equal(JSON.parse(replayed[1]).chests, 2);
@@ -306,6 +329,7 @@ async function run(browser) {
         await click('#rw-skip');
         await click('#rw-home');
         await click('[data-panel=today]');
+        assert.equal(await page.getAttribute('.meadow', 'data-place'), replayHabitat);
         await click('#mine [data-play="' + id + '"]');
         await page.waitForSelector('#pl-next');
         assert.ok(page.url().endsWith('#/play/' + id));
@@ -320,7 +344,7 @@ async function run(browser) {
     }
     assert.deepEqual(errors, []);
     await page.close();
-    console.log(locale, zone, 'passed');
+    console.log(locale, zone, habitat, 'passed');
   }
 }
 (async () => {

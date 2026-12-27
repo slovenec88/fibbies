@@ -33,7 +33,7 @@ function square() {
 
 const secondsLabel = seconds => seconds + t('sec');
 
-export function setupBreathing() {
+export function setupBreathing(currentHabitat) {
   const list = document.querySelector('#mindfulness-list');
   const hues = { slow: 292, long: 184, box: 42 };
   list.innerHTML = Object.entries(exercises).map(([id, exercise]) => {
@@ -52,7 +52,7 @@ export function setupBreathing() {
     if (!button) return;
     if (voiceGuide.enabled) unlockAudio();
     const exercise = exercises[button.dataset.breath];
-    openSession(exercise, 'breath', null, breathCues(exercise));
+    openSession(exercise, currentHabitat(), null, breathCues(exercise));
   };
 }
 
@@ -105,7 +105,7 @@ function openSession(exercise, zone, onClose, cues) {
     mode = 'setup';
     elapsed = repeated = 0;
     count.textContent = clock(duration);
-    phase.textContent = t('moonPond');
+    phase.textContent = t('habitats')[zone];
     action.textContent = t('timeForYou');
     guide.textContent = t(box ? 'boxGuide' : 'breathGuide');
     steps.hidden = false;

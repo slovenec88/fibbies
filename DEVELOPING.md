@@ -57,6 +57,8 @@ With the same setup, run `node scripts/challenge-ui.cjs` for the dashboard, favo
 
 Run `node scripts/zen-ui.cjs` for workout launches, landscapes and breathing. Run `node scripts/audio-ui.cjs` to check the first pull, cancellation, and synchronization of the recorded breathing cues in all seven languages. Run `node scripts/offline-ui.cjs` to verify playback after the first visit with the server and network both offline.
 
+Use the same daily habitat for the home scene, reward odds, previews, workouts and breathing. Keep the habitat selected at workout start for the entire session, including its reward and closing breaths, even across the 2 AM reset. A replay starts a new session.
+
 ## Where things live
 
 | Area | Files |
