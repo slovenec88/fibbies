@@ -57,20 +57,19 @@ async function run(browser) {
     const rect = el.getBoundingClientRect();
     return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === el;
   }));
+  assert.equal(await page.locator('#view-home #set-scale, #view-home [data-i18n=holdLength]').count(), 0);
+  assert.ok(await page.isVisible('#sheet-settings #set-scale'));
   assert.equal(await page.getAttribute('#set-scale [aria-checked=true]', 'data-v'), '1');
   assert.equal(await page.isChecked('#set-voice'), true);
   await click('#lang-open');
   await click('#set-lang [lang=en]');
   assert.equal(await page.getAttribute('html', 'lang'), 'sl');
-  await click('#set-close');
-  await click('.home-length summary');
   await click('#set-scale [data-v="0.8"]');
   await page.waitForSelector('#scale-error:visible');
   assert.equal(await page.getAttribute('#set-scale [aria-checked=true]', 'data-v'), '1');
   await page.evaluate(() => window.recover());
   await click('#set-scale [data-v="0.8"]');
   assert.equal(await page.isVisible('#scale-error'), false);
-  await click('#btn-settings');
   assert.equal((await stored('limber.settings')).scale, 0.8);
 
   const broken = 'FIBBIES1:' + btoa(JSON.stringify({ v: 1, data: { 'limber.profile': '{"xp":5,"fibs":[null]}' } }));
@@ -83,9 +82,8 @@ async function run(browser) {
 
   const other = await context.newPage();
   await other.goto(origin);
-  await other.click('.home-length summary');
-  await other.click('#set-scale [data-v=flex]');
   await other.click('#btn-settings');
+  await other.click('#set-scale [data-v=flex]');
   await other.click('#set-voice');
   await other.click('#lang-open');
   await other.click('#set-lang [lang=en]');
@@ -93,9 +91,9 @@ async function run(browser) {
   assert.equal(await page.isChecked('#set-voice'), false);
   assert.equal(await page.getAttribute('#set-scale [aria-checked=true]', 'data-v'), 'flex');
   assert.match(await page.innerText('#set-scale-note'), /longest/i);
-  await click('#set-close');
   await click('#set-scale [data-v="1"]');
   await other.waitForSelector('#set-scale [data-v="1"][aria-checked=true]');
+  await click('#set-close');
 
   await click('#flex-card');
   // Exactly one question at a time. Zero is a valid answer, and both sides are required.
@@ -163,7 +161,6 @@ async function run(browser) {
   await page.evaluate(() => { location.hash = '#/r/top5-before'; });
   const duration = '.lengths [aria-pressed=true]';
   assert.match(await page.innerText(duration), /5:10/);
-  await other.click('#set-close');
   await other.click('#set-scale [data-v="0.8"]');
   await page.waitForSelector(duration + ':has-text("4:16")');
   assert.match(await page.innerText('#dt-start'), /4:16/);
@@ -175,9 +172,7 @@ async function run(browser) {
   assert.match(await page.innerText('#dt-time'), /4:16/);
   assert.match(await page.locator('.mr-time').first().innerText(), /24/);
   assert.equal((await stored('limber.settings')).scale, 1);
-  await other.click('#btn-settings');
   await other.click('#set-voice');
-  await other.click('#set-close');
   await click('#dt-settings');
   await click('#set-close');
   await page.waitForSelector('.lengths [data-v="0.8"][aria-pressed=true]');
