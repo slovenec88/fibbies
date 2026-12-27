@@ -248,11 +248,13 @@ async function run(browser) {
   await click('.col-item.can-merge');
   await fail('limber.profile');
   await click('#fs-merge');
+  await page.locator('.pair-pull').press('Enter');
   await page.waitForSelector('#dlg-save[open]');
   assert.equal(await page.isVisible('#merge-fx'), false);
   assert.equal((await stored('limber.profile')).fibs.length, 2);
   await retry();
   await page.waitForSelector('#merge-fx[open]');
+  await page.locator('.pair-pull').press('Enter');
   assert.ok(await page.evaluate(async () => {
     const { readBackupCode, makeBackupCode } = await import('/js/storage.js');
     return !!readBackupCode(makeBackupCode());

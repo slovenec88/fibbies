@@ -32,14 +32,20 @@ Take a 2-Minute Reset at your desk, warm up before a run, try a strength routine
 
 ### Open a chest
 
-Your first warm-up, cooldown, evening routine, and strength session each earn a chest that day. Chests get better as you try more kinds of routines. Tap three times to see what’s inside. Quick resets and repeat routines still earn fibers and XP. Tap the fiber knot three times to loosen it and watch its face light up.
+Your first warm-up, cooldown, evening routine, and strength session each earn a chest that day. Chests get better as you try more kinds of routines. Lift and release the lid three times, or four for a legendary chest. Quick resets and repeat routines still earn fibers and XP. Pull the loops apart three times to loosen the knot and send the fibers into the counter.
 
 ### Collect and evolve
 
-Find original Fibbies and wild ones with different shapes, colors, and faces. The [album](docs/screenshots/album.png) tracks your discoveries. Merge two matching Fibbies at the same stage to see their next form.
+Find original Fibbies and wild ones with different shapes, colors, and faces. The [album](docs/screenshots/album.png) tracks your discoveries. Pull two matching Fibbies at the same stage apart and release them to merge. Cancel before releasing to keep both.
+
+### Level up
+
+Pull your Fibbie down and release to launch it into the new medal. Every fifth level adds stars and every tenth adds a crown. On a keyboard, hold and release Space or press Enter. XP is saved before the celebration.
+
+Three active days in seven qualify for a consistency multiplier. It grows by 10% per qualifying active day up to 3×. Only the better of this and the consecutive-day bonus applies. Your daily streak still counts consecutive days.
 
 <div align="center">
-<img src="docs/screenshots/chest.webp" width="200" alt="A rare chest cracked open and glowing before the last tap">
+<img src="docs/screenshots/chest.webp" width="200" alt="A rare chest cracked open and glowing before the last pull">
 <img src="docs/screenshots/evolution.webp" width="200" alt="The evolution screen revealing Ultra Hippy with wings">
 </div>
 

@@ -102,7 +102,11 @@ const cancelFrame = typeof cancelAnimationFrame === 'function' ? (id) => cancelA
  * Returns { run(name, args), resize(W, H, dpr), stop() }.
  */
 export function createEngine(canvas, { colors, W: w0, H: h0, dpr: d0 }) {
-  const S = sprites();
+  const warm = colors[2] === 'warm';
+  const S = warm ? { ...sprites(),
+    bands: ['#ff4d6d', '#ffb703', '#ff9860', '#ffdba1', '#b388ff', '#ff8fd0'].map(band),
+    gems: [gem('#ffe5a0', '#f68430'), gem('#ffc2e2', '#d6247a'), gem('#ebbcff', '#9044dc')],
+  } : sprites();
   const ctx = canvas.getContext('2d');
   let W = 0, H = 0, dpr = 1;
   const resize = (w, h, d) => {
@@ -125,7 +129,7 @@ export function createEngine(canvas, { colors, W: w0, H: h0, dpr: d0 }) {
     const p = pool.pop() || {};
     p.x = 0; p.y = 0; p.vx = 0; p.vy = 0; p.g = 0; p.drag = 1; p.t = 0; p.life = 1;
     p.size = 12; p.rot = 0; p.vr = 0; p.img = null; p.add = false;
-    p.fadeIn = 0; p.bounce = 0; p.target = null; p.ring = 0; p.width = 0; p.color = '';
+    p.fadeIn = 0; p.bounce = 0; p.flight = null; p.target = null; p.ring = 0; p.width = 0; p.color = '';
     p.trail = 0; p.boom = 0; p.grow = 0; p.pulse = false; p.elastic = false; p.wob = 0;
     live.push(p);
     return p;
@@ -197,7 +201,7 @@ export function createEngine(canvas, { colors, W: w0, H: h0, dpr: d0 }) {
       p.vx = rand(-60, 60); p.vy = -rand(H * 1.05, H * 1.4); p.g = 900;
       p.life = 2.2; p.boom = 1; p.trail = 1; p.t = -k * 0.32; // staggered launch
       p.img = glowGold; p.add = true; p.size = 18;
-      p.color = pick([main, accent, '#ffd60a', '#7cf2ff', '#ff7ad1', '#9dff8a']);
+      p.color = pick([main, accent, '#ffd60a', warm ? '#ff8b67' : '#7cf2ff', '#ff7ad1', warm ? '#c298ff' : '#9dff8a']);
     }
   }
   function explode(x, y, color) {
@@ -220,6 +224,32 @@ export function createEngine(canvas, { colors, W: w0, H: h0, dpr: d0 }) {
     }
   }
   /** Bands fly in from the screen edges and get collected at a point (like picking up loot). */
+  // Gather fallen fibers first. Fill the rest of each wave from the sides.
+  function collect(x, y, count, tier, ms) {
+    const total = n(count);
+    let used = 0;
+    function attract(p) {
+      const side = p.x < x ? -1 : 1;
+      const duration = ms / 1000;
+      const delay = used / total * duration * .31;
+      p.flight = { x, y, fromX: p.x, fromY: p.y, arc: side * rand(32, 74),
+        lift: rand(20, 86), delay, span: duration * .69, ink: used % 2 ? main : accent };
+      p.t = 0; p.life = duration + .6; p.bounce = 0; p.g = 0; p.fadeIn = 0;
+      used++;
+    }
+    for (const p of live) {
+      if (used >= total * .66) break;
+      if (p.elastic && !p.flight && !p.target && p.t >= 0 && p.x > 0 && p.x < W && p.y > y+75 && p.y < H) attract(p);
+    }
+    while (used < total) {
+      const p = spawn(); if (!p) break;
+      p.x = (used % 2 ? .16 : .84) * W + rand(-.08, .08) * W;
+      p.y = rand(Math.min(y+95, H*.67), H*.97);
+      dress(p, tier >= 2 && used % 5 === 0 ? 'gem' : used % 3 ? 'band' : 'fiber');
+      attract(p); p.fadeIn = .09;
+    }
+  }
+
   function magnet(x, y, count) {
     let hits = 0;
     const onHit = (hx, hy) => { if (hits++ % 3 === 0) burst(hx, hy, 2, ['spark'], 0.3); }; // some pieces land with a spark
@@ -291,6 +321,20 @@ export function createEngine(canvas, { colors, W: w0, H: h0, dpr: d0 }) {
     p.t += dt;
     if (p.t < 0) return;
     if (p.t >= p.life) { p.dead = true; return; }
+    if (p.flight) {
+      const f = p.flight, u = Math.max(0, (p.t - f.delay) / f.span);
+      if (u >= 1) {
+        p.dead = true;
+        if (Math.random() < .32) burst(f.x, f.y, 2, ['spark'], .34);
+        return;
+      }
+      const k = u ** 3, bend = Math.sin(Math.PI * u);
+      const x = f.fromX + (f.x - f.fromX) * k + f.arc * bend;
+      const y = f.fromY + (f.y - f.fromY) * k - f.lift * bend;
+      p.vx = (x - p.x) / Math.max(dt, .001); p.vy = (y - p.y) / Math.max(dt, .001);
+      p.x = x; p.y = y; p.rot += dt * 6;
+      return;
+    }
     if (p.target) {
       const dx = p.target.x - p.x, dy = p.target.y - p.y, d = Math.hypot(dx, dy) || 1;
       if (d < p.target.kill) { p.dead = true; p.target.onHit?.(p.x, p.y); return; }
@@ -326,6 +370,17 @@ export function createEngine(canvas, { colors, W: w0, H: h0, dpr: d0 }) {
     if (p.pulse) { const s = Math.sin(k * Math.PI); size *= s; a = s; }
     if (a <= 0.01 || size <= 0.5) return;
     ctx.globalAlpha = a;
+    if (p.flight) {
+      const speed = Math.hypot(p.vx, p.vy);
+      if (speed > 390) {
+        const length = Math.min(65, speed * .027);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.strokeStyle = p.flight.ink; ctx.lineWidth = 3; ctx.globalAlpha = .8;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.vx * length / speed, p.y - p.vy * length / speed);
+        ctx.stroke(); ctx.globalAlpha = a;
+      }
+    }
     const sc = (size * dpr) / p.img.width;
     let sx = sc, sy = sc;
     if (p.elastic) {
@@ -340,7 +395,7 @@ export function createEngine(canvas, { colors, W: w0, H: h0, dpr: d0 }) {
     ctx.setTransform(cos * sx, sin * sx, -sin * sy, cos * sy, p.x * dpr, p.y * dpr);
     ctx.drawImage(p.img, -p.img.width / 2, -p.img.height / 2);
   }
-  const EFFECTS = { burst, fountain, ring, implode, rockets, rain, magnet, twinkles, embers };
+  const EFFECTS = { burst, fountain, ring, implode, rockets, rain, magnet, collect, twinkles, embers };
   return {
     run(name, args) {
       if (!alive || !EFFECTS[name]) return;

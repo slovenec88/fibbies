@@ -1,3 +1,5 @@
+import { bindPull, quiet } from './pull.js';
+import { levelShow } from './level-show.js';
 // The end-of-session payoff: chest drop, open, count-up, multipliers, loot, XP.
 import { TIERS, levelProgress, fmtBig } from './rewards.js';
 import { critterSVG, chestSVG, esc, stars } from './critter.js';
@@ -9,8 +11,8 @@ let numFmt = null; // one formatter per show (creating one every frame is slow)
 const fmt = (n) => (numFmt || (numFmt = new Intl.NumberFormat(numLocale(), { maximumFractionDigits: 0 }))).format(Math.round(n));
 const fmtX = (x) => new Intl.NumberFormat(numLocale(), { maximumFractionDigits: 2 }).format(x); // ×1,25 in most languages
 
-// Taps to break the chest open: legendary holds out for one more.
-const tapsFor = (tier) => (tier === 3 ? 4 : 3);
+// Pulls to break the chest open: legendary holds out for one more.
+const pullsFor = (tier) => (tier === 3 ? 4 : 3);
 
 // Chest colours (the same as --tc / --tc2 in styles.css) and how big the show gets:
 // each tier a clear step up: a gentle wooden show, then rare, epic, and legendary at full force.
@@ -32,9 +34,7 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
     waits.set(id, res);
   });
 
-  const TAPS = tapsFor(rw.tier);
-  // The three tap calls ("Tap!", "Again!", "One more!") spread over however many taps it takes.
-  const tapCall = (hits) => t('tapCalls')[TAPS === 4 ? [0, 1, 1, 2][hits] : hits] || '';
+  const PULLS = pullsFor(rw.tier);
   root.innerHTML = `
     <div class="reward" data-tier="${rw.tier}">
       <div class="rw-bright" aria-hidden="true"></div>
@@ -44,8 +44,8 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
       <button class="rw-skip ripple" id="rw-skip"><span>${t('skip')}</span><span aria-hidden="true" class="ms">fast_forward</span></button>
       <div class="rw-inner">
         <div class="rw-tier">${TIERS[rw.tier].label}</div>
-        <button class="rw-chest" aria-label="${t('openChest')}"><span class="rw-pillar" aria-hidden="true"></span>${chestSVG(rw.tier)}</button>
-        <div class="rw-tap"><span aria-hidden="true" class="ms filled">touch_app</span><span class="rw-tap-txt">${tapCall(0)}</span><span class="rw-dots" aria-hidden="true">${'<i></i>'.repeat(TAPS)}</span></div>
+        <button class="rw-chest" aria-label="${t('openChest')}"><span class="rw-pillar" aria-hidden="true"></span>${chestSVG(rw.tier)}<span class="lid-up ms" aria-hidden="true">keyboard_double_arrow_up</span></button>
+        <div class="rw-tap"><span aria-live="polite" class="rw-tap-txt"></span><span class="rw-dots" aria-hidden="true">${'<i></i>'.repeat(PULLS)}</span></div>
         <div class="rw-count">
           <div class="rw-label">${t('fibersLabel')}</div>
           <div class="rw-big-wrap"><div class="rw-big">0</div></div>
@@ -95,8 +95,8 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
   $('.rw-pillar').append(pillarCanvas(tc));
   wrap.dataset.power = ['0', '2', '3', '3'][rw.tier]; // light, rays and glow: wooden gentle, rare bright, epic and legendary full
   $('#rw-home').onclick = () => { stop(); onHome(); };
-  // Taps never cut the show short; only this small Skip button does.
-  let releaseTaps = null;
+  // Pulls never cut the show short; only this small Skip button does.
+  let releasePull = null, celebration;
   let skipped = false;
   $('#rw-skip').onclick = () => {
     fast = true;
@@ -110,7 +110,8 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
     // A wait already running (the burst playing out, say) ends now instead of finishing its time.
     for (const [id, res] of waits) { clearTimeout(id); timers.delete(id); res(); }
     waits.clear();
-    releaseTaps?.();
+    celebration?.close();
+    releasePull?.();
   };
   // Start with the chest in the middle of the screen; it moves up once it opens.
   const tierEl = $('.rw-tier');
@@ -145,7 +146,8 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
     musicWanted = false;
     document.removeEventListener('visibilitychange', onVis);
     removeEventListener('resize', onResize);
-    releaseTaps?.();
+    celebration?.close();
+    releasePull?.();
     fx.musicStop();
     clearInterval(ambient);
     clearTimeout(snaps);
@@ -247,13 +249,18 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
     return new Promise((res) => {
       if (fast || ms <= 0) { setBig(to); res(); return; }
       let t0 = null;
-      let lastTick = 0;
+      let lastTick = 0, wave=0;
       const step = (now) => {
         if (!alive) return res();
         if (t0 === null) t0 = now;
         const p = Math.max(0, Math.min(1, (now - t0) / ms));
         const e = 1 - Math.pow(1 - p, 3);
         setBig(from + (to - from) * e);
+        if (!fast && !quiet() && wave < (from===0?3:1) && p >= [.05,.36,.63][wave]) {
+          const b=centerOf(bigWrap);
+          vfx.collect(b.x,b.y,Math.round((6+wave*3)*P),rw.tier,520-wave*40);
+          wave++;
+        }
         if (now - lastTick > 55 && p < 1) {
           lastTick = now; fx.count(p); haptics.buzz(5);
           const c = chestPos();
@@ -283,9 +290,9 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
     wrap.classList.remove('dropping'); // otherwise the drop animation replays when the halo stops
     wrap.classList.add('ready');
 
-    // 2. the chest waits for a few taps: it jolts, cracks and the lid lifts a little each time.
+    // 2. the chest waits for a few pulls: it jolts, cracks and the lid lifts a little each time.
     // A legendary chest can hardly hold itself together: rubber bands keep bursting above it,
-    // quicker with every tap, until the last tap breaks it open.
+    // quicker with every pull, until the last tap breaks it open.
     let hits = 0;
     const snapLoop = () => {
       if (!alive || fast) return;
@@ -303,33 +310,73 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
     if (legendary) snapLoop();
     await new Promise((res) => {
       const chest = $('.rw-chest');
-      const done = () => { chest.removeEventListener('click', onTap); releaseTaps = null; res(); };
-      releaseTaps = done;
-      if (skipped) { done(); return; }
-      function onTap() {
-        hits++;
-        wrap.dataset.hits = String(hits);
-        fx.knotTap(hits - 1); // the same "bloop" as tapping your Fibbie, a note higher each tap
-        brighten(hits * 0.15, 300); // legendary: every tap lights the screen up a little more
-        core.animate([{ opacity: 0 }, { opacity: 0.25 + hits * 0.15, offset: 0.2 }, { opacity: 0 }], { duration: 500 });
-        if (hits >= TAPS) { done(); return; }
-        chest.classList.remove('hit');
-        void chest.offsetWidth;
-        chest.classList.add('hit');
-        chest.addEventListener('animationend', () => chest.classList.remove('hit'), { once: true });
-        haptics.buzz(30 + hits * 25);
-        const c = centerOf(chest);
-        vfx.burst(c.x, c.y, 5 + hits * 4 * P, ['spark', 'star', 'band'], 0.7);
-        if (P >= 1.5) vfx.ring(c.x, c.y, { color: tc, speed: 500, width: 6, life: 0.35 });
-        shake(1);
-        $('.rw-tap-txt').textContent = tapCall(hits);
+      const lid = $('.chest-lid'), glow = $('.chest-glow');
+      $('.chest-base').insertAdjacentHTML('beforebegin',`
+        <g class="lift-shine">
+          <ellipse cx="80" cy="69" rx="56" ry="12" fill="#ffefac"/>
+          <ellipse cx="80" cy="69" rx="47" ry="7" fill="#fffdf3"/>
+          <g class="lid-tethers" fill="none" stroke-linecap="round">
+           <path stroke="#ff8090" stroke-width="4.8"/><path stroke="#ffccc9" stroke-width="1.7" stroke-dasharray="4 5"/>
+           <path stroke="#ffac46" stroke-width="4.8"/><path stroke="#fff4ba" stroke-width="1.7" stroke-dasharray="4 5"/>
+          </g>
+          <g class="lift-star" fill="#fff8b6"><path d="M0 -12 Q1 -1 9 0 Q1 1 0 12 Q-1 1 -9 0 Q-1 -1 0 -12Z"/></g>
+        </g>`);
+      const shine = $('.lift-shine');
+      let unbind;
+      function done(){
+        unbind?.();
+        wrap.classList.remove('lifting','charged','grabbing');
+        lid.style.transform='';glow.style.opacity='';shine.remove();
+        chest.style.removeProperty('--lift');releasePull=null;res();
       }
-      chest.addEventListener('click', onTap);
+      releasePull=done;
+      if(skipped){done();return}
+      wrap.classList.add('lifting');
+      function draw(q){
+        const height=hits*6+(30+hits*3)*q;
+        const angle=height*.105;
+        wrap.classList.toggle('grabbing',q>0);
+        wrap.classList.toggle('charged',q===1);
+        lid.style.transform=`translateY(${-height}px) rotate(${-angle}deg)`;
+        glow.style.opacity=Math.min(1,height/14);
+        shine.style.opacity=Math.min(1,height/13);
+        shine.querySelectorAll('.lid-tethers path').forEach((p,i)=>{
+          const side=i<2?-1:1, x=80+side*25, y=68-height-angle*(x-20)*.017;
+          const bulge=side*(21-q*9);
+          p.setAttribute('d',`M${x} 74 C${x+bulge} 63 ${x+bulge*1.6} ${y+10} ${x+side*13} ${y} Q${x-side*12} ${(y+74)/2} ${x} 74`);
+        });
+        $('.lift-star').setAttribute('transform',`translate(80 ${70-height*.43}) scale(${q*(.76+hits*.17)})`);
+        chest.style.setProperty('--lift',q);
+      }
+      function prepare(){
+        unbind=bindPull(chest,'up',$('.rw-tap-txt'),t('liftLid'),draw,()=>{
+          hits++;
+          wrap.dataset.hits=String(hits);
+          const c=centerOf(chest,.43);
+          fx.pop();fx.star(hits);haptics.buzz(20+hits*21);
+          brighten(hits*.15,300);
+          lightPulse(.55+hits*.36);
+          if(!quiet()){
+            vfx.burst(c.x,c.y,Math.round((6+hits*7)*(.65+.57*P)),['spark','star','band','fiber'],.59+hits*.16);
+            vfx.ring(c.x,c.y,{color:tc,speed:360+hits*132,width:3+hits*2,life:.42});
+            if(hits>=2)vfx.fountain(c.x,c.y,Math.round((hits-1)*5*P),P>=1.5);
+            if(hits>=3)vfx.ring(c.x,c.y,{color:'#fff4c4',speed:450,width:5,life:.56});
+            const k=.035*hits;
+            chest.querySelector('svg').animate([{transform:'none'},{transform:`scale(${1+k},${1-k})`},{transform:'none'}],{duration:320});
+          }
+          if(hits===PULLS){done();return}
+          const from=lid.style.transform;
+          prepare();
+          if(!quiet())lid.animate([{transform:from},{transform:lid.style.transform}],{duration:230,easing:'cubic-bezier(.15,1.4,.4,1)'});
+        });
+      }
+      prepare();
     });
     clearTimeout(snaps);
     if (!alive) return;
 
     // 3. charge up... then BOOM
+    $('.rw-chest').blur();
     wrap.classList.add('opening');
     fx.charge();
     haptics.buzz([15, 40, 15, 40, 15, 30, 15, 20, 15, 15, 40]);
@@ -343,6 +390,10 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
     brighten(0.9, 400);
     // The chest bursts open where it stands, in the middle of the screen; it moves up afterwards.
     wrap.classList.add('opened', 'party');
+    if (!fast && !quiet()) {
+$('.chest-lid').animate([{transform:'translateY(-10px) rotate(-6deg)'},{transform:'translate(-8px,-49px) rotate(-21deg)',offset:.52},{transform:'translate(-5px,-39px) rotate(-17deg)'}],{duration:540,easing:'ease-out'});
+$('.chest-base').animate([{transform:'scale(1.13,.83)'},{transform:'scale(.95,1.08)'},{transform:'none'}],{duration:410})
+    }
     fx.boom();
     fx.open();
     haptics.buzz(160);
@@ -417,6 +468,15 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
       pill.className = `rw-mult${m.hot ? ' hot' : ''}`;
       pill.innerHTML = `<span aria-hidden="true" class="ms filled">${m.icon}</span>${esc(m.label)}<b>×${fmtX(m.x)}</b>`;
       ml.appendChild(pill);
+      if (!fast && !quiet()) {
+ const origin=centerOf(pill),b=centerOf($('.rw-big-wrap'));
+ const spark=document.createElement('i');spark.className='bonus-flight';
+ spark.textContent='×'+fmtX(m.x);
+ spark.style.left=origin.x+'px';spark.style.top=origin.y+'px';
+ wrap.append(spark);
+ spark.animate([{opacity:0,transform:'scale(.6)'},{opacity:1,transform:'translateY(-19px) scale(1.14)',offset:.34},{opacity:1,transform:'translate('+(b.x-origin.x)*.6+'px,'+(b.y-origin.y)*.65+'px)',offset:.68},{opacity:0,transform:'translate('+(b.x-origin.x)+'px,'+(b.y-origin.y)+'px) scale(.25)'}],{duration:460,delay:125,fill:'both'}).onfinish=()=>spark.remove();
+ $('.chest-face').animate([{transform:'none'},{transform:'translateY(-4px) scale(1.06,.87)'},{transform:'none'}],{duration:410});
+      }
       fx.slam(m.hot);
       haptics.buzz(m.hot ? [40, 30, 80] : 60);
       shake(m.hot ? P + 1 : P);
@@ -450,6 +510,13 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
       vfx.burst(b.x, b.y, lv(30, 55, 90), ['band', 'spark', 'star', 'fiber'], 1);
       // Loot from all around flies into the total, some pieces landing with a little spark.
       vfx.magnet(b.x, b.y, lv(10, 26, 44));
+      if(!quiet()) {
+        vfx.collect(b.x,b.y,[8,17,29,44][rw.tier],rw.tier,750);
+        if(legendary){
+          const id=setTimeout(()=>{timers.delete(id);vfx.collect(b.x,b.y,52,3,540)},670);
+          timers.add(id);
+        }
+      }
       const c = chestPos();
       vfx.fountain(c.x, c.y, lv(20, 26, 30), P >= 1.5);
       if (P >= 1.5) vfx.rain(lv(0, 24, 40));
@@ -485,8 +552,38 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
           <small${!ran && copies >= 2 ? ' class="rw-merge"' : ''}>${esc(!ran && copies >= 2 ? t('mergeHint') : f.blurb)}</small>
         </div>
       </div>`;
+    if(!fast && !quiet()){
+ const guest=document.createElement('div');
+ guest.className='reward-guest';
+ guest.innerHTML='<div class="guest-halo"></div><div class="guest-fib">'+critterSVG(f)+'</div><strong>'+esc(f.name)+'</strong>';
+ wrap.append(guest);
+ const pet=guest.querySelector('.guest-fib'),origin=centerOf($('.rw-chest')),b=centerOf(pet);
+ const size=pet.offsetWidth;
+ const from='translate('+(origin.x-b.x)+'px,'+(origin.y-b.y)+'px) scale(.13)';
+ fx.boing();vfx.implode(b.x,b.y,lv(12,24,44),470);
+ pet.animate([{transform:from,opacity:0},{transform:'translateY(-18px) scale(1.08) rotate(-7deg)',opacity:1,offset:.46},{transform:'scale(1.08,.88)',offset:.68},{transform:'none'}],{duration:640,easing:'ease-out'});
+ await sleep(350);
+ if(!alive)return;
+ if(!fast){
+   fx.star(3);haptics.buzz(45);
+   vfx.ring(b.x,b.y,{color:tc,speed:600,width:10,life:.62});
+   vfx.burst(b.x,b.y,lv(28,48,68),['star','heart','spark'],1.15);
+   guest.classList.add('arrived');
+   await sleep(800+rw.tier*115);
+ }
+ if(!alive)return;
+ if(!fast){
+   const card=loot.querySelector('.rw-critter'),end=centerOf(card);
+   const goal='translate('+(end.x-b.x)+'px,'+(end.y-b.y-16)+'px) scale('+card.offsetWidth/size+')';
+   guest.classList.add('landing');
+   pet.animate([{transform:'none'},{transform:'translate(18px,-32px) rotate(9deg)',offset:.24},{transform:goal}],{duration:390,fill:'forwards',easing:'ease-in-out'});
+   await sleep(390);
+ }
+ guest.remove();
+ if(!alive)return;
+}
     wrap.classList.add('show-loot');
-    fx.boing();
+    if(!fast)fx.pop();
     haptics.buzz(50);
     { const l = centerOf(loot.querySelector('.rw-critter') || loot); vfx.burst(l.x, l.y, 10 + P * 6, ['heart', 'star', 'spark'], 0.6); }
     if (!ran) {
@@ -558,21 +655,25 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
       const p = levelProgress(xp);
       const levelEnd = xp - p.into + p.need;
       const target = Math.min(end, levelEnd);
-      await tween(xp, target, fast ? 0 : 700, show);
-      if (!alive) return;
-      xp = target;
-      if (xp >= levelEnd) {
-        fx.levelUp();
-        haptics.buzz([50, 50, 120]);
-        const lv = $('.rw-level');
-        lv.classList.remove('levelup');
-        void lv.offsetWidth;
-        lv.classList.add('levelup');
-        { const l = centerOf($('#rw-lv-next')); vfx.burst(l.x, l.y, 14 + P * 6, ['star', 'spark', 'band'], 0.6); vfx.ring(l.x, l.y, { color: '#ffd60a', speed: 400, width: 6, life: 0.4 }); }
-        voiceGuide.say(t('say.levelUp', { n: levelProgress(xp).level }), { interrupt: false, alt: t('say.levelUpAny') });
-        show(xp);
-        await sleep(650);
-        if (!alive) return;
+      const up=target===levelEnd;
+      await tween(xp,target,fast?0:700,value=>show(up?Math.min(value,levelEnd-1):value));
+      if(!alive)return;
+      xp=target;
+      if(up&&!fast){
+        fill.style.transform='scaleX(1)';
+        $('#rw-xp').textContent=fmtBig(p.need)+' / '+fmtBig(p.need)+' XP';
+        const l=centerOf($('#rw-lv-next'));
+        vfx.burst(l.x,l.y,14+P*6,['star','spark','band'],.6);
+        await sleep(250);
+        if(!alive)return;
+        if(!fast){
+          celebration=levelShow(p.level,levelProgress(end).level);
+          await celebration.finished;
+          if(!alive)return;
+          xp=end;
+          $('.rw-level').classList.add('levelup');
+          voiceGuide.say(t('say.levelUp',{n:levelProgress(xp).level}),{interrupt:false,alt:t('say.levelUpAny')});
+        }
       }
     }
     show(end);

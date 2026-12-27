@@ -197,6 +197,28 @@ await test('skaters alternate landings with both feet airborne in between', asyn
   } finally { delete globalThis.document; }
 });
 
+await test('level celebrations use the highest milestone crossed', async () => {
+  const { milestone } = await import(new URL('rewards.js', root));
+  for (const [a, b, expected] of [[1,2,0],[4,5,1],[9,10,2],[14,15,1],[18,21,2],[21,21,0]]) {
+    assert.equal(milestone(a, b), expected);
+  }
+});
+
+await test('regularity counts active days once and never stacks with a daily streak', async () => {
+  const { regularDays, computeReward } = await import(new URL('rewards.js', root));
+  const history = ['01','03','03','05'].map(n => ({ day: '2026-03-' + n, ratio: 1 }));
+  history.push({ day: '2026-03-04', ratio: .3 });
+  assert.equal(regularDays(history, '2026-03-05'), 3);
+  assert.equal(regularDays(history, '2026-03-08'), 0);
+  const daily = Array.from({length: 28}, (_, i) => ({day: '2026-03-' + String(i+1).padStart(2,'0')}));
+  assert.equal(regularDays(daily, '2026-03-28'), 20);
+  const reward = (streak, regular) => computeReward({ routine: { cat: 'quick' }, holdSecs: 120, ratio: 1,
+    skips: 0, priorToday: new Set(), streak, regular, profile: {xp: 0} }, () => .9);
+  assert.equal(reward(1, 3).total, reward(3).total);
+  assert.equal(reward(4, 3).total, reward(4).total);
+  assert.equal(reward(3, 20).total, reward(20).total);
+});
+
 // ---- chests come with today's bonus ----
 {
   const { computeReward } = await import(new URL('rewards.js', root));

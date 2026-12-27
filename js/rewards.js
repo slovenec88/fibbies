@@ -108,7 +108,8 @@ export function computeReward(o, rand = Math.random) {
 
   const mults = [];
   if (firstToday) mults.push({ icon: 'wb_sunny', label: t('m.first'), x: 1.2 });
-  if (streak >= 2) mults.push({ icon: 'local_fire_department', label: t('m.streak', { n: streak }), x: round2(1 + 0.1 * Math.min(streak, 20)) });
+  if (o.regular > Math.max(1, streak)) mults.push({ icon: 'verified', label: t('regularity'), x: round2(1 + .1 * Math.min(o.regular, 20)) });
+  else if (streak >= 2) mults.push({ icon: 'local_fire_department', label: t('m.streak', { n: streak }), x: round2(1 + 0.1 * Math.min(streak, 20)) });
   if (daily > 1) mults.push({ icon: 'trending_up', label: t('todayBonus'), x: daily, hot: daily >= 1.5 });
   if (scale === 'flex') mults.push({ icon: 'self_improvement', label: t('m.flex'), x: 1.5 });
   if (perfect) mults.push({ icon: 'verified', label: t('m.perfect'), x: 1.25 });
@@ -153,4 +154,27 @@ export function applyReward(profile, r) {
   profile.lastRanAway = !!r.ranAway;
   if (!r.ranAway) addFibbie(profile, keyOf(r.fibbie.sp, 1));
   return profile;
+}
+
+// One celebration per workout, using the highest milestone crossed.
+export function milestone(before, after) {
+  const crosses = n => Math.floor(before / n) < Math.floor(after / n);
+  return crosses(10) ? 2 : crosses(5) ? 1 : 0;
+}
+
+// Count distinct active dates, walking backwards until a seven-day window
+// has fewer than three. The calendar streak itself is never changed.
+export function regularDays(history, today) {
+  const day = key => Date.parse(key + 'T00:00:00Z') / 86400000;
+  const end = day(today);
+  const active = new Set(history.filter(counts).map(h => day(h.day)));
+  let total = 0;
+  // Include all three qualifying dates in the first week, even after a break.
+  for (let d = end; d >= end - 49 && total < 20; d--) {
+    let week = 0;
+    for (let i = 0; i < 7; i++) if (active.has(d - i)) week++;
+    if (week < 3) return d === end ? 0 : Math.min(20, total + week);
+    if (active.has(d)) total++;
+  }
+  return total;
 }

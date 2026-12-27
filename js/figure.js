@@ -246,6 +246,14 @@ export class Figure {
       this.head = el('circle', { r: 11, class: 'fig-head' }, body);
       if (this.strap) body.appendChild(this.strap);
     }
+    this.guide = null;
+    if (stretch.dynamic && !stretch.seq && stretch.view !== 'top' && stretch.a?.h && stretch.b?.h &&
+        Math.abs(stretch.a.h[1] - stretch.b.h[1]) >= 14) {
+      const guide = el('g', { class: 'motion-guide' }, svg);
+      el('line', { x1: 189, x2: 189, y1: stretch.a.h[1], y2: stretch.b.h[1],
+        stroke: 'var(--fig-near)', 'stroke-opacity': .27, 'stroke-linecap': 'round', 'stroke-width': 3 }, guide);
+      this.guide = el('circle', { cx: 189, r: 5, fill: '#ffcd56', stroke: 'var(--fig-near)', 'stroke-width': 1.4 }, guide);
+    }
     this.draw(0);
   }
 
@@ -322,6 +330,10 @@ export class Figure {
     this.torso.setAttribute('d', `M${fmt(j.hip)}Q${fmt(j.ctrl)} ${fmt(j.neck)}`);
     this.head.setAttribute('cx', j.head[0].toFixed(1));
     this.head.setAttribute('cy', j.head[1].toFixed(1));
+    if (this.guide) {
+      this.guide.setAttribute('cy', j.hip[1]);
+      this.guide.setAttribute('r', 4 + 1.6 * Math.cos(theta) ** 8);
+    }
     this.hipX = j.hip[0];
     if (this.shadow) this.shadow.setAttribute('cx', j.hip[0].toFixed(1));
     if (this.strap) this.strap.setAttribute('d', `M${fmt(j.wN)}L${fmt(j.tN)}`);
