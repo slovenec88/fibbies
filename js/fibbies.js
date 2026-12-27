@@ -52,6 +52,9 @@ export const FIBBIES = [
   { id: 'piko', habitat: 'jungle', name: 'Piko', rarity: 2, hue: 28, head: 'plumes', eyes: 'sparkle', pattern: 'belly', acc: 'wings', mouth: 'open', blurb: 'Two whistles mean it’s time to warm up.' },
   { id: 'chroma', habitat: 'jungle', name: 'Chroma', rarity: 3, hue: 177, head: 'chameleon', eyes: 'big', arms: 'wave', pattern: 'patch', blurb: 'Borrows colors from orchids.' },
 ];
+const classicIds = new Set(FIBBIES.map(f => f.id));
+export const isClassic = id => classicIds.has(id);
+export const species = id => typeof id === 'string' && (isClassic(id) || /^(?:g_?|w_)[0-9a-z]{1,7}$/.test(id));
 const classicById = (id) => FIBBIES.find((f) => f.id === id);
 
 // ---------- Genome ----------
@@ -193,10 +196,12 @@ export function migrateProfile(p) {
   if (!Array.isArray(p.fibs)) p.fibs = [];
   if (!p.dex || typeof p.dex !== 'object') p.dex = {};
   if (p.fibbies && typeof p.fibbies === 'object') {
+    const migrated = new Map();
+    for (const f of p.fibs) if (f.at === 0) migrated.set(f.k, (migrated.get(f.k) || 0) + 1);
     for (const [id, e] of Object.entries(p.fibbies)) {
-      if (!classicById(id)) continue;
+      if (!species(id)) continue;
       const k = keyOf(id, 1);
-      const have = p.fibs.filter((f) => f.k === k && f.at === 0).length;
+      const have = migrated.get(k) || 0;
       for (let i = have; i < Math.max(1, (e && e.count) || 1); i++) p.fibs.push({ u: uid(), k, at: 0 });
       p.dex[k] = p.dex[k] || 1;
     }

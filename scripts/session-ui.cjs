@@ -1,0 +1,157 @@
+// Exercise eligibility, Settings and launch notifications in isolated browser storage.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { chromium } = require('playwright-core');
+
+async function run(browser) {
+  const page = await browser.newPage({ viewport: { width: 360, height: 742 }, locale: 'sl', serviceWorkers: 'block' });
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const origin = 'http://localhost';
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    return route.fulfill({ path: path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname) });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('fibbies.safety-seen', '1');
+    localStorage.setItem('limber.settings', '{"voice":false,"scale":1}');
+    if (!localStorage.getItem('limber.profile')) localStorage.setItem('limber.profile', '{"xp":456}');
+  });
+  const click = selector => page.locator(selector).click();
+  const stored = key => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
+  const launch = async () => {
+    await page.evaluate(() => {
+      window.elapsed = 0;
+      performance.now = () => window.elapsed;
+    });
+    await page.press('#dt-start', 'Enter');
+    await page.waitForSelector('#player:not(.paused):visible');
+    await click('#pl-next');
+  };
+  const finishAt = seconds => page.evaluate(ms => {
+    window.elapsed += ms;
+    const moves = document.querySelectorAll('#pl-segments .seg').length;
+    for (let i = 0; i <= moves; i++) document.querySelector('#pl-next').click();
+    document.querySelector('#pl-sound').click();
+    return JSON.parse(localStorage.getItem('limber.history')).at(-1);
+  }, seconds * 1000);
+
+  // Direct launches used to let a delayed notice cover the pause button.
+  await page.goto(origin + '/#/r/runner-warmup');
+  await launch();
+  await page.waitForTimeout(1400);
+  assert.equal(await page.isVisible('#snackbar.show'), false);
+  assert.equal(await stored('limber.levels-v2'), null);
+  assert.ok(await page.locator('#pl-play').evaluate(button => {
+    const { x, y, width, height } = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  }));
+
+  // Even an entire workout's worth of time behind the sheet must not grant a reward.
+  await click('#pl-sound');
+  await page.waitForSelector('#player.paused');
+  const frozen = await page.innerText('#pl-time');
+  await page.evaluate(() => { window.elapsed += 720000; });
+  await page.waitForTimeout(250);
+  assert.equal(await page.innerText('#pl-time'), frozen);
+  assert.equal(await stored('limber.history'), null);
+  await click('#set-close');
+  await page.waitForSelector('#player:not(.paused)');
+  assert.equal(await page.innerText('#pl-time'), frozen);
+
+  await click('#pl-play');
+  await click('#pl-sound');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#sheet-settings', { state: 'hidden' });
+  await page.waitForTimeout(150);
+  assert.ok(await page.isVisible('#player.paused'));
+  await click('#pl-play');
+  await click('#pl-sound');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await click('#set-close');
+  await page.waitForTimeout(150);
+  assert.ok(await page.isVisible('#player.paused'));
+
+  // The actual fraction goes into history. Rounding displayed seconds cannot unlock a chest.
+  await click('#pl-play');
+  for (const seconds of [132, 145.99, 146]) {
+    const entry = await finishAt(seconds);
+    assert.equal(await page.isVisible('#sheet-settings'), false);
+    assert.equal(entry.ratio, seconds / 292);
+    if (seconds < 146) {
+      assert.equal(entry.chestTier, undefined);
+      assert.equal((await stored('limber.profile')).xp, 456);
+      await click('#rw-home');
+      await page.waitForSelector('#prize');
+      if (seconds === 132) {
+        await page.waitForSelector('#snackbar.show');
+        assert.equal(await stored('limber.levels-v2'), 1);
+      }
+      assert.equal(await page.getAttribute('.mission[data-cat=before]', 'data-rank'), '0');
+      await page.evaluate(() => { location.hash = '#/r/runner-warmup'; });
+      await launch();
+      assert.equal(await page.isVisible('#snackbar.show'), false);
+    } else {
+      assert.equal(entry.chestTier, 0);
+      assert.equal((await stored('limber.profile')).chests, 1);
+    }
+  }
+  for (const seconds of [1080, 1080.01]) {
+    await page.goto(origin + '/?time=' + seconds + '#/r/hiit-classic');
+    await launch();
+    const entry = await finishAt(seconds);
+    assert.equal(entry.secs, 1080);
+    assert.equal(entry.chestTier, seconds === 1080 ? 1 : 3);
+  }
+
+  // Open Settings before the first cue and change language. Back dismisses
+  // each sheet first, then the active clock delivers only the translated cue.
+  await page.goto(origin + '/#/r/runner-warmup');
+  await launch();
+  await page.evaluate(async () => {
+    const { voiceGuide } = await import('/js/audio.js');
+    window.spoken = [];
+    voiceGuide.say = text => window.spoken.push(text);
+  });
+  await click('#pl-sound');
+  await click('#lang-open');
+  await page.goBack();
+  await page.waitForSelector('#lang-sheet', { state: 'hidden' });
+  assert.ok(await page.isVisible('#sheet-settings'));
+  await click('#lang-open');
+  await click('#set-lang [data-v="de"]');
+  await page.waitForTimeout(500);
+  assert.deepEqual(await page.evaluate(() => window.spoken), []);
+  await page.goBack();
+  await page.waitForSelector('#player:not(.paused)');
+  assert.equal(await page.isVisible('#dlg-end'), false);
+  await page.evaluate(() => { window.elapsed += 500; });
+  await page.waitForFunction(() => window.spoken.length);
+  const cue = await page.innerText('#pl-cue');
+  assert.deepEqual(await page.evaluate(() => window.spoken), [cue]);
+  await click('#pl-next');
+  await click('#pl-play');
+  await click('#pl-next');
+  await click('#pl-play');
+  await page.evaluate(() => { window.elapsed += 500; });
+  await page.waitForTimeout(600);
+  assert.deepEqual(await page.evaluate(() => window.spoken), [cue]);
+  await page.goBack();
+  await click('#dlg-end-ok');
+  await page.waitForSelector('#dt-start');
+  assert.equal(await page.isVisible('#sheet-settings'), false);
+  assert.deepEqual(errors, []);
+  console.log('Passed: level notice, Settings, Back, voice, background, half-completion and legendary threshold');
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  try { await run(browser); } finally { await browser.close(); }
+})();

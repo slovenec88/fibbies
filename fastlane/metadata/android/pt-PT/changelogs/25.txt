@@ -1,0 +1,3 @@
+• Move os teus Fibbies no ecrã inicial. No menu em baixo, encontras todos os treinos e o teu álbum.
+• Se repetires um treino, ganhas outro baú. Todos os dias treinas num habitat diferente e tens mais hipóteses de encontrar os Fibbies que lá vivem.
+• O treino fica em pausa quando abres as definições. Também melhorámos o restauro do progresso a partir de uma cópia de segurança.

@@ -1,0 +1,3 @@
+• Déplace tes Fibbies sur l’écran d’accueil. Retrouve toutes tes séances et ton album dans le menu du bas.
+• Même si tu refais la même séance, tu gagnes un coffre. Chaque jour, tu t’entraînes dans un décor différent et tu as plus de chances de rencontrer les Fibbies qui y vivent.
+• La séance se met en pause quand tu ouvres les réglages. La restauration de ta progression est aussi plus fiable.

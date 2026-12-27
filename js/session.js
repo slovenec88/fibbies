@@ -90,6 +90,7 @@ export class Session {
     this.resumedAt = now();
     this.lastWhole = Math.ceil(this.step.secs);
     this.halfDone = false;
+    this.formCuePending = !silent && this.step.kind === 'hold';
     if (!silent) this.announce();
     this.onStep?.(this);
   }
@@ -112,11 +113,6 @@ export class Session {
     } else {
       sfx.go();
       haptics.buzz(90);
-      const m = st.move;
-      const cue = m.stretch.cues[0];
-      setTimeout(() => {
-        if (this.step === st && !this.paused && !this.finished) voiceGuide.say(cue, { interrupt: false });
-      }, 450);
     }
   }
 
@@ -148,6 +144,12 @@ export class Session {
       }
     }
     const st = this.step;
+    // Let the start tone finish. Only active time counts, and the language
+    // may have changed while Settings was open. Drop late cues after a stall.
+    if (this.formCuePending && this.stepElapsed() >= 450) {
+      this.formCuePending = false;
+      if (this.stepElapsed() <= 1500) voiceGuide.say(st.move.stretch.cues[0], { interrupt: false });
+    }
     if (st.kind === 'hold' && !this.halfDone && st.secs >= 20 && rem <= st.secs / 2) {
       this.halfDone = true;
       sfx.half();

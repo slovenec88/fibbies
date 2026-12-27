@@ -2,7 +2,7 @@
 // Every deploy bumps VERSION. A new worker downloads the whole app shell fresh
 // (bypassing the HTTP cache) before it takes over, and pages are always served
 // from one consistent cache, so old and new files can never be mixed.
-const VERSION = 'fibbies-v145';
+const VERSION = 'fibbies-v146';
 const SHELL = [
   './', 'styles.css', 'friends.css', 'manifest.webmanifest', 'js/install.js',
   'js/app.js', 'js/camp.js', 'js/challenge.js', 'js/trail.js', 'js/friends-ui.js', 'js/habitats.js', 'js/pull.js', 'js/level-meter.js', 'js/knot.js', 'js/pal.js', 'js/version.js', 'js/data.js', 'js/figure.js', 'js/audio.js', 'js/session.js', 'js/wakelock.js',

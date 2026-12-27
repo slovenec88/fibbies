@@ -1,0 +1,3 @@
+• Move your Fibbies around on the start screen. Find all your workouts and your album in the bottom menu.
+• Repeat a workout and earn another chest. Train in a different habitat each day for a better chance of meeting its Fibbies.
+• Opening Settings pauses your workout. We’ve also made restoring progress from a backup more reliable.

@@ -1,0 +1,3 @@
+• Sposta i tuoi Fibbies nella schermata iniziale. Nel menu in basso trovi tutti gli allenamenti e il tuo album.
+• Anche se ripeti un allenamento, guadagni un altro forziere. Ogni giorno ti alleni in un ambiente diverso e hai più possibilità di incontrare i Fibbies che ci vivono.
+• L’allenamento va in pausa quando apri le impostazioni. Abbiamo anche migliorato il ripristino dei progressi dal backup.

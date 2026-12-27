@@ -20,7 +20,7 @@ import { playReward } from './reward-screen.js';
 import { playMerge } from './merge-fx.js';
 import { native, isNative } from './native.js';
 import { t, LANGS, getLang, setLang, onLangChange, translateDom, numLocale } from './i18n.js';
-import { readJSON, writeJSON, saveSession, onSaveFail, requestPersistence, makeBackupCode, readBackupCode, replaceProgress, xpOf } from './storage.js';
+import { readJSON, writeJSON, historySchema, favoritesSchema, saveSession, onSaveFail, requestPersistence, makeBackupCode, readBackupCode, replaceProgress, xpOf } from './storage.js';
 import { exerciseGuide, localizeContent } from './localize.js';
 import { setupInstallPrompt } from './install.js';
 import { palBody, palHTML, palTap, palContext, palWelcome } from './pal.js';
@@ -40,7 +40,7 @@ const settings = { ...defaults, ...readSettings() };
 for (const k of ['sound', 'haptics', 'mode', 'hue']) delete settings[k];
 // Session history. Streaks are counted from it, so keep plenty: 3000 entries is years of use (~250 KB).
 const HISTORY_MAX = 3000;
-const readLog = () => { const v = readJSON('limber.history', []); return Array.isArray(v) ? v.filter((h) => h && typeof h.day === 'string') : []; };
+const readLog = () => readJSON('limber.history', [], historySchema);
 let log = readLog();
 
 function applySettings() {
@@ -147,6 +147,16 @@ function snackbar(msg) {
   snackbar.t = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
+// Returning players can start a workout before the one-time level notice appears.
+// Wait for an unobstructed home screen, including after a direct link to a routine.
+let levelNoticePending = false;
+function showLevelNotice() {
+  if (!levelNoticePending || currentView !== 'home' || document.hidden || !safeToReload()) return;
+  levelNoticePending = false;
+  try { localStorage.setItem('limber.levels-v2', '1'); } catch { /* device storage unavailable */ }
+  snackbar(t('levelsRebalanced'));
+}
+
 // Keep the surrounding controls still when content changes in place.
 function revealChange(el) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -189,6 +199,8 @@ function show(name) {
   const swap = () => {
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === name));
     currentView = name;
+    if (name === 'home' && levelNoticePending) setTimeout(showLevelNotice, 1200);
+    if (name === 'player') $('#snackbar').classList.remove('show');
     if (name === 'home') homeScroll.scrollTop = restoreTo ?? 0;
     else if (restoreTo != null) window.scrollTo(0, restoreTo);
     else if (name !== 'player') window.scrollTo(0, 0);
@@ -224,20 +236,35 @@ const chipHTML = (key, id, on, icon, label) => `
     </button>`;
 
 let homeDay = null; // the day the home screen was drawn for
+let dayTimer;
 // Refresh the daily habitat, bonus and picks after 2 AM. Chest progress carries forward.
-const refreshIfNewDay = () => { if (currentView === 'home' && homeDay !== dayKey() && !document.querySelector('dialog[open]')) renderHome(); };
-let homeTimer;
-function renderHome() {
-  homeDay = dayKey();
-  clearTimeout(homeTimer);
+function refreshIfNewDay() {
+  if (currentView === 'detail') {
+    // Keep the selected length, wind-down and any gesture in progress.
+    const habitat = currentHabitat();
+    const hero = $('.detail-hero');
+    if (hero.dataset.zen !== habitat) setLandscape($('.zen-backdrop', hero), habitat, hero);
+    if (movePreview.open && movePreviewFig.dataset.zen !== habitat) setLandscape(movePreviewFig, habitat);
+    scheduleDayRefresh();
+  } else if (currentView === 'home' && homeDay !== dayKey() && !document.querySelector('dialog[open]')) {
+    renderHome();
+  }
+}
+function scheduleDayRefresh() {
+  clearTimeout(dayTimer);
   const next = new Date();
   if (next.getHours() >= DAY_ENDS_AT) next.setDate(next.getDate() + 1);
   next.setHours(DAY_ENDS_AT, 0, 0, 0);
-  homeTimer = setTimeout(refreshIfNewDay, next.getTime() - Date.now() + 100);
+  dayTimer = setTimeout(refreshIfNewDay, next.getTime() - Date.now() + 100);
+}
+function renderHome() {
+  homeDay = dayKey();
+  scheduleDayRefresh();
   syncLength();
-  renderProgress();
+  const profile = loadProfile(log);
+  renderProgress(profile);
   renderMine();
-  if (!albumPage.hidden) renderAlbum();
+  if (!albumPage.hidden) renderAlbum(profile);
   renderFlexCard();
 
   // Stretching filters by occasion and strength by body area. Breathing has no filters.
@@ -347,7 +374,11 @@ function showTab(next) {
 }
 for(const tab of tabs)tab.onclick=()=>showTab(tab.dataset.panel);
 function team(profile) {
-  const keys = [...new Set(profile.fibs.map(f => f.k).reverse())].slice(0,4);
+  const keys = [];
+  for (let i = profile.fibs.length - 1; i >= 0 && keys.length < 4; i--) {
+    const { k } = profile.fibs[i];
+    if (!keys.includes(k)) keys.push(k);
+  }
   if (!keys.length) return '<button class="wild" aria-label="' + esc(t('openAlbum')) + '">' + critterSVG(fibbie('hippy')) + '</button>';
   return keys.map((k,i) => {
     const { sp,stage } = parseKey(k);
@@ -356,9 +387,8 @@ function team(profile) {
   }).join('');
 }
 
-function renderProgress() {
-  const p = loadProfile(log),
-    lp = levelProgress(p.xp),
+function renderProgress(p) {
+  const lp = levelProgress(p.xp),
     order = todayOrder(),
     n = order.length;
   const st = streak();
@@ -455,8 +485,8 @@ function renderQuickStarts(options) {
 }
 
 const readPins = () => {
-  const pins = readJSON('limber.favorites', []);
-  return new Set(Array.isArray(pins) ? pins.filter(routineById) : []);
+  const pins = readJSON('limber.favorites', [], favoritesSchema);
+  return new Set(pins.filter(routineById));
 };
 function syncFavoriteButtons(pins) {
   for (const button of document.querySelectorAll('[data-fav]')) {
@@ -542,8 +572,7 @@ function openFib(key) {
   renderFib();
   if (!fibSheet.open) { fibSheet.showModal(); fibSheet.scrollTop = 0; hopLater(1200 + Math.random() * 1300); }
 }
-function renderFib(born = false) {
-  const p = loadProfile();
+function renderFib(born = false, p = loadProfile()) {
   const { sp, stage } = parseKey(fibKey);
   const f = fibbie(sp, stage);
   const n = countOf(p, fibKey);
@@ -607,7 +636,8 @@ async function runMerge(key, sp, stage) {
     if (failed) retrySave(doMerge);
     return;
   }
-  renderFib(true);
+  const profile = loadProfile(log);
+  renderFib(true, profile);
   const fxl = $('#fib-body .fs-fx');
   for (let i = 0; i < 22; i++) {
     const el = document.createElement('i');
@@ -618,8 +648,8 @@ async function runMerge(key, sp, stage) {
     el.style.background = `oklch(0.85 0.17 ${Math.floor(Math.random() * 360)})`;
     fxl.appendChild(el);
   }
-  if (!albumPage.hidden) renderAlbum();
-  if (currentView === 'home') { renderProgress(); }
+  if (!albumPage.hidden) renderAlbum(profile);
+  if (currentView === 'home') renderProgress(profile);
 }
 $('#fib-close').onclick = () => { if (!merging) fibSheet.close(); };
 // While a Fibbie's sheet is open it jumps now and then: soon after opening, then every 6-12 s.
@@ -652,8 +682,8 @@ document.addEventListener('click', (e) => {
 // ---------- Fibbie album ----------
 
 let albumFilter = 'all';
-function renderAlbum() {
-  $('#album-body').innerHTML = albumHTML(loadProfile(), albumFilter);
+function renderAlbum(profile = loadProfile()) {
+  $('#album-body').innerHTML = albumHTML(profile, albumFilter);
 }
 $('#album-body').onclick = (e) => {
   const control = e.target.closest('[data-friends-filter]');
@@ -982,6 +1012,7 @@ function renderDetail(r, override = null, windDown = false) {
       <button class="workout-launch" id="dt-start" aria-describedby="dt-time"><span id="dt-time" aria-live="polite"></span></button>
     </div>`;
   setLandscape(v.querySelector('.zen-backdrop'), currentHabitat(), v.querySelector('.detail-hero'));
+  scheduleDayRefresh();
   const ending = v.querySelector('#zen-check');
   if (ending) ending.onchange = () => { windDown = ending.checked; };
   const df = new Figure(firstStretch(r));
@@ -1089,6 +1120,7 @@ const playerTitle = r => (r.top && t('purpose')[r.cat]) || r.title;
 
 function openPlayer(r, scale, windDown) {
   session?.destroy();
+  $('#pl-sound').disabled = false;
   const pl = $('#player');
   const habitat = currentHabitat();
   setLandscape($('#pl-stage'), habitat, pl);
@@ -1298,20 +1330,23 @@ let lastResult = null;
 let doneTimer = null;
 let rewardPlayer = null;
 function finish(s, at = Date.now()) {
+  $('#pl-sound').disabled = true;
   log = readLog(); // re-read, so another open copy of the app (tab, installed app) can't be overwritten
-  const secs = Math.round(Math.min(s.activeSeconds(), s.total)); // going back over moves doesn't add time
+  const active = Math.max(0, Math.min(s.activeSeconds(), s.total)); // going back over moves doesn't add time
+  const secs = Math.round(active);
   const day = dayKey(new Date(at));
-  const ratio = Math.max(0, Math.min(1, s.activeSeconds() / Math.max(1, s.total * 0.9)));
+  const ratio = active / Math.max(1, s.total);
   const priorToday = todaysCats(log, day);
   const firstToday = !log.some((h) => h.day === day && counts(h));
   const entry = { day, id: s.routine.id, cat: s.routine.cat, secs, ratio, at };
   const profile = loadProfile(log);
   log.push(entry);
   log = log.slice(-HISTORY_MAX);
-  const reward = !counts(entry) && secs <= LONG_SECS ? null : computeReward({
+  const reward = !counts(entry) && active <= LONG_SECS ? null : computeReward({
     routine: s.routine,
     holdSecs: s.moves.reduce((acc, m) => acc + m.secs, 0),
-    ratio, secs, skips: s.skips, scale: s.scale, priorToday, firstToday,
+    // Keep the existing fiber payout tolerance out of the half-completion check and history.
+    ratio: Math.min(1, ratio / 0.9), secs: active, skips: s.skips, scale: s.scale, priorToday, firstToday,
     streak: streak(at), regular: regularDays(log, day), profile, habitat: s.habitat,
   });
   if (reward?.chest) entry.chestTier = reward.tier;
@@ -1430,12 +1465,19 @@ function syncLanguage() {
   const current = $('#lang-current');
   current.lang = language.id;
   current.textContent = language.label;
+  $('#app-version').textContent = t('appVersion', { v: APP_VERSION });
 }
+let resumeAfterSettings = null;
 function openSettings() {
+  if (currentView === 'player' && session && !session.finished && !session.paused) {
+    resumeAfterSettings = session;
+    session.pause();
+    setPausedUI(true);
+    wakeLock.off();
+  }
   settingsError.hidden = true;
   syncSettings();
   checkVoice();
-  $('#app-version').textContent = t('appVersion', { v: APP_VERSION });
   sheet.showModal();
   sheet.scrollTop = 0;
 }
@@ -1478,9 +1520,9 @@ $('#set-lang').onclick = (e) => {
   langSheet.close();
   if (b.dataset.v === settings.lang) return;
   if (!saveSetting('lang', b.dataset.v)) return;
+  setLang(b.dataset.v);
   syncLanguage();
   revealChange($('#lang-current'));
-  setLang(b.dataset.v);
 };
 onLangChange(() => {
   localizeContent();
@@ -1496,13 +1538,25 @@ function syncSeg(sel, val) {
 document.addEventListener('click', (e) => { if (e.target.closest('#btn-settings')) openSettings(); }); // the button is redrawn with the level card
 $('#set-close').onclick = () => sheet.close();
 sheet.addEventListener('close', () => {
+  if (sheet.open) return;
+  const pausedSession = resumeAfterSettings;
+  resumeAfterSettings = null;
+  if (pausedSession && session === pausedSession && !session.finished && session.paused &&
+      currentView === 'player' && !document.hidden && !document.querySelector('dialog[open]')) {
+    session.resume();
+    setPausedUI(false);
+    wakeLock.on();
+  }
   setSoundIcon();
   if (currentView === 'home') {
     renderHome();
     // The Settings button was redrawn with the level card: give it back the focus closing moved to it.
     if (document.activeElement === document.body) $('#btn-settings')?.focus({ preventScroll: true });
   }
-  else if (currentView === 'detail') refreshDetail();
+  else if (currentView === 'detail') {
+    refreshDetail();
+    if (document.activeElement === document.body) $('#dt-settings')?.focus({ preventScroll: true });
+  }
 });
 $('#set-voice').onchange = (e) => {
   if (!saveSetting('voice', e.target.checked)) return;
@@ -1514,10 +1568,8 @@ $('#set-scale').onclick = (e) => {
   const previous = $('#set-scale [aria-checked="true"]');
   if (previous === b) return;
   if (!saveSetting('scale', b.dataset.v === 'flex' ? 'flex' : Number(b.dataset.v))) return;
+  // The close handler redraws the visible screen with the new duration.
   syncLength();
-  renderProgress();
-  renderStretching();
-  renderStrength();
 };
 
 // ---------- Router ----------
@@ -1563,6 +1615,7 @@ function route() {
   // Leaving a running session via the back button: confirm first.
   if (currentView === 'player' && session && !session.finished && view !== 'play' && !allowLeave) {
     window.history.pushState({ d: depth() + 1 }, '', `#/play/${session.routine.id}`);
+    if (sheet.open) { topDialog().close(); return; }
     confirmEnd();
     return;
   }
@@ -1594,7 +1647,7 @@ function route() {
     if (currentView === 'done') showTab('today');
     renderHome();
     show('home');
-    setTimeout(maybeShowSafety, 700);
+    setTimeout(welcomeHome, 700);
   }
 }
 
@@ -1684,26 +1737,32 @@ function openSafety() {
   if (!dlgSafety.open) dlgSafety.showModal();
 }
 $('#btn-safety').onclick = openSafety;
-$('#dlg-safety-ok').onclick = () => dlgSafety.close();
-// Per device (outside "limber." so a backup code neither carries nor removes it).
+// Show before the first interaction, including a direct link to a routine.
+// Escape or Android Back can dismiss this visit but do not acknowledge future visits.
 const SAFETY_KEY = 'fibbies.safety-seen';
-dlgSafety.addEventListener('close', () => {
-  try { localStorage.setItem(SAFETY_KEY, '1'); } catch { /* ignore */ }
-  palWelcome();
-});
-function maybeShowSafety() {
-  let seen = false;
-  try { seen = !!localStorage.getItem(SAFETY_KEY); } catch { /* ignore */ }
-  if (!seen && currentView === 'home' && !document.querySelector('dialog[open]')) openSafety();
-  else palWelcome();
+function showFirstVisitNote() {
+  try { if (localStorage.getItem(SAFETY_KEY)) return; } catch { /* private browsing */ }
+  openSafety();
 }
+function welcomeHome() {
+  if (currentView === 'home') palWelcome();
+}
+$('#dlg-safety-ok').onclick = () => {
+  try { localStorage.setItem(SAFETY_KEY, '1'); } catch { /* private browsing */ }
+  dlgSafety.close();
+};
+dlgSafety.addEventListener('close', welcomeHome);
 
 // Number dialogs in the order they open, so Back can close the one on top.
 let dialogSeq = 0;
+function topDialog() {
+  return [...document.querySelectorAll('dialog[open]')].sort((a, b) => (Number(a.dataset.seq) || 0) - (Number(b.dataset.seq) || 0)).pop();
+}
 const dialogWatch = new MutationObserver((ms) => ms.forEach((m) => { if (m.target.open) m.target.dataset.seq = String(++dialogSeq); }));
 document.querySelectorAll('dialog').forEach((d) => {
   dialogWatch.observe(d, { attributes: true, attributeFilter: ['open'] });
   d.addEventListener('close', refreshIfNewDay);
+  d.addEventListener('close', showLevelNotice);
 });
 
 // ---------- Keeping data safe ----------
@@ -1806,12 +1865,13 @@ applySettings();
 // One-time notice: the level curve got steeper, so existing players may see a lower level.
 try {
   if (!localStorage.getItem('limber.levels-v2')) {
-    localStorage.setItem('limber.levels-v2', '1');
-    if (loadProfile().xp > 0) setTimeout(() => snackbar(t('levelsRebalanced')), 1200);
+    if (loadProfile().xp > 0) levelNoticePending = true;
+    else localStorage.setItem('limber.levels-v2', '1');
   }
 } catch { /* ignore */ }
 setSoundIcon();
 route();
+showFirstVisitNote();
 window.__booted = true;
 native.hideSplash();
 try {
@@ -1820,7 +1880,8 @@ try {
 // Left over from older versions: the cloud save, and saved filters (they now start empty each launch).
 try { for (const k of ['fibbies.cloud', 'limber.cat', 'limber.focus']) localStorage.removeItem(k); } catch { /* ignore */ }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { refreshIfNewDay(); maybeShowSafety(); return; }
+  if (!document.hidden) { refreshIfNewDay(); welcomeHome(); showLevelNotice(); return; }
+  resumeAfterSettings = null;
   if (session && !session.finished && !session.paused) { session.pause(); setPausedUI(true); wakeLock.off(); }
   if (pendingReload && safeToReload()) location.reload(); // apply a waiting update while nobody is looking
 });
@@ -1828,7 +1889,7 @@ document.addEventListener('visibilitychange', () => {
 // Android hardware back: close dialogs first, confirm before leaving a session, exit from home.
 native.onBackButton(() => {
   // The most recently opened dialog is the one on top (DOM order says nothing about that).
-  const open = [...document.querySelectorAll('dialog[open]')].sort((a, b) => (Number(a.dataset.seq) || 0) - (Number(b.dataset.seq) || 0)).pop();
+  const open = topDialog();
   if (open) { if (!(open === fibSheet && merging)) open.close(); return; }
   if (currentView === 'player' && session && !session.finished) { confirmEnd(); return; }
   if (currentView === 'home') {

@@ -64,7 +64,10 @@ async function run(browser) {
   for (const scale of ['1.25', '1']) {
     await click('#btn-settings');
     await click('#set-scale [data-v="' + scale + '"]');
+    const oldCard = await cards.first().elementHandle();
     await click('#set-close');
+    // The dialog close event runs asynchronously, after the click.
+    await oldCard.waitForElementState('hidden');
     assert.deepEqual(await suggestions(), ids);
     const scaled = await cards.locator('small').allInnerTexts();
     if (scale === '1') assert.deepEqual(scaled, times);

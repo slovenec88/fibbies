@@ -102,6 +102,54 @@ await test('unreadable data is rescued, not dropped', () => {
   assert.equal(S.readJSON('limber.profile', 'fallback'), 'fallback');
   assert.equal(mem.get('fibbies.rescue.limber.profile'), '{"xp": 1');
 });
+await test('damaged local profile keeps usable progress and a raw copy before migration', async () => {
+  const { loadProfile, saveProfile } = await import(new URL('rewards.js', root));
+  const raw = JSON.stringify({
+    xp: 456, fibers: 250, buddy: 1, fibs: [null, {}, { k: 'octi@1', at: 5 }],
+    catches: [null, { k: 'octi@1', at: 5 }], dex: { garbage: 1, 'octi@1': 5 },
+    fibbies: { quaddy: { count: 2 }, hippy: { count: 100001 } }, chestTrail: [0, 1],
+  });
+  reset({ 'limber.profile': raw });
+  const result = loadProfile([]);
+  assert.deepEqual(result.fibs.map(f => f.k), ['octi@1', 'quaddy@1', 'quaddy@1']);
+  assert.deepEqual(result.catches, [{ k: 'octi@1', at: 5 }]);
+  assert.deepEqual(result.dex, { 'octi@1': 5, 'quaddy@1': 1 });
+  assert.deepEqual([result.xp, result.fibers, result.buddy, result.chestTrail], [456, 250, null, [0, 1]]);
+  assert.equal(mem.get('limber.profile'), raw);
+  assert.equal(mem.get('fibbies.rescue.limber.profile'), raw);
+  assert.throws(() => S.makeBackupCode(), /Invalid progress/);
+  assert.equal(saveProfile(result), true);
+  assert.equal(mem.get('fibbies.rescue.limber.profile'), raw);
+  assert.deepEqual(S.readBackupCode(S.makeBackupCode()).data, S.snapshotProgress());
+  for (const value of [null, [], { xp: 'Infinity' }, { xp: 456, fibs: [null] }, { xp: 456, buddy: 1 }]) {
+    const raw = JSON.stringify(value);
+    reset({ 'limber.profile': raw });
+    const recovered = loadProfile([]);
+    assert.equal(recovered.xp, value?.xp === 456 ? 456 : 0);
+    assert.deepEqual(recovered.fibs, []);
+    assert.equal(mem.get('fibbies.rescue.limber.profile'), raw);
+    S.replaceProgress({ 'limber.profile': profile(10) });
+    assert.equal(loadProfile([]).xp, 10);
+  }
+});
+await test('when recovery storage is full a reward cannot destroy the only profile copy', async () => {
+  const { loadProfile, saveProfile } = await import(new URL('rewards.js', root));
+  const raw = '{"xp":456,"fibs":[null]}';
+  reset({ 'limber.profile': raw, 'fibbies.rescue.limber.profile': 'older' });
+  const set = localStorage.setItem;
+  localStorage.setItem = (k, v) => { if (k.startsWith('fibbies.rescue.')) throw Error('full'); set(k, v); };
+  let recovered;
+  try {
+    recovered = loadProfile([]);
+    assert.equal(recovered.xp, 456);
+    assert.equal(saveProfile(recovered), false);
+    assert.equal(S.saveSession([], recovered), false);
+    assert.deepEqual(S.snapshotProgress(), { 'limber.profile': raw });
+  } finally { localStorage.setItem = set; }
+  assert.equal(saveProfile(recovered), true);
+  assert.equal(mem.get('fibbies.rescue.limber.profile'), 'older');
+  assert.equal(mem.get('fibbies.rescue.limber.profile.1'), raw);
+});
 await test('a failed write reports false', () => {
   full = true;
   try { assert.equal(S.writeJSON('limber.history', []), false); } finally { full = false; }
@@ -173,6 +221,54 @@ await test('legacy and evolved collections survive a backup', () => {
     assert.deepEqual(S.readBackupCode(S.makeBackupCode()).data, S.snapshotProgress());
   }
 });
+await test('generated legacy copies, discoveries and buddy survive migration without duplication', async () => {
+  const { loadProfile, saveProfile } = await import(new URL('rewards.js', root));
+  const p = { xp: 42, fibbies: { g_abc: { count: 2 }, g123: { count: 1 }, w_abc: { count: 1 } },
+    fibs: [{ k: 'g_abc@1', at: 0 }], buddy: 'g_abc' };
+  reset({ 'limber.profile': JSON.stringify(p) });
+  const backup = S.readBackupCode(S.makeBackupCode());
+  reset({});
+  S.replaceProgress(backup.data);
+  const loaded = loadProfile([]);
+  assert.deepEqual(loaded.fibs.map(f => f.k), ['g_abc@1', 'g_abc@1', 'g123@1', 'w_abc@1']);
+  assert.deepEqual(loaded.dex, { 'g_abc@1': 1, 'g123@1': 1, 'w_abc@1': 1 });
+  assert.equal(loaded.buddy, 'g_abc@1');
+  assert.ok(saveProfile(loaded));
+  assert.deepEqual(loadProfile([]), loaded);
+  assert.throws(() => S.replaceProgress({ 'limber.profile': JSON.stringify({
+    xp: 42, fibbies: { g_abc: { count: 99999 }, w_abc: { count: 2 } },
+  }) }), /Invalid progress/);
+});
+await test('local lists rescue malformed originals and retain usable entries, including legacy answers', async () => {
+  const { loadFlex, saveFlex } = await import(new URL('flex.js', root));
+  const day = '2026-01-02';
+  const history = [{ day, secs: 45 }, { day, ratio: 0.6 }];
+  const answers = { toe: 1, quad: 2, squat: 3, shoulder: 4 };
+  const raw = {
+    'limber.history': JSON.stringify([...history, null, { day: '2026-13-40', secs: 42 }, { day, ratio: 2 }]),
+    'limber.favorites': '[null,"top5-before","",3]',
+    'limber.flex': JSON.stringify([{ day, r: answers }, null, { day: '2026-02-30', r: answers },
+      { day: '2026-01-03', r: { ...answers, quad: [1, 3], toe: { toString: null }, squat: 8 } }]),
+  };
+  reset(raw);
+  assert.deepEqual(S.readJSON('limber.history', [], S.historySchema), history);
+  assert.deepEqual(S.readJSON('limber.favorites', [], S.favoritesSchema), ['top5-before']);
+  assert.deepEqual(loadFlex(), [
+    { day, r: { ...answers, quad: [2, 2], shoulder: [4, 4] } },
+    { day: '2026-01-03', r: { toe: 0, quad: [1, 3], squat: 4, shoulder: [4, 4] } },
+  ]);
+  assert.deepEqual(S.snapshotProgress(), raw);
+  assert.throws(() => S.makeBackupCode(), /Invalid progress/);
+  assert.ok(S.saveSession(history));
+  assert.ok(S.writeJSON('limber.favorites', ['top5-before']));
+  assert.ok(saveFlex('2026-01-04', answers));
+  for (const [k, v] of Object.entries(raw)) assert.equal(mem.get('fibbies.rescue.' + k), v);
+  assert.deepEqual(S.readBackupCode(S.makeBackupCode()).data, S.snapshotProgress());
+  const single = JSON.stringify(history[0]);
+  reset({ 'limber.history': single });
+  assert.deepEqual(S.readJSON('limber.history', [], S.historySchema), [history[0]]);
+  assert.equal(mem.get('fibbies.rescue.limber.history'), single);
+});
 await test('a rejected session write leaves history and profile together, then retries once', () => {
   const set = localStorage.setItem;
   for (const failedKey of ['limber.history', 'limber.profile']) {
@@ -219,6 +315,58 @@ await test('a restore that fails half way leaves the old progress untouched', ()
   assert.equal(JSON.parse(mem.get('limber.profile')).xp, 5);
   assert.equal(mem.get('limber.history'), '["old"]');
   assert.ok(!mem.has('limber.flex'));
+});
+
+function withFullStorage(run) {
+  const size = () => [...mem.values()].reduce((sum, v) => sum + v.length, 0);
+  const limit = size(), set = localStorage.setItem;
+  const rejected = [];
+  localStorage.setItem = (k, v) => {
+    if (size() - (mem.get(k)?.length || 0) + v.length > limit) {
+      rejected.push(k);
+      throw new Error('full');
+    }
+    set(k, v);
+  };
+  try { run(); } finally { localStorage.setItem = set; }
+  return rejected;
+}
+
+await test('profile rescue cannot consume space needed to roll back a shorter history', async () => {
+  const { loadProfile } = await import(new URL('rewards.js', root));
+  const old = {
+    'limber.history': JSON.stringify([{ day: '2026-01-02', secs: 3, id: 'x'.repeat(100) }]),
+    'limber.profile': '{"xp":1,"buddy":3}',
+  };
+  reset(old);
+  const next = [{ day: '2026-01-03', secs: 1, ratio: 1, chestTier: 0 }];
+  let recovered;
+  withFullStorage(() => {
+    recovered = loadProfile([]);
+    recovered.fibs.push({ k: 'octi@1', at: 1 });
+    assert.equal(S.saveSession(next, recovered), false);
+    assert.deepEqual(S.snapshotProgress(), old);
+  });
+  assert.equal(S.saveSession(next, recovered), true);
+  assert.equal(mem.get('fibbies.rescue.limber.profile'), old['limber.profile']);
+  assert.deepEqual(S.readJSON('limber.history'), next);
+});
+
+await test('restore under a persistent quota rolls back all keys including a shrunken profile', () => {
+  const old = {
+    'limber.profile': JSON.stringify({ xp: 456, fibs: Array(10).fill({ k: 'octi@1', at: 1 }) }),
+    'limber.history': '[]', 'limber.flex': '[]',
+  };
+  reset(old);
+  const rejected = withFullStorage(() => {
+    assert.throws(() => S.replaceProgress({
+      'limber.profile': '{"xp":1}',
+      'limber.history': JSON.stringify(Array(6).fill({ day: '2026-12-26', secs: 45 })),
+      'limber.flex': JSON.stringify(Array(2).fill({ day: '2026-12-26', r: { toe: 1, quad: 2, squat: 3, shoulder: 4 } })),
+    }), /full/);
+  });
+  assert.deepEqual(rejected, ['limber.flex']);
+  assert.deepEqual(S.snapshotProgress(), old);
 });
 
 await test('remaining time covers every hold, side switch and rest at each duration', async () => {

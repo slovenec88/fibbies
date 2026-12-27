@@ -2,7 +2,7 @@
 
 import { t, getLang, numLocale } from './i18n.js';
 import { fibbie, keyOf, countOf, dropFibbie, addFibbie, migrateProfile } from './fibbies.js';
-import { readJSON, writeJSON, species, validTrail } from './storage.js';
+import { readJSON, writeJSON, profileSchema } from './storage.js';
 
 export const FIBERS_PER_SEC = 1337;
 
@@ -16,13 +16,9 @@ export const TIERS = [
 // ---------- Profile storage ----------
 const KEY = 'limber.profile';
 export function loadProfile(history) {
-  const p = readJSON(KEY, null);
-  const profile = migrateProfile(Object.assign({ xp: 0, fibers: 0, chests: 0, buddy: null }, p && typeof p === 'object' && !Array.isArray(p) ? p : {}));
-  if (!species(profile.escaped)) delete profile.escaped;
-  if (!validTrail(profile.chestTrail)) {
-    delete profile.chestTrail;
-    if (history) profile.chestTrail = legacyTrail(history);
-  }
+  const p = readJSON(KEY, {}, profileSchema);
+  const profile = migrateProfile({ xp: 0, fibers: 0, chests: 0, buddy: null, ...p });
+  if (!profile.chestTrail && history) profile.chestTrail = legacyTrail(history);
   return profile;
 }
 export function saveProfile(p) {

@@ -7,7 +7,7 @@
 // - Failed writes (storage full, private mode) are reported once, so progress is never lost silently.
 
 import { ROUTINES } from './data.js';
-import { CATCH_LIMIT, FIBBIES, parseKey, keyOf } from './fibbies.js';
+import { CATCH_LIMIT, isClassic, species, parseKey, keyOf } from './fibbies.js';
 
 const PREFIX = 'limber.';
 export const DEVICE_KEYS = new Set(['limber.settings', 'limber.levels-v2']);
@@ -17,16 +17,48 @@ let onFail = null;
 let failReported = false;
 export const onSaveFail = (fn) => { onFail = fn; };
 
-/** Parsed JSON for `key`, or `fallback` when missing. Unreadable data is rescued, never dropped. */
-export function readJSON(key, fallback) {
-  let raw = null;
+// Keep the exact original, even when it parses but one of the fields is malformed.
+// If the copy cannot fit, refuse an automatic save that would destroy the original.
+const unrescued = new Map();
+function rescue(key, raw) {
+  try {
+    let name = RESCUE + key;
+    for (let i = 1; ; i++) {
+      const existing = localStorage.getItem(name);
+      if (existing === raw) break;
+      if (existing === null) {
+        localStorage.setItem(name, raw);
+        break;
+      }
+      name = RESCUE + key + '.' + i;
+    }
+    unrescued.delete(key);
+  } catch {
+    unrescued.set(key, raw);
+  }
+}
+function ensureRescued(key) {
+  if (unrescued.has(key)) {
+    const raw = unrescued.get(key);
+    if (localStorage.getItem(key) === raw) rescue(key, raw);
+    else unrescued.delete(key);
+    if (unrescued.has(key)) throw new Error('Cannot preserve damaged progress');
+  }
+}
+
+/** Parsed JSON for `key`. Local repair keeps usable fields without changing the saved record. */
+export function readJSON(key, fallback, schema) {
+  let raw;
   try { raw = localStorage.getItem(key); } catch { return fallback; }
   if (raw == null) return fallback;
-  try { return JSON.parse(raw); } catch (e) {
-    try { if (!localStorage.getItem(RESCUE + key)) localStorage.setItem(RESCUE + key, raw); } catch { /* ignore */ }
-    console.warn(`Unreadable saved data in ${key}; a copy was kept in ${RESCUE + key}.`, e);
+  let value;
+  try { value = JSON.parse(raw); } catch {
+    rescue(key, raw);
     return fallback;
   }
+  if (!schema || schema.valid(value)) return value;
+  rescue(key, raw);
+  return schema.recover(value);
 }
 
 /** Saves `value` as JSON. Returns false (and tells listeners once) when the write fails. */
@@ -35,6 +67,7 @@ export function writeJSON(key, value) {
 }
 function writeRaw(key, str) {
   try {
+    ensureRescued(key);
     localStorage.setItem(key, str);
     return true;
   } catch (e) {
@@ -47,6 +80,9 @@ function writeRaw(key, str) {
 export function saveSession(history, profile) {
   const key = 'limber.history';
   try {
+    // A rescue must not consume space freed by a shorter history: rollback needs it.
+    ensureRescued(key);
+    if (profile) ensureRescued('limber.profile');
     const before = localStorage.getItem(key);
     localStorage.setItem(key, JSON.stringify(history));
     if (profile) {
@@ -78,12 +114,25 @@ export function snapshotProgress() {
 export function replaceProgress(data) {
   if (progressState(data) !== 'valid') throw new Error('Invalid progress');
   const before = snapshotProgress();
+  const written = [];
   try {
-    for (const [k, v] of Object.entries(data)) if (synced(k) && typeof v === 'string') localStorage.setItem(k, v);
-    for (const k of Object.keys(before)) if (!(k in data)) localStorage.removeItem(k);
+    for (const [k, v] of Object.entries(data)) {
+      if (!synced(k) || v === before[k]) continue;
+      localStorage.setItem(k, v);
+      written.push(k);
+    }
+    for (const k of Object.keys(before)) {
+      if (k in data) continue;
+      localStorage.removeItem(k);
+      written.push(k);
+    }
   } catch (e) {
-    for (const k of Object.keys(snapshotProgress())) if (!(k in before)) localStorage.removeItem(k);
-    for (const [k, v] of Object.entries(before)) writeRaw(k, v);
+    // Retrace only successful changes, in reverse. Each intermediate state already
+    // fit the quota on the way in, even if a large profile became a small one.
+    for (const k of written.reverse()) {
+      if (k in before) localStorage.setItem(k, before[k]);
+      else localStorage.removeItem(k);
+    }
     throw e;
   }
 }
@@ -111,8 +160,8 @@ const record = v => v && typeof v === 'object' && !Array.isArray(v);
 const count = n => Number.isSafeInteger(n) && n >= 0;
 const tier = n => count(n) && n < 4;
 const dated = e => record(e) && typeof e.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(e.day)
-  && new Date(e.day).toISOString().slice(0, 10) === e.day;
-export const species = id => typeof id === 'string' && (FIBBIES.some(f => f.id === id) || /^(?:g_?|w_)[0-9a-z]{1,7}$/.test(id));
+  && new Date(e.day).toJSON()?.slice(0, 10) === e.day;
+export { species };
 export const validTrail = trail => Array.isArray(trail) && trail.length < 4 && trail.every(tier);
 function validKey(key) {
   if (typeof key !== 'string') return false;
@@ -120,21 +169,54 @@ function validKey(key) {
   return species(sp) && key === keyOf(sp, stage);
 }
 
-function validProfile(p) {
-  if (!record(p) || !count(p.xp)) return false;
-  if (['fibers', 'chests'].some(k => k in p && !count(p[k]))) return false;
-  if (p.escaped != null && !species(p.escaped)) return false;
-  if ('chestTrail' in p && !validTrail(p.chestTrail)) return false;
-  if (p.buddy != null && !validKey(p.buddy) && !species(p.buddy)) return false;
-  if ('fibs' in p && (!Array.isArray(p.fibs) || !p.fibs.every(f => record(f) && validKey(f.k) && (!('at' in f) || count(f.at))))) return false;
-  if ('catches' in p && (!Array.isArray(p.catches) || p.catches.length > CATCH_LIMIT ||
-    !p.catches.every(f => record(f) && validKey(f.k) && parseKey(f.k).stage === 1 && count(f.at)))) return false;
-  if ('dex' in p && (!record(p.dex) || !Object.entries(p.dex).every(([k, at]) => validKey(k) && count(at)))) return false;
-  // Legacy saves expand each count into individual Fibbies during migration.
-  if ('fibbies' in p && (!record(p.fibbies) || !Object.entries(p.fibbies).every(([id, f]) =>
-    species(id) && record(f) && count(f.count) && f.count <= 100000))) return false;
-  return true;
+const validFib = f => record(f) && validKey(f.k) && (!('at' in f) || count(f.at));
+const validCatch = f => validFib(f) && count(f.at) && parseKey(f.k).stage === 1;
+const validDiscovery = ([k, at]) => validKey(k) && count(at);
+// Legacy saves expand each count into individual Fibbies during migration.
+const validLegacy = ([id, f]) => species(id) && record(f) && count(f.count) && f.count <= 100000;
+// Generated IDs are unlimited. Bound the total expansion of a compact legacy map.
+function legacyEntries(map) {
+  let remaining = 100000;
+  return Object.entries(map).filter(entry => {
+    if (!validLegacy(entry)) return false;
+    const [id, f] = entry;
+    if (isClassic(id)) return true;
+    const copies = Math.max(1, f.count);
+    if (copies > remaining) return false;
+    remaining -= copies;
+    return true;
+  });
 }
+const validBuddy = id => id == null || validKey(id) || species(id);
+
+function validProfile(p) {
+  return record(p) && count(p.xp) && validBuddy(p.buddy)
+    && (!('fibers' in p) || count(p.fibers)) && (!('chests' in p) || count(p.chests))
+    && (p.escaped == null || species(p.escaped))
+    && (!('chestTrail' in p) || validTrail(p.chestTrail))
+    && (!('fibs' in p) || (Array.isArray(p.fibs) && p.fibs.every(validFib)))
+    && (!('catches' in p) || (Array.isArray(p.catches) && p.catches.length <= CATCH_LIMIT && p.catches.every(validCatch)))
+    && (!('dex' in p) || (record(p.dex) && Object.entries(p.dex).every(validDiscovery)))
+    && (!('fibbies' in p) || (record(p.fibbies) && legacyEntries(p.fibbies).length === Object.keys(p.fibbies).length));
+}
+
+// Only repair an on-device profile. Backup import and export remain strict.
+function recoverProfile(p) {
+  if (!record(p)) return {};
+  for (const k of ['xp', 'fibers', 'chests']) if (!count(p[k])) delete p[k];
+  if (!validBuddy(p.buddy)) delete p.buddy;
+  if (!species(p.escaped)) delete p.escaped;
+  if (!validTrail(p.chestTrail)) delete p.chestTrail;
+  p.fibs = Array.isArray(p.fibs) ? p.fibs.filter(validFib) : [];
+  if (Array.isArray(p.catches)) p.catches = p.catches.filter(validCatch).slice(0, CATCH_LIMIT);
+  if (!p.catches?.length || !Array.isArray(p.catches)) delete p.catches;
+  p.dex = record(p.dex) ? Object.fromEntries(Object.entries(p.dex).filter(validDiscovery)) : {};
+  if (record(p.fibbies)) p.fibbies = Object.fromEntries(legacyEntries(p.fibbies));
+  else delete p.fibbies;
+  return p;
+}
+
+export const profileSchema = { valid: validProfile, recover: recoverProfile };
 
 const level = v => count(v) && v <= 4;
 function validFlex(e) {
@@ -142,6 +224,20 @@ function validFlex(e) {
   return !('s' in e) || (record(e.s) && Object.values(e.s).every(pair =>
     Array.isArray(pair) && pair.length === 2 && pair.every(level)));
 }
+
+function listSchema(validEntry, recoverable = validEntry) {
+  return {
+    valid: list => Array.isArray(list) && list.every(validEntry),
+    recover: list => (Array.isArray(list) ? list : [list]).filter(recoverable),
+  };
+}
+export const favoritesSchema = listSchema(id => typeof id === 'string' && id.length > 0);
+export const historySchema = listSchema(e => dated(e) && ('secs' in e || 'ratio' in e)
+  && (!('chestTier' in e) || tier(e.chestTier))
+  && (!('ratio' in e) || (Number.isFinite(e.ratio) && e.ratio >= 0 && e.ratio <= 1))
+  && (!('secs' in e) || count(e.secs)) && (!('cat' in e) || typeof e.cat === 'string'));
+// loadFlex cleans individual answers, including earlier formats for left and right.
+export const flexSchema = listSchema(validFlex, e => dated(e) && record(e.r));
 
 // A profile is optional before the first reward. Check every section before replacing anything.
 // Empty and damaged saves both block restore but need different export messages.
@@ -151,12 +247,7 @@ function progressState(data) {
     const history = JSON.parse(data['limber.history'] ?? '[]');
     const flex = JSON.parse(data['limber.flex'] ?? '[]');
     const favorites = JSON.parse(data['limber.favorites'] ?? '[]');
-    if (!Array.isArray(favorites) || !favorites.every(id => typeof id === 'string' && id.length > 0)) return 'invalid';
-    if (!Array.isArray(history) || !history.every(e => dated(e) && ('secs' in e || 'ratio' in e)
-      && (!('chestTier' in e) || tier(e.chestTier))
-      && (!('ratio' in e) || (Number.isFinite(e.ratio) && e.ratio >= 0 && e.ratio <= 1))
-      && (!('secs' in e) || count(e.secs)) && (!('cat' in e) || typeof e.cat === 'string'))) return 'invalid';
-    if (!Array.isArray(flex) || !flex.every(validFlex)) return 'invalid';
+    if (!favoritesSchema.valid(favorites) || !historySchema.valid(history) || !flexSchema.valid(flex)) return 'invalid';
     if ('limber.profile' in data) return validProfile(JSON.parse(data['limber.profile'])) ? 'valid' : 'invalid';
     if (history.length || flex.length) return 'valid';
     // Older backups may contain retired routines. At least one favorite must still be usable here.

@@ -576,6 +576,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 22px; }
 
 .snackbar {
+  pointer-events: none;
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 140%);
   background: var(--inverse-surface); color: var(--inverse-on-surface); padding: 14px 18px; border-radius: 8px;
   font-size: 14px; box-shadow: var(--shadow-3); transition: transform .3s cubic-bezier(.2,0,0,1), visibility 0s .3s; visibility: hidden; z-index: 20; max-width: calc(100vw - 32px);
@@ -792,15 +793,17 @@ html:has(dialog[open]) { overflow: hidden; }
 @keyframes pal-cheer-l { from { transform: rotate(4deg); } to { transform: rotate(-26deg); } }
 @keyframes pal-cheer-r { from { transform: rotate(-4deg); } to { transform: rotate(26deg); } }
 /* The note it gives */
-.pal-note { position: absolute; z-index: 5; left: 70px; top: 50%; width: max-content; max-width: min(240px, calc(100vw - 130px)); padding: 9px 13px 8px;
+.pal-note { position: absolute; z-index: 5; left: 58px; top: 50%; width: max-content; max-width: min(240px, calc(100vw - 90px)); padding: 9px 13px 8px;
   border-radius: 16px; background: var(--inverse-surface); color: var(--inverse-on-surface); box-shadow: 0 6px 20px #0004;
-  pointer-events: none; opacity: 0; transform: translateY(-50%) translateX(-6px) scale(.92); transform-origin: 0 50%; transition: opacity .2s, transform .25s cubic-bezier(.3, 1.5, .5, 1); }
+  /* Center short replies on the mascot. Longer ones grow down from its top edge. */
+  --anchor: min(50%, 23px);
+  pointer-events: none; opacity: 0; translate: 0 calc(-1 * var(--anchor)); transform: translateX(-6px) scale(.92); transform-origin: 0 var(--anchor); transition: opacity .2s, transform .25s cubic-bezier(.3, 1.5, .5, 1); }
 .pal-note::before {
-  content: ''; position: absolute; left: -7px; top: calc(50% - 14px);
+  content: ''; position: absolute; left: -7px; top: calc(var(--anchor) - 14px);
   width: 14px; height: 28px; background: var(--inverse-surface);
   clip-path: polygon(0 50%, 100% 0, 100% 100%);
 }
-.pal-note.show { opacity: 1; transform: translateY(-50%); }
+.pal-note.show { opacity: 1; transform: none; }
 .pal-note b { display: block; font-size: 14px; font-weight: 700; line-height: 1.3; }
 .pal-note small { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 600; opacity: .75; }
 .quick-starts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }

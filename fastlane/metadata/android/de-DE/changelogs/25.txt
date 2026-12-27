@@ -1,0 +1,3 @@
+• Verschiebe deine Fibbies auf der Startseite. Unten im Menü findest du alle Trainings und dein Album.
+• Auch wenn du ein Training wiederholst, bekommst du eine Truhe. Jeden Tag trainierst du an einem anderen Ort und triffst dort mit höherer Wahrscheinlichkeit die heimischen Fibbies.
+• Sobald du die Einstellungen öffnest, pausiert dein Training. Auch das Wiederherstellen deines Fortschritts klappt jetzt zuverlässiger.

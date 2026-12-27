@@ -1,0 +1,3 @@
+• Na začetni strani lahko premikaš svoje Fibbije. Vse vadbe in album najdeš v spodnjem meniju.
+• Tudi za ponovitev iste vadbe dobiš skrinjo. Vsak dan vadiš v okolju, kjer lažje najdeš tamkajšnje Fibbije.
+• Ko odpreš nastavitve, se vadba ustavi. Izboljšali smo tudi obnovitev napredka iz varnostne kopije.

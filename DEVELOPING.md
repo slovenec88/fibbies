@@ -59,6 +59,8 @@ Run `node scripts/zen-ui.cjs` for workout launches, landscapes and breathing. Ru
 
 Use the same daily habitat for the home scene, reward odds, previews, workouts and breathing. Keep the habitat selected at workout start for the entire session, including its reward and closing breaths, even across the 2 AM reset. A replay starts a new session.
 
+Run `node scripts/startup-ui.cjs` for fresh visits and recovery after a damaged profile, `node scripts/screens-ui.cjs` for direct links, language changes and the 02:00 reset, and `node scripts/tabs-ui.cjs` for the bottom bar. Set `BROWSER=firefox` to repeat these three suites in Playwright Firefox. Run `node scripts/session-ui.cjs` in Chromium for reward thresholds, settings interruptions and the pause button.
+
 ## Where things live
 
 | Area | Files |

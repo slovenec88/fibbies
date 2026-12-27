@@ -1,0 +1,3 @@
+• Mueve a tus Fibbies por la pantalla de inicio. En el menú inferior tienes todos los entrenos y tu álbum.
+• Si repites un entreno, ganas otro cofre. Cada día entrenas en un hábitat distinto y tienes más posibilidades de encontrar a los Fibbies que viven allí.
+• Al abrir los ajustes, el entreno se pone en pausa. También hemos mejorado la recuperación del progreso a partir de una copia de seguridad.

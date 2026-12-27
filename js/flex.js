@@ -1,7 +1,7 @@
 // Weekly flexibility self-check: four tests rated on a 0-4 scale, no tools needed.
 // History lives in localStorage under "limber.flex" (so it also goes into backup codes).
 import { t, numLocale } from './i18n.js';
-import { readJSON, writeJSON } from './storage.js';
+import { readJSON, writeJSON, flexSchema } from './storage.js';
 
 export const FLEX_TESTS = [
   { id: 'toe', fig: 'fold' },
@@ -14,11 +14,12 @@ export const WEEK_DAYS = 7;
 const KEY = 'limber.flex';
 const CHART_MAX = 12; // checks shown in the chart
 
-const clampLevel = (v) => Math.max(0, Math.min(FLEX_MAX, Math.round(Number(v) || 0)));
+const numeric = v => typeof v === 'number' || typeof v === 'string' ? Number(v) : 0;
+const clampLevel = (v) => Math.max(0, Math.min(FLEX_MAX, Math.round(numeric(v) || 0)));
 /** One test's answer, cleaned: a level for two-sided tests is [left, right]. Older saves stored a
  *  single level for those, which counts for both sides. */
 export function cleanAnswer(test, v) {
-  if (!test.side) return clampLevel(Array.isArray(v) ? (Number(v[0]) + Number(v[1])) / 2 : v);
+  if (!test.side) return clampLevel(Array.isArray(v) ? (numeric(v[0]) + numeric(v[1])) / 2 : v);
   return Array.isArray(v) ? [clampLevel(v[0]), clampLevel(v[1])] : [clampLevel(v), clampLevel(v)];
 }
 /** Average level of one test (both sides together). */
@@ -33,13 +34,10 @@ export function imbalances(e) {
  *  On disk every answer in `r` stays a single number (the rounded average) and the two sides go in
  *  `s`, so an older app version (restoring a backup code) still reads sensible levels. */
 export function loadFlex() {
-  try {
-    const v = readJSON(KEY, []);
-    if (!Array.isArray(v)) return [];
-    // Clean every answer, so a damaged save can never push the score past 100 or show a missing label.
-    return v.filter((e) => e && typeof e.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(e.day) && e.r && typeof e.r === 'object')
-      .map((e) => ({ day: e.day, r: Object.fromEntries(FLEX_TESTS.map((x) => [x.id, cleanAnswer(x, (x.side && e.s && e.s[x.id]) || e.r[x.id])])) }));
-  } catch { return []; }
+  return readJSON(KEY, [], flexSchema).map(e => ({
+    day: e.day,
+    r: Object.fromEntries(FLEX_TESTS.map(x => [x.id, cleanAnswer(x, (x.side && e.s && e.s[x.id]) || e.r[x.id])])),
+  }));
 }
 const toDisk = (e) => {
   const r = {}, s = {};
