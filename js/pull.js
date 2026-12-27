@@ -1,0 +1,108 @@
+import { fx, haptics } from './audio.js';
+import { t } from './i18n.js';
+
+export const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const center = (el) => {
+  const b = el.getBoundingClientRect();
+  return [b.x + b.width / 2, b.y + b.height / 2];
+};
+
+// A captured pointer can travel beyond the target. An interrupted gesture never
+// commits. Space works on the focused control, Enter is the single-key alternative.
+export function bindPull(el, direction, hint, label, draw, commit) {
+  const ctrl = new AbortController();
+  const on = (event, fn) => el.addEventListener(event, fn, { signal: ctrl.signal });
+  let pointer = null,
+    start,
+    distance,
+    sign,
+    held = false,
+    frame,
+    amount = 0,
+    note = 0;
+  const horizontal = direction === 'out';
+  function move(value) {
+    amount = Math.max(0, Math.min(1, value));
+    const step = Math.floor(amount * 4);
+    if (step > note) {
+      fx.knotTap(step);
+      haptics.buzz(step === 4 ? 25 : 8);
+    }
+    note = step;
+    el.classList.toggle('primed', amount === 1);
+    const msg = amount === 1 ? t('letGo') : label;
+    if (hint.textContent !== msg) hint.textContent = msg;
+    draw(amount);
+  }
+  function stop() {
+    ctrl.abort();
+    cancelAnimationFrame(frame);
+    el.classList.remove('primed', 'dragging');
+  }
+  function release(cancel = false) {
+    if (pointer === null && !held) return;
+    pointer = null;
+    held = false;
+    cancelAnimationFrame(frame);
+    el.classList.remove('dragging');
+    if (!cancel && amount === 1) {
+      stop();
+      commit();
+    } else move(0);
+  }
+  const position = (e) => (horizontal ? e.clientX : e.clientY);
+  on('pointerdown', (e) => {
+    if (pointer !== null || held || e.button !== 0) return;
+    e.preventDefault();
+    pointer = e.pointerId;
+    el.setPointerCapture(pointer);
+    start = position(e);
+    sign = horizontal ? (start < center(el)[0] ? -1 : 1) : direction === 'up' ? -1 : 1;
+    distance = horizontal ? el.clientWidth * 0.16 : Math.min(innerHeight * 0.125, direction === 'up' ? 71 : 106);
+    el.classList.add('dragging');
+  });
+  const drag = (e) => move(((position(e) - start) * sign) / distance);
+  on('pointermove', (e) => {
+    if (pointer === e.pointerId) drag(e);
+  });
+  on('pointerup', (e) => {
+    if (pointer === e.pointerId) {
+      drag(e);
+      release();
+    }
+  });
+  for (const event of ['pointercancel', 'lostpointercapture'])
+    on(event, (e) => {
+      if (pointer === e.pointerId) release(true);
+    });
+  window.addEventListener('blur', () => release(true), { signal: ctrl.signal });
+  on('blur', () => release(true));
+  on('keydown', (e) => {
+    if (e.code !== 'Space' || pointer !== null) return;
+    e.preventDefault();
+    if (held || e.repeat) return;
+    held = true;
+    const begin = performance.now();
+    const tick = (time) => {
+      move((time - begin) / 560);
+      if (amount < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+  });
+  on('keyup', (e) => {
+    if (held && e.code === 'Space') {
+      e.preventDefault();
+      release();
+    }
+  });
+  on('click', (e) => {
+    if (e.detail === 0 && !held && pointer === null) {
+      stop();
+      commit();
+    }
+  });
+  el.setAttribute('aria-label', label);
+  el.focus({ preventScroll: true });
+  move(0);
+  return stop;
+}

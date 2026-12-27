@@ -93,7 +93,7 @@ export function pillarCanvas(color) {
 }
 
 // ---------- particles ----------
-const NAMES = ['burst', 'fountain', 'ring', 'implode', 'rockets', 'rain', 'magnet', 'twinkles', 'embers'];
+const NAMES = ['burst', 'fountain', 'ring', 'implode', 'rockets', 'rain', 'magnet', 'collect', 'twinkles', 'embers'];
 
 /**
  * Adds the particle canvas to `host` (fixed, full viewport) and returns the effects:

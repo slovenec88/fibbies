@@ -11,7 +11,7 @@ const INK = '#2b2233';
 
 // The same drawing as icons/icon.svg: big and low in its tile, the body running off the bottom edge.
 // Arms, eyes and mouth are their own groups so they can move.
-const ART = `<defs><radialGradient id="pal-bg" cx="50%" cy="42%" r="72%"><stop offset="0" stop-color="#2fbf98"/><stop offset="1" stop-color="#00594a"/></radialGradient>
+export const ART = `<defs><radialGradient id="pal-bg" cx="50%" cy="42%" r="72%"><stop offset="0" stop-color="#2fbf98"/><stop offset="1" stop-color="#00594a"/></radialGradient>
   <clipPath id="pal-clip"><rect width="120" height="120" rx="26"/></clipPath></defs>
   <g clip-path="url(#pal-clip)"><rect width="120" height="120" fill="url(#pal-bg)"/>
   <g transform="translate(-7.2 -6) scale(1.12)"><g class="pal-body">

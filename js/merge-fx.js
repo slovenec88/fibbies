@@ -1,23 +1,41 @@
-// The evolution show: two identical Fibbies spin into each other and burst into the next stage.
-// Plays full screen in its own <dialog> (top layer, above any open sheet). Resolves when closed.
+import { bindPull, center, quiet } from './pull.js';
+import { createFx } from './fx-canvas.js';
 import { critterSVG, esc } from './critter.js';
 import { fx, haptics, voiceGuide } from './audio.js';
 import { t } from './i18n.js';
 
-// Glow colour per stage reached: 2 = teal, 3 = violet, 4 = gold.
-const HUE = { 2: 170, 3: 285, 4: 75 };
+// Glow colour per stage reached: 2 = coral, 3 = violet, 4 = gold.
+const HUE = { 2: 12, 3: 285, 4: 75 };
 
-export function playMerge(dlg, from, to) {
+export function playMerge(dlg, from, to, commit) {
   const timers = new Set();
   let alive = true;
-  const later = (ms, fn) => { const id = setTimeout(() => { timers.delete(id); if (alive) fn(); }, ms); timers.add(id); };
-  const hue = HUE[to.stage] ?? 170;
+  const later = (ms, fn) => {
+    const id = setTimeout(() => {
+      timers.delete(id);
+      if (alive) fn();
+    }, ms);
+    timers.add(id);
+  };
+  const hue = HUE[to.stage] ?? 12;
   dlg.style.setProperty('--mh', hue);
+  const colors = [
+    ['#ff97a8', '#ffb073'],
+    ['#dcabff', '#ff6bd4'],
+    ['#ffe470', '#ff7eac'],
+  ][to.stage - 2];
+  dlg.style.setProperty('--shine', colors[0]);
   dlg.innerHTML = `
-    <div class="mx" data-stage="${to.stage}">
+    <div class="mx elastic" data-stage="${to.stage}">
       <div class="mx-glow"></div>
       <div class="mx-rays"></div>
       <div class="mx-rings"><i></i><i></i><i></i></div>
+      <div class="e-top"><button class="e-close" aria-label="${esc(t('close'))}"><span class="ms">close</span></button></div>
+      <div class="e-source">${esc(from.name)} <b>× 2</b></div>
+      <svg class="e-band" viewBox="-200 -60 400 120"><path/><path/><path/></svg>
+      <div class="e-arrows"><span class="ms">keyboard_double_arrow_left</span><span class="ms">keyboard_double_arrow_right</span></div>
+      <button class="pair-pull"></button>
+      <div class="e-help"><strong aria-live="polite"></strong><p>${t('pullPair')}</p></div>
       <div class="mx-orbit">
         <div class="mx-twin a"><div class="mx-spin">${critterSVG(from)}</div></div>
         <div class="mx-twin b"><div class="mx-spin">${critterSVG(from)}</div></div>
@@ -31,7 +49,7 @@ export function playMerge(dlg, from, to) {
         <div class="mx-kicker">${esc(t('evolvedKicker'))}</div>
         <div class="mx-name">${esc(to.name)}</div>
         <div class="mx-stars" aria-hidden="true">${Array.from({ length: 4 }, (_, i) => `<i class="${i < to.stage ? 'on' : ''}"><span aria-hidden="true" class="ms filled">star</span></i>`).join('')}</div>
-        <div class="mx-tap">${esc(t('tapToContinue'))}</div>
+        <button class="e-next">${esc(t('done'))}</button>
       </div>
     </div>`;
   const root = dlg.querySelector('.mx');
@@ -55,7 +73,9 @@ export function playMerge(dlg, from, to) {
   }
 
   return new Promise((resolve) => {
-    let canClose = false;
+    let canClose = false,
+      merged = false;
+    const v = createFx(root, { colors: [...colors, 'warm'] });
     const finish = () => {
       if (!alive) return;
       alive = false;
@@ -64,41 +84,121 @@ export function playMerge(dlg, from, to) {
       dlg.removeEventListener('cancel', onCancel);
       if (dlg.open) dlg.close();
       dlg.innerHTML = '';
-      resolve();
+      unbind();
+      v.stop();
+      resolve(merged);
     };
-    const onTap = () => { if (canClose) finish(); };
-    const onCancel = (e) => { if (!canClose) e.preventDefault(); };
+    const onTap = () => {
+      if (canClose) finish();
+    };
+    const onCancel = finish;
     dlg.addEventListener('click', onTap);
     dlg.addEventListener('cancel', onCancel);
     dlg.addEventListener('close', finish, { once: true }); // Android back closes it too
     dlg.showModal();
+    root.querySelector('.e-close').onclick = finish;
 
     const reveal = () => {
       root.classList.add('born');
       fx.evolve();
       haptics.buzz([80, 40, 200]);
+      if (!quiet()) {
+        const rank = to.stage - 2;
+        const [x, y] = center(root.querySelector('.mx-orbit'));
+        const wave = () => {
+          v.ring(x, y, { color: colors[0], speed: 740 + rank * 210, width: 17, life: 0.66 });
+          v.burst(
+            x,
+            y,
+            [48, 98, 160][rank],
+            ['band', 'fiber', 'star', 'spark', rank ? 'gem' : 'heart'],
+            1.12 + rank * 0.24,
+          );
+          v.twinkles(9 + rank * 8);
+        };
+        wave();
+        v.fountain(x, y, [15, 35, 60][rank], rank > 0);
+        if (rank > 0) {
+          later(340, () => {
+            fx.pop();
+            wave();
+          });
+          v.rockets(rank === 1 ? 3 : 7);
+          later(510, () => v.rain(rank === 1 ? 22 : 52));
+        }
+        if (rank === 2) {
+          later(670, () => v.magnet(x, y, 38));
+          later(1270, () => {
+            wave();
+            fx.boom();
+            v.rockets(5);
+          });
+        }
+      }
       sparks(46, { dist: 190, spread: 1.2, size: 1.3, life: 1300 });
       later(350, () => sparks(24, { dist: 260, spread: 0.6, life: 1500 }));
       // Stars light up one by one.
       const st = dlg.querySelectorAll('.mx-stars i.on');
-      st.forEach((s, i) => later(650 + i * 230, () => { s.classList.add('lit'); fx.star(i + 1); haptics.buzz(25); }));
+      st.forEach((s, i) =>
+        later(650 + i * 230, () => {
+          s.classList.add('lit');
+          fx.star(i + 1);
+          haptics.buzz(25);
+        }),
+      );
       later(700, () => voiceGuide.say(t('evolved', { name: to.name }), { alt: t('say.evolvedAny') }));
-      later(900 + st.length * 230, () => { canClose = true; root.classList.add('can-close'); });
+      later(900 + st.length * 230, () => {
+        canClose = true;
+        root.classList.add('can-close');
+      });
     };
 
-    // 1. the twins slide in from the sides
-    requestAnimationFrame(() => root.classList.add('enter'));
-    later(450, () => {
-      // 2. they spin around each other, faster and closer, while energy builds
-      root.classList.add('spin');
-      fx.evolveCharge();
-      haptics.buzz([20, 120, 20, 100, 20, 80, 25, 60, 30, 40, 35, 25, 40, 15, 60]);
-      for (let k = 0; k < 10; k++) later(200 + k * 210, () => sparks(3 + k, { dist: 90 + k * 8, life: 700 }));
-    });
-    later(2700, () => {
-      // 3. flash, shockwave, and the evolved Fibbie appears
-      root.classList.add('flash');
-      reveal();
-    });
+    const trigger = root.querySelector('.pair-pull');
+    const twins = root.querySelectorAll('.mx-twin');
+    const unbind = bindPull(
+      trigger,
+      'out',
+      root.querySelector('.e-help strong'),
+      t('tension'),
+      (q) => {
+        root.style.setProperty('--q', q);
+        root.classList.toggle('primed', q === 1);
+        const d = 0.131 + 0.208 * q;
+        twins.forEach((el, i) => {
+          const side = i ? 1 : -1;
+          el.style.transform = `translateX(${side * d * trigger.clientWidth}px) rotate(${side * 17 * q}deg) scaleX(${-side})`;
+        });
+        root
+          .querySelectorAll('.e-band path')
+          .forEach((path) => path.setAttribute('d', `M${-400 * d} 0 Q0 ${66 * (1 - q)} ${400 * d} 0`));
+      },
+      () => {
+        merged = commit();
+        if (!merged) return finish();
+        trigger.disabled = true;
+        root.classList.add('snap');
+        fx.pop();
+        const ms = quiet() ? 0 : 230 + (to.stage - 2) * 35;
+        if (ms) {
+          v.implode(...center(trigger), 24 + (to.stage - 2) * 26, ms);
+          twins.forEach((el, i) =>
+            el.animate(
+              [
+                { transform: el.style.transform },
+                { transform: `scale(${i ? -1.35 : 1.35},.73)`, filter: 'brightness(2)' },
+              ],
+              { duration: ms, easing: 'ease-in', fill: 'forwards' },
+            ),
+          );
+          root
+            .querySelector('.e-band')
+            .animate([{ scale: '1 1' }, { scale: '0 1' }], { duration: ms, easing: 'ease-in', fill: 'forwards' });
+        }
+        later(ms, () => {
+          root.classList.add('flash');
+          reveal();
+        });
+      },
+    );
   });
 }

@@ -3,12 +3,12 @@ import { Figure } from './figure.js';
 import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
 import { wakeLock } from './wakelock.js';
 import { Session } from './session.js';
-import { loadProfile, saveProfile, computeReward, applyReward, todaysCats, counts, levelProgress, fmtBig, QUESTS, dailyBonus, LONG_SECS } from './rewards.js';
+import { loadProfile, saveProfile, computeReward, regularDays, applyReward, todaysCats, counts, levelProgress, fmtBig, QUESTS, dailyBonus, LONG_SECS } from './rewards.js';
 import { fibbie, groups, parseKey, keyOf, countOf, mergeFibbies, discovered, MAX_STAGE, FIBBIES } from './fibbies.js';
 import { FLEX_TESTS, WEEK_DAYS, loadFlex, saveFlex, scoreOf, levelOf, cleanAnswer, imbalances, daysSinceLast, fmtDay, flexChartSVG, chartPoints } from './flex.js';
 import { critterSVG, chestSVG, esc, stars } from './critter.js';
 import { playReward } from './reward-screen.js';
-import { createFx } from './fx-canvas.js';
+import { playKnot } from './knot.js';
 import { playMerge } from './merge-fx.js';
 import { native, isNative } from './native.js';
 import { t, LANGS, getLang, setLang, onLangChange, translateDom, numLocale } from './i18n.js';
@@ -435,17 +435,20 @@ async function runMerge(key, sp, stage) {
   unlockAudio();
   const f = fibbie(sp, stage);
   $('#fs-merge').disabled = true;
-  // Save first, so closing the app mid-show never loses the evolution.
-  const p = loadProfile();
-  const res = mergeFibbies(p, key);
-  if (!res) { renderFib(); return; }
-  if (!saveProfile(p)) {
-    $('#fs-merge').disabled = false;
-    return retrySave(doMerge);
+  let failed = false;
+  const merged = await playMerge($('#merge-fx'), f, fibbie(sp, stage + 1), () => {
+    const p = loadProfile();
+    const res = mergeFibbies(p, key);
+    if (!res) return false;
+    if (!saveProfile(p)) { failed = true; return false; }
+    fibKey = res.key;
+    return true;
+  });
+  if (!merged) {
+    renderFib();
+    if (failed) retrySave(doMerge);
+    return;
   }
-  fibKey = res.key;
-  const nf = fibbie(sp, stage + 1);
-  await playMerge($('#merge-fx'), f, nf);
   renderFib(true);
   const fxl = $('#fib-body .fs-fx');
   for (let i = 0; i < 22; i++) {
@@ -1140,7 +1143,7 @@ function finish(s, at = Date.now()) {
     routine: s.routine,
     holdSecs: s.moves.reduce((acc, m) => acc + m.secs, 0),
     ratio, secs, skips: s.skips, scale: s.scale, priorToday, firstToday,
-    streak: streak(at), profile,
+    streak: streak(at), regular: regularDays(log, day), profile,
   });
   if (reward) applyReward(profile, reward);
   if (!saveSession(log, reward ? profile : null)) {
@@ -1187,24 +1190,10 @@ function renderDone() {
     // Fibers and XP without a chest: a kind already done today, a Quick routine, or all four opened.
     const rw = res.reward;
     const left = rw.kindsLeft.map((c) => catOf(c).label).join(', ');
-    v.innerHTML = `
-      <div class="reward" data-tier="0"><div class="rw-inner rw-nochest rw-earned waiting">
-        <div class="rw-knot-box">
-          <button class="rw-knot" aria-label="${esc(t('tapKnot'))}">${KNOT_SVG}</button>
-          <span aria-hidden="true" class="ms filled rw-done-icon">check_circle</span>
-        </div>
-        <div class="rw-tap"><span aria-hidden="true" class="ms filled">touch_app</span><span class="rw-tap-txt">${t('tapKnot')}</span><span class="rw-dots" aria-hidden="true">${'<i></i>'.repeat(3)}</span></div>
-        <h1>${t('wellDone')}</h1>
-        <p class="rw-earned-n">${esc(t('fibersStretched', { x: `+${fmtBig(rw.total)}` }))}</p>
-        <p>${esc(left ? t('noChestNext', { kinds: left }) : t('noChestToday'))}</p>
-        <div class="rw-actions">
-          <button class="rw-btn primary ripple" id="rw-home"><span aria-hidden="true" class="ms filled">check</span>${t('collect')}</button>
-          <button class="rw-btn ripple" id="rw-again"><span aria-hidden="true" class="ms">replay</span>${t('again')}</button>
-        </div>
-      </div></div>`;
-    $('#rw-again').onclick = again;
-    $('#rw-home').onclick = () => replace('#/');
-    loosenKnot(v, rw.total);
+    rewardPlayer = playKnot(v, rw, {
+      onHome: () => replace('#/'), onAgain: again,
+      note: left ? t('noChestNext', { kinds: left }) : t('noChestToday'),
+    });
     return;
   }
   const st = streak();
@@ -1212,93 +1201,6 @@ function renderDone() {
     stats: [[fmtTime(res.secs), t('statActive')], [String(res.moves), t(r.cat === 'strength' ? 'exercisesWord' : 'stretchesWord', { n: res.moves })], [String(st), t('statStreak', { n: st })]],
     onHome: () => replace('#/'),
     onAgain: again,
-  });
-}
-
-// A knot of muscle fibers with a face, like the chest's. It starts tense; each of three taps loosens it
-// and cheers it up a little more, and the third sets the fibers free: it beams and thanks you with hearts.
-// It waits for you, so the moment isn't spent while the screen slides in.
-// The face shows one look per stage: s0 tense, s1 relieved, s2 smiling, s3 (opened) beaming.
-const KNOT_INK = '#2b2233';
-const KNOT_SVG = `<svg viewBox="-80 -80 160 160" aria-hidden="true">
-  <defs>
-    <radialGradient id="kn-g"><stop offset="0" stop-color="#ffb3c1" stop-opacity=".5"/><stop offset="1" stop-color="#ff5d73" stop-opacity="0"/></radialGradient>
-    <radialGradient id="kn-body" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#ffc2cc"/><stop offset=".55" stop-color="#ff8798"/><stop offset="1" stop-color="#e2475f"/></radialGradient>
-  </defs>
-  <circle class="kn-glow" r="78" fill="url(#kn-g)"/>
-  <g class="kn" style="--a:0deg;--d:14deg"><ellipse cx="-3" cy="2" rx="62" ry="16" stroke="#ff5d73"/><ellipse class="kn-hi" cx="-3" cy="2" rx="62" ry="16" stroke="#ffb3c1"/></g>
-  <g class="kn" style="--a:27deg;--d:-16deg"><ellipse cx="4" cy="-2" rx="57" ry="21" stroke="#ff7b54"/><ellipse class="kn-hi" cx="4" cy="-2" rx="57" ry="21" stroke="#ffd3a8"/></g>
-  <g class="kn" style="--a:64deg;--d:12deg"><ellipse cx="-2" cy="-4" rx="60" ry="14" stroke="#ff5d73"/><ellipse class="kn-hi" cx="-2" cy="-4" rx="60" ry="14" stroke="#ffb3c1"/></g>
-  <g class="kn" style="--a:98deg;--d:-14deg"><ellipse cx="3" cy="3" rx="55" ry="22" stroke="#ff7b54"/><ellipse class="kn-hi" cx="3" cy="3" rx="55" ry="22" stroke="#ffd3a8"/></g>
-  <g class="kn" style="--a:131deg;--d:16deg"><ellipse cx="-4" cy="1" rx="61" ry="17" stroke="#ff5d73"/><ellipse class="kn-hi" cx="-4" cy="1" rx="61" ry="17" stroke="#ffb3c1"/></g>
-  <g class="kn" style="--a:158deg;--d:-12deg"><ellipse cx="2" cy="-3" rx="56" ry="19" stroke="#ff7b54"/><ellipse class="kn-hi" cx="2" cy="-3" rx="56" ry="19" stroke="#ffd3a8"/></g>
-  <g class="kn-body">
-    <circle r="40" fill="url(#kn-body)" stroke="#c93a52" stroke-width="2.5"/>
-    <path d="M-26 -30 C-6 -14 -30 10 -8 38 M-4 -40 C16 -20 -10 8 14 37 M18 -35 C36 -14 12 10 30 26 M-38 -8 C-24 4 -40 18 -26 30" stroke="#fff" stroke-opacity=".28" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-    <g stroke="${KNOT_INK}" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-      <path class="kf s0" d="M-20 -10 l7 4 l-7 4 M20 -10 l-7 4 l7 4"/>
-      <path class="kf s0" d="M-9 14 q3 -4 6 0 q3 4 6 0 q3 -4 6 0"/>
-      <path class="kf s1" d="M-6 13 q6 3 12 0"/>
-      <path class="kf s2" d="M-8 10 q8 9 16 0"/>
-      <path class="kf s3" d="M-17 -4 q5 -7 10 0 M7 -4 q5 -7 10 0"/>
-    </g>
-    <g class="kf s1 s2" fill="${KNOT_INK}"><circle cx="-12" cy="-5" r="5"/><circle cx="12" cy="-5" r="5"/><circle cx="-10.4" cy="-6.8" r="1.8" fill="#fff"/><circle cx="13.6" cy="-6.8" r="1.8" fill="#fff"/></g>
-    <g class="kf s3"><path d="M-10 8 q10 15 20 0 z" fill="${KNOT_INK}"/><ellipse cx="0" cy="13.2" rx="4.4" ry="2.4" fill="#ff8fab"/></g>
-    <path class="kf s0" d="M27 -24 q4 7 0 10 q-4 -3 0 -10z" fill="#bfe8ff" stroke="#6bb8e6" stroke-width="1.2"/>
-    <g class="kf s2 s3" fill="#ff5d73" opacity=".7"><ellipse cx="-24" cy="6" rx="6.5" ry="3.8"/><ellipse cx="24" cy="6" rx="6.5" ry="3.8"/></g>
-  </g>
-  <g transform="translate(-30 -50) scale(1.1)"><path class="kn-heart" style="--hd:0s" d="M0 4 C-9 -3 -6 -11 0 -6 C6 -11 9 -3 0 4Z" fill="#ff5d73"/></g><g transform="translate(28 -56) scale(1.4)"><path class="kn-heart" style="--hd:0.15s" d="M0 4 C-9 -3 -6 -11 0 -6 C6 -11 9 -3 0 4Z" fill="#ff5d73"/></g><g transform="translate(2 -66) scale(0.9)"><path class="kn-heart" style="--hd:0.3s" d="M0 4 C-9 -3 -6 -11 0 -6 C6 -11 9 -3 0 4Z" fill="#ff5d73"/></g>
-</svg>`;
-function loosenKnot(v, total) {
-  const wrap = v.querySelector('.reward');
-  const box = v.querySelector('.rw-earned');
-  const knot = v.querySelector('.rw-knot');
-  box.classList.add('waiting');
-  wrap.classList.add('ready'); // the same tap line as a chest: "Loosen the knot!", then a dot per tap
-  const fxs = createFx(wrap, { colors: ['#ff5d73', '#ffd166'] });
-  const timers = [];
-  rewardPlayer = { stop() { timers.forEach(clearTimeout); fxs.stop(); } };
-  const centre = () => { const r = knot.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-  let hits = 0;
-  knot.focus({ preventScroll: true });
-  knot.addEventListener('click', function onTap() {
-    hits++;
-    wrap.dataset.hits = String(hits);
-    const [x, y] = centre();
-    if (hits < 3) {
-      // A jolt, the loops turn apart and a few sparks.
-      knot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12, .9) rotate(-5deg)', offset: 0.3 }, { transform: 'scale(.95, 1.06) rotate(4deg)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 380, easing: 'cubic-bezier(.3,1.8,.5,1)' });
-      fxs.burst(x, y, 6 + hits * 5, ['spark', 'star', 'band'], 0.55);
-      fx.rattle(); fx.pop();
-      haptics.buzz(25 + hits * 20);
-      v.querySelector('.rw-tap-txt').textContent = t('tapCalls')[hits] || '';
-      return;
-    }
-    knot.removeEventListener('click', onTap);
-    // The third tap: the fibers spring free, the check pops out, the text rises in and the fibers count up.
-    box.classList.remove('waiting');
-    box.classList.add('open');
-    fxs.ring(x, y, { color: '#ffffff', speed: 700, width: 8, life: 0.45 });
-    fxs.ring(x, y, { color: '#ff7b54', speed: 440, width: 5, life: 0.6 });
-    fxs.burst(x, y, 30, ['fiber', 'fiber', 'spark', 'star'], 0.9);
-    fxs.twinkles(6, 0.7);
-    fx.pop();
-    haptics.buzz(60);
-    v.querySelector('.rw-done-icon').animate([
-      { transform: 'scale(.3) rotate(-40deg)', opacity: 0 },
-      { transform: 'scale(1.25) rotate(8deg)', opacity: 1, offset: 0.55 },
-      { transform: 'scale(1) rotate(0)', opacity: 1 },
-    ], { duration: 650, easing: 'cubic-bezier(.3,1.4,.5,1)' });
-    const num = v.querySelector('.rw-earned-n');
-    let t0 = null;
-    const step = (now) => {
-      t0 ??= now + 200;
-      const k = Math.max(0, Math.min(1, (now - t0) / 900));
-      num.textContent = t('fibersStretched', { x: `+${fmtBig(Math.round(total * (1 - (1 - k) ** 3)))}` });
-      if (k < 1 && num.isConnected) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-    timers.push(setTimeout(() => v.querySelector('#rw-home')?.focus({ preventScroll: true }), 700));
   });
 }
 
