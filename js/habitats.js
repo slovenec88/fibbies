@@ -45,11 +45,12 @@ const mushroom = (x, y, s) =>
       dot(10, -20, 2, '#ffefbc'),
     -12,
   );
-export function habitatSVG(habitat) {
+export function habitatSVG(habitat, prefix = '') {
+  const id = prefix + habitat;
   const [sky, haze, mid, dark, ground] = palettes[habitat],
-    url = (t) => 'url(#' + t + habitat + ')';
+    url = (t) => 'url(#' + t + id + ')';
   const defs =
-    grad('sky' + habitat, [sky, haze, mid]) + grad('halo' + habitat, ['#fff7b4a1', '#ffffbd00'], true) + grad('ground' + habitat, ground);
+    grad('sky' + id, [sky, haze, mid]) + grad('halo' + id, ['#fff7b4a1', '#ffffbd00'], true) + grad('ground' + id, ground);
   let bg = '',
     front = '';
   if (habitat === 'glade' || habitat === 'jungle' || habitat === 'moon') {
@@ -119,22 +120,22 @@ export function habitatSVG(habitat) {
       repeat(
         14,
         (j) =>
-          `<circle cx="${j % 2 ? 60 + j * 4 : 344 - j * 4}" cy="${44 + ((j * 39) % 128)}" r="${3 + (j % 5)}" fill="#ffffff15" stroke="#cbffff8a" stroke-width="1.5"/>`,
+          `<circle class="reef-bubble" cx="${j % 2 ? 60 + j * 4 : 344 - j * 4}" cy="${44 + ((j * 39) % 128)}" r="${3 + (j % 5)}" fill="#ffffff15" stroke="#cbffff8a" stroke-width="1.5"/>`,
       ) +
       repeat(4, (j) =>
         group(
           275 + j * 24,
           69 + Math.sin(j * 4) * 12,
           0.5 + j * 0.08,
-          path('M-14 0Q-3 -12 8 -3L15 -9V9L8 3Q-3 12 -14 0', '#075b80'),
+          path('M-14 0Q-3 -12 8 -3L15 -9V9L8 3Q-3 12 -14 0', '#075b80', 'class="reef-fish"'),
         ),
       );
   }
   if (habitat === 'alps' || habitat === 'snow') {
     if (habitat === 'snow')
       bg +=
-        grad('boreal', ['#5dffdd00', '#5dffdd88', '#a3fdd000']) +
-        path('M0 13Q85 120 232 35T400 46V111Q360 40 217 111T0 75Z', 'url(#boreal)') +
+        grad('boreal' + id, ['#5dffdd00', '#5dffdd88', '#a3fdd000']) +
+        path('M0 13Q85 120 232 35T400 46V111Q360 40 217 111T0 75Z', url('boreal')) +
         dot(305, 52, 22, '#fff7ce') +
         dot(315, 44, 21, '#344f80');
     else
@@ -201,12 +202,12 @@ export function habitatSVG(habitat) {
       + line('M93 204Q203 192 311 204', '#a2d954', 2)
     : '';
   const sparkle = path('M10 0Q11 11 20 12Q11 13 10 24Q9 13 0 12Q9 11 10 0', '#fff4b1');
-  return `<svg class="fs-landscape" viewBox="0 0 400 274" aria-hidden="true">
+  return `<svg class="fs-landscape" viewBox="0 0 400 274" preserveAspectRatio="xMidYMid ${prefix ? 'slice' : 'meet'}" aria-hidden="true">
     <defs>${defs}</defs>
     <rect width="400" height="274" fill="${url('sky')}"/>
     ${bg}${oval(200, 136, 155, 152, url('halo'))}
     ${oval(200, 251, 242, 65, url('ground'))}${lilyPad}
-    ${oval(200, 208, 75, 10, '#09263544')}${oval(200, 207, 48, 7, '#09263555')}
+    ${prefix ? '' : oval(200, 208, 75, 10, '#09263544') + oval(200, 207, 48, 7, '#09263555')}
     ${front}
     <g class="fs-glints">
       ${glints.map(([x, y, d]) => group(x, y, d / 20, sparkle)).join('')}

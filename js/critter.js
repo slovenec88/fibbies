@@ -37,10 +37,10 @@ function bodyPath(s) {
 
 // ---------- Face ----------
 function eye(cx, cy, k, pupil) {
-  return `<ellipse cx="${cx}" cy="${cy}" rx="${9 * k}" ry="${10.5 * k}" fill="#fff"/>
+  return `<g class="blink-eye"><ellipse cx="${cx}" cy="${cy}" rx="${9 * k}" ry="${10.5 * k}" fill="#fff"/>
     <circle cx="${cx + k}" cy="${cy + 2 * k}" r="${6.4 * k}" fill="${pupil}"/>
     <circle cx="${cx + 3.5 * k}" cy="${cy - 1.5 * k}" r="${2.6 * k}" fill="#fff"/>
-    <circle cx="${cx - 1.4 * k}" cy="${cy + 5 * k}" r="${1.3 * k}" fill="#fff"/>`;
+    <circle cx="${cx - 1.4 * k}" cy="${cy + 5 * k}" r="${1.3 * k}" fill="#fff"/></g>`;
 }
 const closedEye = (cx, cy) => `<path d="M${cx - 7} ${cy + 1} q7 6 14 0" stroke="${INK}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
 const star = (x, y, r, fill) => `<path d="M${x} ${y - r} L${x + r * 0.3} ${y - r * 0.3} L${x + r} ${y} L${x + r * 0.3} ${y + r * 0.3} L${x} ${y + r} L${x - r * 0.3} ${y + r * 0.3} L${x - r} ${y} L${x - r * 0.3} ${y - r * 0.3}Z" fill="${fill}"/>`;

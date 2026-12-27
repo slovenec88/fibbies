@@ -1,3 +1,4 @@
+import { renderTrail, habitatNote } from './trail.js';
 import { habitatSVG } from './habitats.js';
 import { addCard, resetCards, drawCards, celebrateCard, lightChests } from './challenge.js';
 import { STRETCHES, CATEGORIES, FOCUS, ROUTINES, routineSeconds, buildTimeline, sideLabel, holdSecs, routineScale } from './data.js';
@@ -8,7 +9,7 @@ import { Figure } from './figure.js';
 import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
 import { wakeLock } from './wakelock.js';
 import { Session } from './session.js';
-import { loadProfile, saveProfile, computeReward, regularDays, applyReward, todaysChests, todaysCats, counts, levelProgress, fmtBig, xpLabel, QUESTS, dailyBonus, LONG_SECS, TIERS } from './rewards.js';
+import { loadProfile, saveProfile, computeReward, regularDays, applyReward, dailyHabitat, todaysChests, todaysCats, counts, levelProgress, fmtBig, xpLabel, QUESTS, dailyBonus, LONG_SECS, TIERS } from './rewards.js';
 import { collectionHTML, formsHTML, albumHTML } from './friends-ui.js';
 import { fibbie, parseKey, countOf, mergeFibbies, MAX_STAGE } from './fibbies.js';
 import { FLEX_TESTS, WEEK_DAYS, loadFlex, saveFlex, scoreOf, levelOf, cleanAnswer, imbalances, daysSinceLast, fmtDay, flexChartSVG, chartPoints } from './flex.js';
@@ -217,13 +218,13 @@ const chipHTML = (key, id, on, icon, label) => `
     </button>`;
 
 let homeDay = null; // the day the home screen was drawn for
-// Back after 2 AM (an app or sheet left open overnight): yesterday's bonus tiles, streak and picks go.
+// Refresh the daily habitat, bonus and picks after 2 AM. Chest progress carries forward.
 const refreshIfNewDay = () => { if (currentView === 'home' && homeDay !== dayKey() && !document.querySelector('dialog[open]')) renderHome(); };
 function renderHome() {
   homeDay = dayKey();
   syncLength();
   renderProgress();
-  renderQuickStarts();
+  renderMine();
   renderCollection();
   renderFlexCard();
 
@@ -257,7 +258,12 @@ function daysThisWeek() {
 
 const todayOrder = (day = dayKey()) => [...todaysCats(log, day)].filter((c) => QUESTS.some((q) => q.cat === c));
 const homeSheet = $('#sheet-home');
-homeSheet.addEventListener('close', () => { if (!homeSheet.open) homeSheet.replaceChildren(); });
+homeSheet.addEventListener('close', () => {
+  if (!homeSheet.open) {
+    resetCards();
+    homeSheet.replaceChildren();
+  }
+});
 function showHomeSheet(title, content) {
   homeSheet.innerHTML = `<div class="sheet-handle"></div><h2 id="home-sheet-title" class="sheet-title">${esc(title)}</h2>
     ${content}<button class="btn tonal sheet-done">${t('close')}</button>`;
@@ -269,39 +275,60 @@ function showHomeSheet(title, content) {
 const chestHint = (complete) => t(complete ? 'extraChest' : 'longChest', { n: LONG_SECS / 60 });
 
 function renderProgress() {
-  const p = loadProfile(),
+  const p = loadProfile(log),
     lp = levelProgress(p.xp),
     order = todayOrder(),
     n = order.length;
   const st = streak();
-  const tier = Math.min(n, TIERS.length - 1);
-  const title = n === 4 ? t('challengeDone') : TIERS[tier].label;
+  const place = dailyHabitat(homeDay);
+  const previousPlace = $('#trail')?.dataset.place;
+  const selectionKey = homeDay + order.join();
+  const previous = $('#trail')?.dataset.selection === selectionKey ? $('#trail-go').dataset.play : null;
+  const options = QUESTS.map(({ cat }) => {
+    const r = ROUTINES.find(r => r.cat === cat && r.top);
+    const time = fmtTime(routineSeconds(r, settings.scale));
+    const rank = order.indexOf(cat) + 1;
+    const label = catOf(cat).label;
+    const aria = `${label}, ${time}, ${rank ? t('doneToday') + ', ' + t('again') : t('start')}`;
+    return { id: r.id, cat, rank, time, aria, label };
+  });
+  if (n === QUESTS.length && !p.escaped) {
+    const r = routineById('hiit-starter');
+    const time = fmtTime(routineSeconds(r, settings.scale));
+    options.push({ id: r.id, label: t('focus.hiit'), time, aria: `${r.title}, ${time}, ${t('start')}` });
+  }
   $('#progress-card').innerHTML = `
     <div class="home-head">${palHTML(lp)}<strong>Fibbies</strong>
       <button id="stats" aria-label="${esc(st + ' ' + t('statStreak', { n: st }) + ', ' + t('level', { n: lp.level }))}" aria-haspopup="dialog"><span class="ms filled" aria-hidden="true">local_fire_department</span>${st}<span class="lvtag">${t('level', { n: lp.level })}</span></button>
       <button id="btn-settings" class="icon-btn ripple" aria-label="${esc(t('settings'))}"><span class="ms" aria-hidden="true">tune</span></button>
     </div>
-    <button id="prize" class="ripple${n === 4 ? ' allDone' : ''}" aria-haspopup="dialog">
-      <span class="land"></span><span class="copy"><strong>${esc(title)}</strong>
-        <span>${n === 4 ? chestHint(true) : t(n === 3 ? 'oneMoreKind' : n ? 'nextKind' : 'firstKind')}</span>
-        <b>${t('rewardsView')} <span class="ms" aria-hidden="true">chevron_right</span></b></span>
-      <span class="world" aria-hidden="true"><span class="pet">${critterSVG(fibbie('hippy'))}</span>
-        <span class="box">${chestSVG(tier).replaceAll('chest-glow-g', 'bonusGlow')}</span>
-        ${[80, 58, 43, 92, 68, 34, 8].map((x, i) => `<i class="tw" style="left:${x}%;top:${[10, 63, 18, 53, 27, 84, 66][i]}%;animation-delay:-${i * 0.47}s;--w:${i % 3 ? 8 : 13}px"></i>`).join('')}
-      </span>
-    </button>
-    <div class="home-title"><h2>${t('challenge')}</h2><span class="score">${n} / 4</span></div>`;
+    <div id="trail"></div>`;
+  $('#trail').dataset.selection = selectionKey;
+  renderTrail($('#trail'), place, p.chestTrail, p.escaped, options, previous);
+  if (previousPlace && previousPlace !== place && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    $('#trail').animate([{ opacity: .25, clipPath: 'inset(0 0 0 100% round 28px)' },
+      { opacity: 1, clipPath: 'inset(0 round 28px)' }], { duration: 540, easing: 'cubic-bezier(.15,.55,.3,1)' });
+  }
+  $('#trail-pick').onclick = () => {
+    if (homeDay !== dayKey()) {
+      renderHome();
+      $('#trail-pick').click();
+      return;
+    }
+    showHomeSheet(t('pickWorkout'), '<div class="quick-starts" id="quick-starts"></div>');
+    renderQuickStarts(options);
+  };
   $('#prize').onclick = () => {
-    // Home can stay visible across 2 AM without a visibilitychange.
     refreshIfNewDay();
     const day = dayKey();
     const done = new Set(todayOrder(day));
     const totals = todaysChests(log, day);
+    const next = p.chestTrail.length;
     const chests = TIERS.map((item, i) => {
       const count = totals[i];
-      const status = i === 3 ? `<b>${count}×</b>`
+      const status = i === 3 || count > 1 ? `<b>${count}×</b>`
         : `<span class="ms filled" role="img" aria-label="${esc(t('doneToday'))}">check_circle</span>`;
-      return `<li class="${count ? 'earned' : ''}" ${i === done.size ? 'aria-current="step"' : ''}>
+      return `<li class="${count ? 'earned' : ''}" ${i === next ? 'aria-current="step"' : ''}>
         <div class="daily-art">${chestSVG(i).replaceAll('chest-glow-g', 'todayGlow' + i)}</div>
         <span>${esc(item.label)}</span>
         ${count ? status : ''}
@@ -309,6 +336,8 @@ function renderProgress() {
     }).join('');
     showHomeSheet(t('todayChests'), `
       <ol class="daily-chests">${chests}</ol>
+      <p>${t('trailTip')}</p>
+      ${habitatNote(dailyHabitat(day), p.escaped)}
       <div class="daily-bonus"><strong>${t('todayBonus')}</strong><b>×${fmtX(dailyBonus(done))}</b></div>
       <p>${t(done.size === 4 ? 'fullBonus' : 'rewardRules')}</p>
       <p class="daily-extra">${chestHint(false)}</p>`);
@@ -327,38 +356,34 @@ function renderProgress() {
     <p>${xpLabel(lp)}</p><p>${bonus}</p>`,
     );
   };
-  celebrateBonus(new Set(order));
 }
 
-function renderQuickStarts() {
-  const box = $('#quick-starts'),
-    order = todayOrder();
-  resetCards();
-  box.replaceChildren();
-  QUESTS.forEach((q, i) => {
-    const r = ROUTINES.find((r) => r.cat === q.cat && r.top);
-    if (!r) return;
-    const secs = routineSeconds(r, settings.scale),
-      rank = order.indexOf(q.cat) + 1;
+function renderQuickStarts(options) {
+  const box = $('#quick-starts');
+  options.forEach(({ cat, id, label, time, rank, aria }, i) => {
     const b = document.createElement('button');
+    if (!cat) {
+      b.className = 'btn tonal long-start';
+      b.dataset.play = id;
+      b.textContent = routineById(id).title + ' · ' + time;
+      box.appendChild(b);
+      return;
+    }
     b.className = 'mission c' + i + (rank ? ' qs ripple' : '');
-    b.dataset.cat = q.cat;
+    b.dataset.cat = cat;
     b.dataset.rank = rank;
-    b.dataset.play = r.id;
-    b.setAttribute(
-      'aria-label',
-      `${rank ? t('doneToday') + ', ' + t('again') : t('start')}: ${r.title}, ${fmtTime(secs)}`,
-    );
-    b.innerHTML = `<span class="mission-title">${esc(catOf(r.cat).label)}</span>
-      <small>${fmtTime(secs)}</small>
+    b.dataset.play = id;
+    b.setAttribute('aria-label', aria);
+    b.innerHTML = `<span class="mission-title">${esc(label)}</span>
+      <small>${time}</small>
       <span class="quick-play ms filled" aria-hidden="true">${rank ? 'replay' : 'play_arrow'}</span>
       <span class="quick-fig" aria-hidden="true"></span>
       ${rank ? '<span class="tick ms filled" aria-hidden="true">check_circle</span>' : ''}`;
-    $('.quick-fig', b).appendChild(staticFig(heroStretch(r), 0.57));
+    $('.quick-fig', b).appendChild(staticFig(heroStretch(routineById(id)), 0.57));
     box.appendChild(b);
     if (rank) addCard(b, i, rank);
   });
-  renderMine();
+  celebrateBonus(new Set(todayOrder()));
 }
 
 const readPins = () => {
@@ -427,9 +452,9 @@ let bonusTimer = 0;
 function celebrateBonus(done) {
   clearTimeout(bonusTimer); // the card was redrawn: only the latest one celebrates
   const day = dayKey();
-  // Wait until the home screen is actually on screen, so the moment isn't spent unseen.
+  // Save the celebration for a visible workout picker.
   bonusTimer = setTimeout(() => {
-    if (currentView !== 'home') return; // the next home screen draws (and celebrates) again
+    if (!$('#quick-starts') || day !== dayKey()) return;
     if (document.hidden) { document.addEventListener('visibilitychange', () => celebrateBonus(todaysCats(log, dayKey())), { once: true }); return; }
     const seen = bonusSeen();
     const fresh = freshCats(done, seen);
@@ -1229,15 +1254,16 @@ function finish(s, at = Date.now()) {
   const priorToday = todaysCats(log, day);
   const firstToday = !log.some((h) => h.day === day && counts(h));
   const entry = { day, id: s.routine.id, cat: s.routine.cat, secs, ratio, at };
+  const profile = loadProfile(log);
   log.push(entry);
   log = log.slice(-HISTORY_MAX);
-  const profile = loadProfile();
   const reward = !counts(entry) && secs <= LONG_SECS ? null : computeReward({
     routine: s.routine,
     holdSecs: s.moves.reduce((acc, m) => acc + m.secs, 0),
     ratio, secs, skips: s.skips, scale: s.scale, priorToday, firstToday,
-    streak: streak(at), regular: regularDays(log, day), profile,
+    streak: streak(at), regular: regularDays(log, day), profile, habitat: dailyHabitat(day),
   });
+  if (reward?.chest) entry.chestTier = reward.tier;
   if (reward) applyReward(profile, reward);
   if (!saveSession(log, reward ? profile : null)) {
     log = readLog();
@@ -1442,7 +1468,7 @@ $('#set-scale').onclick = (e) => {
   if (previous === b) return;
   if (!saveSetting('scale', b.dataset.v === 'flex' ? 'flex' : Number(b.dataset.v))) return;
   syncLength();
-  renderQuickStarts();
+  renderProgress();
   renderStretching();
   renderStrength();
 };

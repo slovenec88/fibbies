@@ -263,7 +263,7 @@ export function mergeFibbies(p, key) {
 const NEW_RARITY = [[0.78, 0.22, 0, 0], [0.45, 0.45, 0.1, 0], [0.15, 0.45, 0.35, 0.05], [0, 0.25, 0.5, 0.25]];
 
 /** Pick the chest's Fibbie: sometimes a copy of one you own (to merge), otherwise a new species. */
-export function dropFibbie(tier, p, rand = Math.random) {
+export function dropFibbie(tier, p, rand = Math.random, habitat) {
   const counts = new Map();
   for (const f of p.fibs) {
     const { sp, stage } = parseKey(f.k);
@@ -273,7 +273,7 @@ export function dropFibbie(tier, p, rand = Math.random) {
   const singles = [...counts].filter(([sp]) => speciesOf(sp).rarity <= Math.max(1, tier));
   if (p.chests > 0 && singles.length && rand() < 0.5) {
     // Prefer completing a pair.
-    const weights = singles.map(([, n]) => (n % 2 === 1 ? 3 : 1));
+    const weights = singles.map(([sp, n]) => (n % 2 === 1 ? 3 : 1) * (speciesOf(sp).habitat === habitat ? 3 : 1));
     let x = rand() * weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < singles.length; i++) { x -= weights[i]; if (x <= 0) return singles[i][0]; }
     return singles[singles.length - 1][0];
@@ -285,12 +285,17 @@ export function dropFibbie(tier, p, rand = Math.random) {
   while (want < 3 && x >= odds[want]) { x -= odds[want]; want++; }
   // The originals are still out there to find.
   const classics = FIBBIES.filter((f) => f.rarity === want && !p.dex[keyOf(f.id, 1)]);
-  if (classics.length && rand() < 0.35) return pick(rand, classics).id;
-  const mixed = rand() < 0.35;
+  // Keep the rarity roll. Favour locals within that rarity, even after all classics are caught.
+  const local = habitat && rand() < .5;
+  const nearby = local && classics.filter(f => f.habitat === habitat);
+  if (nearby?.length && rand() < .6) return pick(rand, nearby).id;
+  if (!local && classics.length && rand() < 0.35) return pick(rand, classics).id;
+  const mixed = local ? ['reef', 'jungle'].includes(habitat) && rand() < .5 : rand() < .35;
   const wildKey = seed => mixed ? 'w_' + seed.toString(36) : seedToSp(seed);
   for (let i = 0; i < 2000; i++) {
     const seed = Math.floor(rand() * 4294967296) >>> 0;
-    if (rarityOf(seed) === want && !p.dex[keyOf(wildKey(seed), 1)]) return wildKey(seed);
+    if (rarityOf(seed) !== want || p.dex[keyOf(wildKey(seed), 1)]) continue;
+    if (!local || i >= 1500 || speciesOf(wildKey(seed)).habitat === habitat) return wildKey(seed);
   }
   return wildKey(Math.floor(rand() * 4294967296));
 }

@@ -2,10 +2,10 @@
 // Every deploy bumps VERSION. A new worker downloads the whole app shell fresh
 // (bypassing the HTTP cache) before it takes over, and pages are always served
 // from one consistent cache, so old and new files can never be mixed.
-const VERSION = 'fibbies-v141';
+const VERSION = 'fibbies-v142';
 const SHELL = [
   './', 'styles.css', 'friends.css', 'manifest.webmanifest', 'js/install.js',
-  'js/app.js', 'js/challenge.js', 'js/friends-ui.js', 'js/habitats.js', 'js/pull.js', 'js/level-meter.js', 'js/knot.js', 'js/pal.js', 'js/version.js', 'js/data.js', 'js/figure.js', 'js/audio.js', 'js/session.js', 'js/wakelock.js',
+  'js/app.js', 'js/challenge.js', 'js/trail.js', 'js/friends-ui.js', 'js/habitats.js', 'js/pull.js', 'js/level-meter.js', 'js/knot.js', 'js/pal.js', 'js/version.js', 'js/data.js', 'js/figure.js', 'js/audio.js', 'js/session.js', 'js/wakelock.js',
   'js/rewards.js', 'js/critter.js', 'js/reward-screen.js', 'js/native.js', 'js/i18n.js', 'js/localize.js', 'js/fibbies.js', 'js/flex.js', 'js/merge-fx.js', 'js/fx-canvas.js', 'js/fx-engine.js', 'js/fx-worker.js', 'js/storage.js', 'js/voice-pick.js', 'js/voice-clips.js',
   'js/lang/en-guides.js', 'js/lang/de.js', 'js/lang/es.js', 'js/lang/fr.js', 'js/lang/it.js', 'js/lang/pt.js', 'js/lang/sl.js',
   'fonts/fonts.css', 'fonts/material-symbols-rounded-fallback.woff2', 'fonts/atkinson-hyperlegible-next-latin.woff2', 'fonts/atkinson-hyperlegible-next-latin-ext.woff2',

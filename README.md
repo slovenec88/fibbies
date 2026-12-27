@@ -46,7 +46,11 @@ After-workout and evening routines also offer **Three calm breaths**. Turn it on
 
 ### Open a chest
 
-Your first warm-up, cooldown, evening routine, and strength session each earn a chest that day. Chests get better as you try more kinds of routines. Lift and release the lid three times, or four for a legendary chest. Quick resets and repeat routines still earn fibers and XP. Pull the loops apart three times to loosen the knot and send the fibers into the counter.
+Swipe across the scene on Home to choose a workout. Tap the play button to start, or use the down arrow to see all four cards.
+
+Your first warm-up, cooldown, evening routine, and strength session each earn a chest that day. The path from wooden to rare, epic and legendary carries over to tomorrow. Every chest advances one step. More than 18 minutes of active time upgrades that workout’s chest to legendary, even on a repeat. Lift and release the lid three times, or four for a legendary chest.
+
+Each day brings a different habitat and better odds of meeting its Fibbies. If one escapes, it peeks out from behind the chest and stays with you after your next qualifying workout, even a repeat. Quick resets and repeats usually earn fibers and XP. Pull the loops apart three times to loosen the knot and send the fibers into the counter.
 
 ### Collect and evolve
 

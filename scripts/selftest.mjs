@@ -275,7 +275,7 @@ await test('regularity counts active days once and never stacks with a daily str
 
 // ---- chests come with today's bonus ----
 {
-  const { computeReward, todaysChests } = await import(new URL('rewards.js', root));
+  const { applyReward, computeReward, dailyHabitat, loadProfile, todaysChests } = await import(new URL('rewards.js', root));
   await test('daily chests: long sessions upgrade, repeats count, partial and past sessions stay separate', () => {
     const row = (cat, secs = 300, ratio = 1, day = 'today') => ({ day, cat, secs, ratio });
     const rows = [row('before', 1200, 1, 'yesterday'), row('before', 20, .1),
@@ -285,11 +285,80 @@ await test('regularity counts active days once and never stacks with a daily str
     assert.deepEqual(todaysChests(rows, 'today'), [0, 1, 1, 4]);
     assert.deepEqual(todaysChests([row('before', 1081, .4), row('before')], 'today'), [1, 0, 0, 1]);
   });
-  const prof = () => ({ xp: 0, fibers: 0, chests: 5, fibs: [], dex: {} });
-  const run = (cat, prior) => computeReward({ routine: { cat, items: [] }, holdSecs: 300, ratio: 1, skips: 0, scale: 1, priorToday: new Set(prior), firstToday: !prior.length, streak: 1, profile: prof() }, () => 0.99);
-  await test('chests: the 1st new kind today opens a wooden chest, then rare, epic, legendary', async () => {
-    assert.deepEqual([run('before', []), run('after', ['before']), run('evening', ['before', 'after']), run('strength', ['before', 'after', 'evening'])].map((r) => [r.chest, r.tier]),
-      [[true, 0], [true, 1], [true, 2], [true, 3]]);
+  const prof = () => ({ xp: 0, fibers: 0, chests: 5, fibs: [], dex: {}, chestTrail: [] });
+  const run = (cat, prior, profile = prof(), roll = .99, secs = 300) => computeReward({
+    routine: { cat }, holdSecs: 300, ratio: 1, secs, skips: 0, scale: 1, priorToday: new Set(prior),
+    firstToday: !prior.length, streak: 1, profile,
+  }, () => roll);
+  await test('chests: the trail wraps every four chests independently of daily bonuses', () => {
+    const p = prof();
+    for (const [cat, prior, tier, daily] of [
+      ['before', [], 0, 1], ['after', ['before'], 1, 1.25], ['before', [], 2, 1],
+      ['before', [], 3, 1], ['after', ['before'], 0, 1.25],
+    ]) {
+      const rw = run(cat, prior, p);
+      assert.deepEqual([rw.chest, rw.tier, rw.daily], [true, tier, daily]);
+      applyReward(p, rw);
+      assert.equal(p.chestTrail.length, (tier + 1) % 4);
+    }
+    applyReward(p, run('after', ['before', 'after'], p));
+    assert.deepEqual(p.chestTrail, [0]);
+    applyReward(p, run('after', ['before', 'after'], p, .99, 1081));
+    assert.deepEqual(p.chestTrail, [0, 3]);
+    assert.equal(p.chests, 11);
+    assert.deepEqual(todaysChests([{ day: 'd', cat: 'before', chestTier: 2 },
+      { day: 'd', cat: 'before', chestTier: 3 }, { day: 'd', cat: 'before' }], 'd'), [0, 0, 1, 1]);
+  });
+  await test('chests: escaped friends survive restore, return on a repeat and enter the album once', () => {
+    const p = prof();
+    const first = run('before', [], p, .1);
+    assert.equal(first.ranAway, true);
+    applyReward(p, first);
+    assert.deepEqual(p.fibs, []);
+    assert.equal(p.escaped, first.fibbie.sp);
+    reset({ 'limber.profile': JSON.stringify(p) });
+    const backup = S.makeBackupCode();
+    reset({});
+    S.replaceProgress(S.readBackupCode(backup).data);
+    const saved = loadProfile([]);
+    const next = run('before', ['before'], saved, 0);
+    assert.equal(next.fibbie.key, first.fibbie.key);
+    assert.deepEqual([next.ranAway, next.returning, next.tier], [false, true, 1]);
+    applyReward(saved, next);
+    assert.equal(saved.escaped, null);
+    assert.equal(saved.catches.length, 1);
+    assert.equal(saved.fibs.length, 1);
+    assert.equal(run('before', ['before'], saved).chest, false);
+  });
+  await test('chests: old history carries its last active day across midnight and rejects corrupt backup fields', () => {
+    const old = [{ day: '2026-12-23', cat: 'after', secs: 1100 }, { day: '2026-12-23', cat: 'before', secs: 100 },
+      { day: '2026-12-24', cat: 'after', secs: 5, ratio: .1 }];
+    reset({ 'limber.profile': profile(77) });
+    assert.deepEqual(loadProfile(old).chestTrail, [3, 1]);
+    assert.equal(run('after', [], loadProfile(old)).tier, 2);
+    for (const invalid of [{ chestTrail: [0, 1, 2, 3] }, { chestTrail: [4] }, { escaped: {} }, { escaped: 'fake' }]) {
+      const raw = { 'limber.profile': JSON.stringify({ xp: 77, ...invalid }) };
+      reset(raw);
+      assert.throws(() => S.replaceProgress(raw), /Invalid progress/);
+      const restored = loadProfile(old);
+      assert.deepEqual([restored.xp, restored.chestTrail, restored.escaped], [77, [3, 1], undefined]);
+    }
+    assert.throws(() => S.replaceProgress({ 'limber.history': JSON.stringify([{ ...old[0], chestTier: 7 }]) }), /Invalid progress/);
+  });
+  await test('habitats: daily rotation favours local Fibbies without restricting drops to locals', async () => {
+    const { speciesOf, dropFibbie, rng } = await import(new URL('fibbies.js', root));
+    const week = Array.from({ length: 7 }, (_, i) => dailyHabitat('2026-12-' + (24 + i)));
+    assert.equal(new Set(week).size, 7);
+    assert.equal(dailyHabitat('2026-12-31'), week[0]);
+    for (const habitat of week) {
+      const hits = local => {
+        const random = rng(27);
+        return Array.from({ length: 240 }, (_, i) => speciesOf(dropFibbie(i % 4, prof(), random, local)))
+          .filter(f => f.habitat === habitat).length;
+      };
+      const local = hits(habitat);
+      assert.ok(local > hits() && local < 240, habitat);
+    }
   });
   await test('chests: more than 18 minutes always opens a legendary chest', async () => {
     const long = (cat, prior, secs) => computeReward({ routine: { cat, items: [] }, holdSecs: 300, ratio: 1, secs, skips: 0, scale: 1, priorToday: new Set(prior), firstToday: false, streak: 1, profile: prof() }, () => 0.99);
@@ -305,7 +374,7 @@ await test('regularity counts active days once and never stacks with a daily str
     }
   });
   await test('chests: Fibbies run off 35/25/12/0% by tier, never from the first two chests', async () => {
-    const roll = (cat, prior, x, chests = 5) => computeReward({ routine: { cat, items: [] }, holdSecs: 300, ratio: 1, skips: 0, scale: 1, priorToday: new Set(prior), firstToday: false, streak: 1, profile: { ...prof(), chests } }, () => x).ranAway;
+    const roll = (cat, prior, x, chests = 5) => run(cat, prior, { ...prof(), chests, chestTrail: prior.map((_, i) => i) }, x).ranAway;
     assert.equal(roll('before', [], 0.34), true);
     assert.equal(roll('before', [], 0.36), false);
     assert.equal(roll('after', ['before'], 0.24), true);

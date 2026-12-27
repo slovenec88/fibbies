@@ -109,9 +109,11 @@ const fromB64 = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64), (c)
 
 const record = v => v && typeof v === 'object' && !Array.isArray(v);
 const count = n => Number.isSafeInteger(n) && n >= 0;
+const tier = n => count(n) && n < 4;
 const dated = e => record(e) && typeof e.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(e.day)
   && new Date(e.day).toISOString().slice(0, 10) === e.day;
-const species = id => typeof id === 'string' && (FIBBIES.some(f => f.id === id) || /^(?:g_?|w_)[0-9a-z]{1,7}$/.test(id));
+export const species = id => typeof id === 'string' && (FIBBIES.some(f => f.id === id) || /^(?:g_?|w_)[0-9a-z]{1,7}$/.test(id));
+export const validTrail = trail => Array.isArray(trail) && trail.length < 4 && trail.every(tier);
 function validKey(key) {
   if (typeof key !== 'string') return false;
   const { sp, stage } = parseKey(key);
@@ -121,6 +123,8 @@ function validKey(key) {
 function validProfile(p) {
   if (!record(p) || !count(p.xp)) return false;
   if (['fibers', 'chests'].some(k => k in p && !count(p[k]))) return false;
+  if (p.escaped != null && !species(p.escaped)) return false;
+  if ('chestTrail' in p && !validTrail(p.chestTrail)) return false;
   if (p.buddy != null && !validKey(p.buddy) && !species(p.buddy)) return false;
   if ('fibs' in p && (!Array.isArray(p.fibs) || !p.fibs.every(f => record(f) && validKey(f.k) && (!('at' in f) || count(f.at))))) return false;
   if ('catches' in p && (!Array.isArray(p.catches) || p.catches.length > CATCH_LIMIT ||
@@ -149,6 +153,7 @@ function progressState(data) {
     const favorites = JSON.parse(data['limber.favorites'] ?? '[]');
     if (!Array.isArray(favorites) || !favorites.every(id => typeof id === 'string' && id.length > 0)) return 'invalid';
     if (!Array.isArray(history) || !history.every(e => dated(e) && ('secs' in e || 'ratio' in e)
+      && (!('chestTier' in e) || tier(e.chestTier))
       && (!('ratio' in e) || (Number.isFinite(e.ratio) && e.ratio >= 0 && e.ratio <= 1))
       && (!('secs' in e) || count(e.secs)) && (!('cat' in e) || typeof e.cat === 'string'))) return 'invalid';
     if (!Array.isArray(flex) || !flex.every(validFlex)) return 'invalid';

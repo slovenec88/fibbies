@@ -1,9 +1,8 @@
-// Reward loop: every finished session opens a chest that pays out "muscle fibers
-// stretched", stacks multipliers, drops a collectible Fibbie and grants XP.
+// Daily workout bonuses and a chest trail that continues across days.
 
 import { t, getLang, numLocale } from './i18n.js';
 import { fibbie, keyOf, countOf, dropFibbie, addFibbie, migrateProfile } from './fibbies.js';
-import { readJSON, writeJSON } from './storage.js';
+import { readJSON, writeJSON, species, validTrail } from './storage.js';
 
 export const FIBERS_PER_SEC = 1337;
 
@@ -16,9 +15,15 @@ export const TIERS = [
 
 // ---------- Profile storage ----------
 const KEY = 'limber.profile';
-export function loadProfile() {
+export function loadProfile(history) {
   const p = readJSON(KEY, null);
-  return migrateProfile(Object.assign({ xp: 0, fibers: 0, chests: 0, buddy: null }, p && typeof p === 'object' && !Array.isArray(p) ? p : {}));
+  const profile = migrateProfile(Object.assign({ xp: 0, fibers: 0, chests: 0, buddy: null }, p && typeof p === 'object' && !Array.isArray(p) ? p : {}));
+  if (!species(profile.escaped)) delete profile.escaped;
+  if (!validTrail(profile.chestTrail)) {
+    delete profile.chestTrail;
+    if (history) profile.chestTrail = legacyTrail(history);
+  }
+  return profile;
 }
 export function saveProfile(p) {
   return writeJSON(KEY, p);
@@ -93,26 +98,55 @@ export function todaysCats(log, day) {
 const RUN_AWAY = [0.35, 0.25, 0.12, 0];
 /** More than this many seconds of real work opens a legendary chest. */
 export const LONG_SECS = 18 * 60;
-// A long session upgrades the day's chest, it does not award a second one.
-function chestFor(cat, secs, prior) {
+// Old saves reset the path every day. Carry the last active day's earned steps
+// across the upgrade, even if the player sees Home before 2 AM and trains after it.
+function legacyTrail(history) {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const h = history[i];
+    if (h.secs > LONG_SECS || (counts(h) && QUESTS.some(q => q.cat === h.cat))) {
+      const tiers = dayTiers(history, h.day);
+      return tiers.slice(tiers.length - tiers.length % TIERS.length);
+    }
+  }
+  return [];
+}
+
+const habitats = ['reef', 'jungle', 'snow', 'savanna', 'moon', 'alps', 'glade'];
+export function dailyHabitat(day) {
+  const index = Math.floor(Date.parse(day + 'T00:00:00Z') / 86400000);
+  return habitats[(index % habitats.length + habitats.length) % habitats.length];
+}
+
+// A long session upgrades this step, it does not award a second chest.
+function chestFor(cat, secs, prior, step, returning) {
   const long = secs > LONG_SECS;
   return {
-    chest: long || (!prior.has(cat) && QUESTS.some(q => q.cat === cat)),
-    tier: long ? 3 : Math.min(3, QUESTS.filter(q => prior.has(q.cat)).length),
+    chest: long || returning || (!prior.has(cat) && QUESTS.some(q => q.cat === cat)),
+    tier: long ? 3 : step,
   };
 }
 
 // Replay the same rules for existing saves without generating new random drops.
-export function todaysChests(history, day) {
-  const prior = new Set(), totals = TIERS.map(() => 0);
+function dayTiers(history, day) {
+  const prior = new Set(), tiers = [];
   for (const h of history) {
     if (h.day !== day) continue;
     const complete = counts(h);
     if (!complete && !(h.secs > LONG_SECS)) continue;
-    const { chest, tier } = chestFor(h.cat, h.secs, prior);
-    if (chest) totals[tier]++;
+    if (Number.isInteger(h.chestTier) && TIERS[h.chestTier]) tiers.push(h.chestTier);
+    else {
+      const step = Math.min(3, QUESTS.filter(q => prior.has(q.cat)).length);
+      const { chest, tier } = chestFor(h.cat, h.secs, prior, step, false);
+      if (chest) tiers.push(tier);
+    }
     if (complete) prior.add(h.cat);
   }
+  return tiers;
+}
+
+export function todaysChests(history, day) {
+  const totals = TIERS.map(() => 0);
+  for (const tier of dayTiers(history, day)) totals[tier]++;
   return totals;
 }
 
@@ -153,16 +187,19 @@ export function computeReward(o, rand = Math.random) {
     steps.push(total);
   }
 
-  const { chest, tier } = chestFor(routine.cat, secs, priorToday);
-  const fib = chest ? fibbie(dropFibbie(tier, profile, rand), 1) : null;
+  const trail = profile.chestTrail ?? [];
+  const returning = !!profile.escaped;
+  const { chest, tier } = chestFor(routine.cat, secs, priorToday, trail.length, returning);
+  const fib = chest ? fibbie(profile.escaped || dropFibbie(tier, profile, rand, o.habitat), 1) : null;
   // Shy Fibbies run off: most often from a wooden chest, less from rare and epic, never from a
   // legendary. Someone's first two Fibbies always stay, and none run off twice in a row.
-  const ranAway = chest && profile.chests >= 2 && !profile.lastRanAway && rand() < RUN_AWAY[tier];
+  const ranAway = chest && profile.chests >= 2 && !returning && !profile.lastRanAway && rand() < RUN_AWAY[tier];
   const copies = fib ? countOf(profile, fib.key) + (ranAway ? 0 : 1) : 0;
   const before = levelProgress(profile.xp);
   const after = levelProgress(profile.xp + total);
   return {
-    base, mults, steps, total, chest, tier, perfect, daily, lucky, ranAway,
+    base, mults, steps, total, chest, tier, perfect, daily, lucky, ranAway, returning,
+    chestTrail: !chest ? trail : trail.length === TIERS.length - 1 ? [] : [...trail, tier],
     fibbie: fib, isNew: !!fib && !profile.dex[fib.key], copies,
     kindsLeft: QUESTS.filter((q) => !priorToday.has(q.cat) && q.cat !== routine.cat).map((q) => q.cat),
     xpBefore: profile.xp, xpAfter: profile.xp + total,
@@ -175,6 +212,8 @@ export function applyReward(profile, r) {
   profile.fibers += r.total;
   if (!r.chest) return profile;
   profile.chests += 1;
+  profile.chestTrail = r.chestTrail;
+  profile.escaped = r.ranAway ? r.fibbie.sp : null;
   profile.lastRanAway = !!r.ranAway;
   if (!r.ranAway) addFibbie(profile, keyOf(r.fibbie.sp, 1));
   return profile;

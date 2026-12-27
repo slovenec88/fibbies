@@ -60,20 +60,24 @@ function stamper(c) {
 }
 
 // Reuse the opening show's cached lights and sprites, without its burst or screen shake.
-let chestLights = [];
+let chestLights = [], homeChest;
+function chestLight(art, tier, start) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  canvas.setAttribute('aria-hidden', 'true');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.scale(2, 2);
+  art.prepend(canvas);
+  const earned = art.parentElement.classList.contains('earned');
+  return { ctx, stamp: stamper(ctx), tier, earned, start };
+}
+export function lightHome(art, tier) {
+  homeChest = chestLight(art, tier, 0);
+}
 export function lightChests(sheet) {
   const start = performance.now() / 1000;
-  chestLights = Array.from(sheet.querySelectorAll('.daily-art'), (art, tier) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 256;
-    canvas.setAttribute('aria-hidden', 'true');
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-    ctx.scale(2, 2);
-    art.prepend(canvas);
-    const earned = art.parentElement.classList.contains('earned');
-    return { ctx, stamp: stamper(ctx), tier, earned, start };
-  }).filter(Boolean);
+  chestLights = Array.from(sheet.querySelectorAll('.daily-art'), (art, tier) => chestLight(art, tier, start)).filter(Boolean);
   sheet.addEventListener('close', () => { if (!sheet.open) chestLights = []; }, { once: true });
 }
 
@@ -143,14 +147,14 @@ function treasureWave(stamp, tier, age) {
 
 let last = 0;
 export function drawCards(ms) {
-  if ((!cards.size && !chestLights.length) || reduce.matches || ms - last < 33 || document.hidden) return;
+  if (reduce.matches || ms - last < 33 || document.hidden) return;
   const dt = Math.min(0.08, (ms - last) / 1000);
   last = ms;
   if (chestLights.length) {
     for (const chest of chestLights) paintChest(chest, ms / 1000);
     return;
   }
-  if (document.querySelector('dialog[open]')) return;
+  if (!document.querySelector('dialog[open]') && homeChest && scrollY < 440) paintChest(homeChest, ms / 1000);
   for (const card of cards.values()) {
     if (!card.visible) continue;
     card.age += dt;
@@ -164,7 +168,7 @@ reduce.addEventListener('change', () => {
   }
 });
 
-// Category selects the base colour. Only completion order sets the intensity and chest tier.
+// Category selects the base colour. Completion order sets the intensity.
 function paint(c, category, j, t, age) {
   const { sin, cos, PI } = Math,
     T = PI * 2,

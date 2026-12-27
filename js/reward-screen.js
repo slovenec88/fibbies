@@ -540,7 +540,7 @@ $('.chest-base').animate([{transform:'scale(1.13,.83)'},{transform:'scale(.95,1.
       <div class="rw-card${ran ? ' runaway' : ''}" data-rarity="${f.rarity}">
         <div class="rw-critter">${ran ? `<div class="rw-runner">${critterSVG(f)}</div>` : critterSVG(f)}</div>
         <div class="rw-card-text">
-          <span class="rw-new">${rw.isNew ? t('newFriend') : t('dupe', { n: copies })}</span>
+          <span class="rw-new">${rw.returning ? t('reunited') : rw.isNew ? t('newFriend') : t('dupe', { n: copies })}</span>
           <b>${esc(f.name)}</b>
           <span class="rw-rarity">${t('rarity')[f.rarity]}</span>${stars(f.stage, false)}
           <small${!ran && copies >= 2 ? ' class="rw-merge"' : ''}>${esc(!ran && copies >= 2 ? t('mergeHint') : f.blurb)}</small>

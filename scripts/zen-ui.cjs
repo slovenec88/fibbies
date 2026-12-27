@@ -58,21 +58,27 @@ async function shortcuts(page) {
       Element.prototype.animate = function (...args) {
         if (this.parentElement?.classList.contains('launch-flight') && this.localName === 'svg') {
           window.flights++;
+          const icon = document.querySelector('.mission[data-test] .quick-play').getBoundingClientRect();
+          window.launchOffset = Math.abs(parseFloat(this.parentElement.style.top) - icon.y);
+          window.iconHeight = icon.height;
           if (broken) throw Error('animation unavailable');
         }
         return animate.apply(this, args);
       };
     }, i === 2);
+    await page.click('#trail-pick');
     const card = page.locator('.mission').nth(i);
     const id = await card.getAttribute('data-play');
+    await card.evaluate(el => el.dataset.test = '1');
     await card.click();
     await page.waitForSelector('#pl-next');
     assert.ok(page.url().endsWith('#/play/' + id));
     assert.equal(await page.innerText('#pl-routine'), title);
     assert.equal(await page.evaluate(() => window.flights), i === 1 ? 0 : 1);
+    if (i !== 1) assert.ok(await page.evaluate(() => window.launchOffset < 40 && window.iconHeight > 0));
     await page.waitForSelector('.launch-flight', { state: 'detached' });
     await page.goto('http://localhost/?test=' + i);
-    await page.waitForSelector('.mission');
+    await page.waitForSelector('#trail-go');
   }
 }
 
@@ -118,7 +124,7 @@ async function run(browser) {
     await page.goto('http://localhost/');
     const headings = await page.locator('#view-home .sec-title').evaluateAll(nodes => nodes.map(n => n.id));
     assert.deepEqual(headings, ['stretching-title', 'strength-title', 'mindfulness-title']);
-    assert.equal(await page.locator('#quick-starts + #mine').count(), 1);
+    assert.equal(await page.locator('#progress-card + #mine').count(), 1);
     assert.equal(await page.locator('#routine-list-strength + section[aria-labelledby="mindfulness-title"] #zen-hub').count(), 1);
     assert.equal(await page.locator('#zen-hub').count(), 1);
     const titles = { sl: 'Umirjanje', de: 'Achtsamkeit', en: 'Mindfulness', es: 'Atención plena',
@@ -286,6 +292,7 @@ async function run(browser) {
         assert.deepEqual(await progress(), replayed);
         // A fresh start from today's card takes one tap and doesn't inherit the previous ending.
         await click('.kp-close');
+        await click('#trail-pick');
         await click('.mission[data-play="' + id + '"]');
         await page.waitForSelector('#pl-next');
         assert.ok(page.url().endsWith('#/play/' + id));
