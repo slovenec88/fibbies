@@ -20,46 +20,63 @@ export function launchControl(button, start) {
       ${launchPal()}
     </span>
     <svg viewBox="0 0 340 112" preserveAspectRatio="none" class="launch-elastic" aria-hidden="true">
-      <g fill="none" stroke-linecap="round">
-        <path class="rubber" stroke="#ba3e61" stroke-width="11"/>
-        <path class="rubber" stroke="#ff6d86" stroke-width="9" transform="translate(0 -2)"/>
-        <path class="rubber" stroke="#ffbbc4" stroke-width="2.5" transform="translate(0 -4)"/>
-        ${[1, -1].map(side => `<g transform="translate(170 0) scale(${side} 1) translate(-170 0)">
-          <ellipse cx="37" cy="37" rx="14" ry="9" transform="rotate(22 37 37)" stroke="#ff6383" stroke-width="7"/>
-          <path d="M25 31q5-7 18 0" stroke="#ffccd7" stroke-width="2"/>
-          <path d="M54 38l-3 10" stroke="#aa3559" stroke-width="7"/>
-        </g>`).join('')}
-      </g>
     </svg>
     <span class="launch-caption">
       <span class="zen-label"><span class="launch-hint" aria-live="polite"></span>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5l6 6 6-6M6 13l6 6 6-6"/></svg>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
       </span>
       <span class="zen-total"></span>
     </span>`;
   button.querySelector('.zen-total').append(time);
   const buddy = button.querySelector('.launch-buddy');
-  const rubber = button.querySelectorAll('.rubber');
   const label = button.querySelector('.launch-hint');
+  const art = button.querySelector('.launch-elastic');
+  art.innerHTML = ['#ff6587', '#ffa73b', '#16b398'].map((color, i) => {
+    const h = 32 + i * 9, x = i === 1 ? 34 : 45;
+    return `<g fill="${color}"><path fill="none" stroke="${color}"/><circle cx="${x}" cy="${h}" r="5"/><circle cx="${340 - x}" cy="${h}" r="5"/></g>`;
+  }).join('');
+  const strands = art.querySelectorAll('path');
   function draw(k) {
-    const y = 65 + 36 * k;
-    const curve = `M52 43 Q111 ${49 + 21 * k} 141 ${y - 4} Q170 ${y + 4} 199 ${y - 4} Q229 ${49 + 21 * k} 288 43`;
-    for (const strand of rubber) strand.setAttribute('d', curve);
-    buddy.style.transform = `translateY(${k * 33}%) scale(${1 + k * .16},${1 - k * .19})`;
+    buddy.style.transform = `translateY(${k * 34}%) scale(${1 + k * .16},${1 - k * .19})`;
+    strands.forEach((path, i) => {
+      const h = 32 + i * 9, x = i === 1 ? 34 : 45, mid = 63 + 34 * k + 2 * i;
+      path.setAttribute('d', `M${x} ${h} C90 ${h + 2} 113 ${mid} 170 ${mid} S250 ${h + 2} ${340 - x} ${h}`);
+      path.setAttribute('stroke-width', 4.5 - k * 1.6);
+    });
   }
-  const stop = bindPull(button, 'down', label, t('launchPal'), draw, () => {
+  const stop = bindPull(button, 'down', label, t('start'), draw, () => {
     if (!quiet()) fly(buddy.getBoundingClientRect());
     start();
-  }, { travel: 38, focus: false, onStart: unlockAudio });
+  }, { travel: 38, threshold: 5 / 38, focus: false, onStart: unlockAudio });
   button.setAttribute('aria-label', t('start') + ' · ' + t('launchPal'));
-  return stop;
+  let frame, timer;
+  function hint() {
+    if (!buddy.isConnected) return;
+    timer = setTimeout(hint, 5330);
+    if (quiet() || button.matches('.dragging')) return;
+    const begin = performance.now();
+    function dip(now) {
+      if (!buddy.isConnected || button.matches('.dragging')) return;
+      if (quiet()) return draw(0);
+      const p = Math.min(1, (now - begin) / 930);
+      const k = p < .62 ? .5 - .5 * Math.cos(Math.PI * p / .62) : .5 + .5 * Math.cos(Math.PI * (p - .62) / .38);
+      draw(k * .19);
+      if (p < 1) frame = requestAnimationFrame(dip);
+    }
+    frame = requestAnimationFrame(dip);
+  }
+  timer = setTimeout(hint, 850);
+  return () => {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    stop();
+  };
 }
 
-// Quick starts keep their single tap. Launch from the play icon before the view changes.
+// Recent and favourite workouts launch directly from their play buttons.
 export function launchQuick(button) {
   if (quiet()) return;
-  const icon = button.querySelector('.quick-play') || button;
-  const b = icon.getBoundingClientRect();
+  const b = button.getBoundingClientRect();
   const width = Math.min(94, innerWidth * .25);
   const left = Math.max(6, Math.min(innerWidth - width - 6, b.left + (b.width - width) / 2));
   fly({ left, top: b.top + b.height / 2 - width * .42, width }, true);

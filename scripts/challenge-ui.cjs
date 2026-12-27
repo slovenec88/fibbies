@@ -32,21 +32,17 @@ async function run(browser) {
       .locator('.mission canvas')
       .first()
       .evaluate((c) => c.toDataURL());
-  assert.equal(await cards.count(), 0);
-  const selected = () => page.getAttribute('#trail-go', 'data-play');
-  const homePixels = () => page.locator('.trail-wish canvas').evaluate(c => c.toDataURL());
-  assert.match(await page.getAttribute('#stats', 'aria-label'), /^0 dni zapored, Stopnja /);
+  const suggestions = () => cards.evaluateAll(bs => bs.map(b => ({ cat: b.dataset.cat, id: b.dataset.open })));
+  const nextChest = () => page.innerText('.daily-chests li[aria-current=step] span:first-of-type');
+  assert.match(await page.getAttribute('#stats', 'aria-label'), /^0 dni zapored.*Stopnja /);
   const movingLids = () => page.locator('.daily-art .chest-lid').evaluateAll(lids =>
     lids.filter(lid => lid.getAnimations().some(a => a.animationName === 'lid-hop')).length);
   for (const width of [390, 720]) {
     await page.setViewportSize({ width, height: 844 });
-    assert.equal((await page.locator('.pal').boundingBox()).width, 64);
-    const prize = await page.locator('#trail').boundingBox();
-    for (const part of ['.trail-guest svg', '.trail-box svg']) {
-      const box = await page.locator('#trail ' + part).boundingBox();
-      assert.ok(box.y >= prize.y && box.y + box.height <= prize.y + prize.height);
-    }
-    await click('#prize strong');
+    assert.ok((await page.locator('.pal').boundingBox()).width >= 44);
+    assert.ok(await page.isVisible('.meadow .camp'));
+    assert.equal(await cards.count(), 4);
+    await click('#prize');
     assert.match(await page.innerText('#sheet-home'), /18/);
     assert.equal(await page.locator('.daily-chests li').count(), 4);
     assert.equal(await movingLids(), 0);
@@ -54,37 +50,26 @@ async function run(browser) {
     await click('#sheet-home .sheet-done');
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await click('#trail-pick');
   assert.deepEqual(await ranks(), [0, 0, 0, 0]);
-  const ids = await cards.evaluateAll((bs) => bs.map((b) => ({ cat: b.dataset.cat, id: b.dataset.play })));
-  await click('#sheet-home .sheet-done');
-  const drag = async (x, y, dx) => {
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x + dx, y, { steps: 6 });
-    await page.mouse.up();
-  };
-  assert.equal(await selected(), ids[0].id);
-  const go = await page.locator('#trail-go').boundingBox();
-  await drag(go.x + 120, go.y + 16, -80);
-  assert.equal(await selected(), ids[1].id);
-  assert.equal(await page.locator('dialog[open], #view-player.active').count(), 0);
-  await click('#btn-settings');
-  await click('#set-scale [data-v="1.25"]');
-  await click('#set-close');
-  assert.equal(await selected(), ids[1].id);
-  await drag(90, 160, 90);
-  assert.equal(await selected(), ids[0].id);
-  assert.equal(await page.locator('dialog[open]').count(), 0);
-  await page.locator('#trail-go').press('ArrowLeft');
-  assert.equal(await selected(), ids[3].id);
+  const ids = await suggestions();
+  assert.deepEqual(ids.map(r => r.cat), ['before', 'strength', 'after', 'evening']);
   for (const { id } of ids) {
-    await page.locator('#trail-go').press('ArrowRight');
-    assert.equal(await selected(), id);
+    await click('.mission[data-open="' + id + '"]');
+    await page.waitForSelector('#dt-start');
+    assert.ok(page.url().endsWith('#/r/' + id));
+    await click('#dt-back');
+    await page.waitForSelector('#prize');
   }
-  await click('#btn-settings');
-  await click('#set-scale [data-v="1"]');
-  await click('#set-close');
+  const times = await cards.locator('small').allInnerTexts();
+  for (const scale of ['1.25', '1']) {
+    await click('#btn-settings');
+    await click('#set-scale [data-v="' + scale + '"]');
+    await click('#set-close');
+    assert.deepEqual(await suggestions(), ids);
+    const scaled = await cards.locator('small').allInnerTexts();
+    if (scale === '1') assert.deepEqual(scaled, times);
+    else assert.notDeepEqual(scaled, times);
+  }
   const order = [2, 0, 3, 1];
   for (let n = 1; n <= 4; n++) {
     await page.evaluate(
@@ -95,6 +80,8 @@ async function run(browser) {
           String(d.getMonth() + 1).padStart(2, '0'),
           String(d.getDate()).padStart(2, '0'),
         ].join('-');
+        // A repeat advances the chest cycle but not the number of different categories.
+        localStorage.setItem('limber.profile', JSON.stringify({ xp: 0, chests: n + 1, chestTrail: [0,1,2].slice(0, (n + 1) % 4) }));
         const rows = order.slice(0, n).map((i) => ({ ...ids[i], day, secs: 123, ratio: 0.5 }));
         localStorage.setItem(
           'limber.history',
@@ -104,19 +91,14 @@ async function run(browser) {
       { ids, order, n },
     );
     await page.reload();
-    await page.waitForSelector('#trail-go');
-    assert.equal(await selected(), n === 4 ? 'hiit-starter' : ids.find((_, i) => !order.slice(0, n).includes(i)).id);
-    assert.equal(await page.locator('.trail-past').count(), n % 4);
-    await click('#trail-pick');
     await page.waitForSelector('.mission canvas');
     assert.deepEqual(
       await ranks(),
       ids.map((_, i) => order.slice(0, n).indexOf(i) + 1),
     );
-    if (n === 3) assert.equal(await page.innerText('#prize strong'), 'Legendarna skrinja');
-    if (n === 4) assert.equal(await page.getAttribute('.long-start', 'data-play'), 'hiit-starter');
+    assert.deepEqual(await suggestions(), ids);
     assert.equal(await page.locator('.mission canvas').count(), n);
-    assert.equal(await page.locator('.mission .tick').count(), n);
+    assert.equal(await page.locator('.mission .tick').count(), 0);
     assert.equal(await page.locator('.mission[data-rank="0"] canvas').count(), 0);
     assert.ok(
       await page
@@ -127,24 +109,27 @@ async function run(browser) {
     const before = await pixels();
     await page.waitForTimeout(210);
     assert.ok(before !== (await pixels()));
+    await click('#prize');
+    const opened = (n + 1) % 4;
+    assert.equal(await movingLids(), opened);
+    assert.equal(await page.locator('.daily-chests li.earned').count(), opened);
+    assert.equal(await page.locator('.daily-chests li').nth(opened).getAttribute('aria-current'), 'step');
+    assert.equal(await page.locator('.bonus-groups li.done').count(), n);
+    assert.equal(await page.locator('.bonus-groups li b').nth(order[0]).innerText(), '2×');
+    if (n === 4) assert.equal(await page.innerText('.daily-bonus b'), '×2');
     await click('#sheet-home .sheet-done');
-    if (n === 2) {
-      await click('#prize strong');
-      assert.equal(await movingLids(), 2);
-      await click('#sheet-home .sheet-done');
-    }
     if (process.env.SHOTS) await page.screenshot({ path: '/tmp/B6-' + n + '.png' });
   }
-  await click('#prize strong');
+  await click('#prize');
   const lights = page.locator('.daily-art canvas');
   const frames = () => lights.evaluateAll(canvases => canvases.map(c => c.toDataURL()));
   assert.equal(await lights.count(), 4);
-  assert.equal(await movingLids(), 4);
+  assert.equal(await movingLids(), 1);
   const initial = await frames();
-  const behind = await homePixels();
+  const behind = await pixels();
   await page.waitForTimeout(300);
   assert.ok((await frames()).every((frame, i) => frame !== initial[i]));
-  assert.equal(await homePixels(), behind);
+  assert.equal(await pixels(), behind);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   assert.equal(await page.locator('.daily-art canvas:visible').count(), 0);
   assert.equal(await movingLids(), 0);
@@ -155,33 +140,12 @@ async function run(browser) {
   await click('#sheet-home .sheet-done');
   await page.waitForSelector('.daily-art canvas', { state: 'detached' });
   await page.waitForTimeout(220);
-  assert.notEqual(await homePixels(), behind);
-  await click('#trail-pick');
+  assert.notEqual(await pixels(), behind);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForTimeout(150);
   const still = await pixels();
   await page.waitForTimeout(200);
   assert.ok(still === (await pixels()));
-  await click('#sheet-home .sheet-done');
-  assert.equal(await page.innerText('#prize strong'), 'Za jutri');
-  assert.match(await page.innerText('#prize'), /Nad 18 minut/);
-  await click('#prize strong');
-  assert.equal(await page.locator('.daily-chests .earned').count(), 4);
-  assert.equal(await page.innerText('.daily-chests li:last-child b'), '1×');
-  assert.match(await page.innerText('.daily-bonus'), /×2/);
-  await click('#sheet-home .sheet-done');
-  await page.evaluate(() => {
-    const history = JSON.parse(localStorage.getItem('limber.history'));
-    const extra = { ...history.at(-1), secs: 1081 };
-    localStorage.setItem('limber.history', JSON.stringify([...history, extra, extra]));
-  });
-  await page.reload();
-  await click('#prize strong');
-  assert.equal(await page.innerText('.daily-chests li:last-child b'), '3×');
-  await click('#sheet-home .sheet-done');
-  await page.evaluate(() => localStorage.setItem('limber.history',
-    JSON.stringify(JSON.parse(localStorage.getItem('limber.history')).slice(0, -2))));
-  await page.reload();
   await click('#past');
   assert.match(await page.locator('#sheet-home .mine-row').first().innerText(), /2:03/);
   await click('#sheet-home .sheet-done');
@@ -210,7 +174,7 @@ async function run(browser) {
   const other = await context.newPage();
   await other.goto(origin);
   await other.evaluate(() => localStorage.setItem('limber.favorites', '[]'));
-  await click('#album-close');
+  await click('[data-panel=today]');
   await page.waitForSelector('#mine [data-open="' + id + '"]', { state: 'detached' });
   await click('#pickFav');
   await other.evaluate(id => localStorage.setItem('limber.favorites', JSON.stringify([id])), id);
@@ -229,7 +193,7 @@ async function run(browser) {
   assert.deepEqual(await stored('limber.favorites'), []);
   await click('#dt-back');
   await page.waitForSelector('#stats');
-  assert.match(await page.getAttribute('#stats', 'aria-label'), /^1 dan zapored, Stopnja /);
+  assert.match(await page.getAttribute('#stats', 'aria-label'), /^1 dan zapored.*Stopnja /);
   await page.evaluate(() => {
     const row = JSON.parse(localStorage.getItem('limber.history')).at(-1);
     localStorage.setItem('limber.history', JSON.stringify(Array(51).fill(row)));
@@ -244,6 +208,17 @@ async function run(browser) {
   assert.match(await page.innerText('#sheet-home'), /XP/);
   await click('#sheet-home .sheet-done');
   await page.evaluate(rows => localStorage.setItem('limber.history', JSON.stringify(rows)), original);
+  // One of seven pins overlaps the last workout. All must stay reachable exactly once.
+  await click('#pickFav');
+  const pins = await page.locator('#sheet-home [data-fav]').evaluateAll(
+    (buttons, recent) => [recent, ...buttons.map(b => b.dataset.fav).filter(id => id !== recent).slice(0, 6)], recent);
+  await page.evaluate(ids => localStorage.setItem('limber.favorites', JSON.stringify(ids)), pins);
+  await page.reload();
+  await page.waitForSelector('#mine .repeat');
+  for (const data of ['open', 'play']) {
+    assert.deepEqual(await page.locator('#mine [data-' + data + ']').evaluateAll(
+      (buttons, key) => buttons.map(b => b.dataset[key]), data), pins);
+  }
   await page.setViewportSize({ width: 320, height: 760 });
   await page.emulateMedia({ colorScheme: 'dark' });
   for (const lang of ['sl', 'de', 'es', 'fr', 'it', 'pt', 'en']) {
@@ -254,52 +229,49 @@ async function run(browser) {
     await page.reload();
     await page.waitForSelector('#prize');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), lang);
-    assert.match(await page.innerText('#prize'), /18/, lang);
+    assert.equal(await page.innerText('[data-panel=today]'), { sl: 'Začetek', de: 'Start', es: 'Inicio', fr: 'Accueil', it: 'Inizio', pt: 'Início', en: 'Start' }[lang]);
+    await click('#prize');
+    assert.match(await page.innerText('#sheet-home'), /18/, lang);
+    await click('#sheet-home .sheet-done');
     if (process.env.SHOTS) await page.screenshot({ path: '/tmp/B6-' + lang + '.png' });
   }
   assert.equal(await page.locator('[data-min]').count(), 0);
-  await click('#trail-pick');
   assert.equal(await cards.count(), 4);
-  await click('#sheet-home .sheet-done');
   assert.equal((await stored('limber.settings')).scale, 1.25);
   // Leave the completed dashboard visible across 2 AM. The first tap must use the new day.
-  assert.equal(await selected(), 'hiit-starter');
-  const previousPlace = await page.getAttribute('#trail', 'data-place');
+  const previousPlace = await page.getAttribute('.meadow', 'data-place');
   await page.clock.setFixedTime(new Date(beforeReset + 120000));
-  await click('#prize strong');
+  await click('#prize');
   assert.equal(await page.innerText('.daily-bonus b'), '×1');
-  assert.equal(await page.locator('.daily-chests .earned').count(), 0);
-  assert.equal(await page.getAttribute('.daily-chests li:first-child', 'aria-current'), 'step');
-  assert.notEqual(await page.getAttribute('#trail', 'data-place'), previousPlace);
-  assert.equal(await selected(), ids[0].id);
+  assert.equal(await page.locator('.daily-chests .earned').count(), 1);
+  assert.equal(await page.getAttribute('.daily-chests li:nth-child(2)', 'aria-current'), 'step');
+  assert.notEqual(await page.getAttribute('.meadow', 'data-place'), previousPlace);
   await click('#sheet-home .sheet-done');
-  await click('#trail-pick');
   assert.deepEqual(await ranks(), [0, 0, 0, 0]);
-  await click('#sheet-home .sheet-done');
+  for (const [i, row] of (await suggestions()).entries()) {
+    assert.equal(row.cat, ids[i].cat);
+    assert.notEqual(row.id, ids[i].id);
+  }
   await click('#stats');
   assert.match(await page.innerText('#sheet-home'), /×1/);
   await click('#sheet-home .sheet-done');
   await page.evaluate(() => localStorage.setItem('limber.profile', JSON.stringify({
-    xp: 800, chests: 2, escaped: 'octi', lastRanAway: true, chestTrail: [0, 1],
+    xp: 800, chests: 2, escaped: 'octi', lastRanAway: true, chestTrail: [3, 1],
   })));
   await page.reload();
-  await page.waitForSelector('#trail.trail-back');
-  assert.equal(await page.innerText('#prize strong'), 'Epic chest');
-  assert.match(await page.innerText('.trail-story'), /Octi/);
-  assert.equal(await page.locator('.trail-past').count(), 2);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.locator('.trail-guest').evaluate(el => {
-    const peek = el.getAnimations().find(a => a.animationName === 'trail-peek');
-    peek.pause();
-    peek.currentTime = 2000;
-  });
-  await click('.trail-box');
+  await click('#prize');
+  assert.equal(await nextChest(), 'Epic chest');
   assert.match(await page.innerText('.trail-note'), /Octi/);
-  assert.equal(await page.locator('.daily-chests .earned').count(), 0);
+  assert.equal(await page.getAttribute('.daily-chests li:first-child .daily-art', 'data-tier'), '3');
+  assert.equal(await page.locator('.daily-chests .earned').count(), 2);
   await click('#sheet-home .sheet-done');
-  await page.locator('#trail-go').press('ArrowRight');
-  const picked = ids[1].id;
-  await click('#trail-go');
+  await click('[data-panel=catalog]');
+  await click('#chips [data-cat=before]');
+  const picked = 'runner-warmup';
+  await click('#routine-list [data-open="' + picked + '"]');
+  await page.waitForSelector('#dt-start');
+  await page.press('#dt-start','Enter');
   await page.waitForSelector('#pl-play');
   assert.ok(page.url().endsWith('#/play/' + picked));
   await page.evaluate(async () => {
@@ -315,20 +287,19 @@ async function run(browser) {
   const saved = await stored('limber.profile');
   assert.equal(saved.escaped, null);
   assert.equal(saved.catches[0].k, 'octi@1');
-  assert.deepEqual(saved.chestTrail, [0, 1, 2]);
+  assert.deepEqual(saved.chestTrail, [3, 1, 2]);
   assert.equal((await stored('limber.history')).at(-1).chestTier, 2);
   await click('#rw-home');
-  await page.waitForSelector('#view-home.active #trail');
-  assert.equal(await page.innerText('#prize strong'), 'Legendary chest');
-  assert.match(await page.innerText('#collection'), /Octi/);
-  await click('#prize strong');
-  assert.equal(await page.locator('.daily-chests li.earned').count(), 1);
-  assert.match(await page.innerText('.daily-chests li.earned'), /Epic chest/);
+  await page.waitForSelector('#view-home.active .camp [data-fib="octi@1"]');
+  await click('#prize');
+  assert.equal(await nextChest(), 'Legendary chest');
+  assert.equal(await page.locator('.daily-chests li.earned').count(), 3);
+  assert.match(await page.locator('.daily-chests li.earned').last().innerText(), /Epic chest/);
   await click('#sheet-home .sheet-done');
   await page.clock.setFixedTime(new Date(beforeReset + 86400000 + 120000));
-  await click('#prize strong');
-  assert.equal(await page.locator('.daily-chests .earned').count(), 0);
-  assert.equal(await page.innerText('#prize strong'), 'Legendary chest');
+  await click('#prize');
+  assert.equal(await page.locator('.daily-chests .earned').count(), 3);
+  assert.equal(await nextChest(), 'Legendary chest');
   assert.equal(await page.innerText('.daily-bonus b'), '×1');
   assert.deepEqual(errors, []);
   console.log(

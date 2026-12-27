@@ -95,6 +95,7 @@ async function run(browser) {
   await other.waitForSelector('#set-scale [data-v="1"][aria-checked=true]');
   await click('#set-close');
 
+  await click('[data-panel=catalog]');
   await click('#flex-card');
   // Exactly one question at a time. Zero is a valid answer, and both sides are required.
   for (const id of ['toe', 'quad', 'squat', 'shoulder']) {
@@ -240,7 +241,7 @@ async function run(browser) {
     localStorage.setItem('limber.profile', JSON.stringify(p));
   });
   await page.goto(origin + '/?merge');
-  await click('.col-item.can-merge');
+  await click('.camp [data-fib]');
   await fail('limber.profile');
   await click('#fs-merge');
   await page.locator('.pair-pull').press('Enter');

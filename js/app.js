@@ -1,4 +1,5 @@
-import { renderTrail, habitatNote } from './trail.js';
+import { arrangeFriends } from './camp.js';
+import { habitatNote } from './trail.js';
 import { habitatSVG } from './habitats.js';
 import { addCard, resetCards, drawCards, celebrateCard, lightChests } from './challenge.js';
 import { STRETCHES, CATEGORIES, FOCUS, ROUTINES, routineSeconds, buildTimeline, sideLabel, holdSecs, routineScale } from './data.js';
@@ -9,20 +10,20 @@ import { Figure } from './figure.js';
 import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
 import { wakeLock } from './wakelock.js';
 import { Session } from './session.js';
-import { loadProfile, saveProfile, computeReward, regularDays, applyReward, dailyHabitat, todaysChests, todaysCats, counts, levelProgress, fmtBig, xpLabel, QUESTS, dailyBonus, LONG_SECS, TIERS } from './rewards.js';
-import { collectionHTML, formsHTML, albumHTML } from './friends-ui.js';
+import { loadProfile, saveProfile, computeReward, regularDays, applyReward, dailyHabitat, todaysCats, counts, levelProgress, fmtBig, xpLabel, QUESTS, dailyBonus, LONG_SECS, TIERS } from './rewards.js';
+import { formsHTML, albumHTML } from './friends-ui.js';
 import { fibbie, parseKey, countOf, mergeFibbies, MAX_STAGE } from './fibbies.js';
 import { FLEX_TESTS, WEEK_DAYS, loadFlex, saveFlex, scoreOf, levelOf, cleanAnswer, imbalances, daysSinceLast, fmtDay, flexChartSVG, chartPoints } from './flex.js';
 import { critterSVG, chestSVG, esc, stars } from './critter.js';
 import { playReward } from './reward-screen.js';
-import { playKnot } from './knot.js';
+
 import { playMerge } from './merge-fx.js';
 import { native, isNative } from './native.js';
 import { t, LANGS, getLang, setLang, onLangChange, translateDom, numLocale } from './i18n.js';
 import { readJSON, writeJSON, saveSession, onSaveFail, requestPersistence, makeBackupCode, readBackupCode, replaceProgress, xpOf } from './storage.js';
 import { exerciseGuide, localizeContent } from './localize.js';
 import { setupInstallPrompt } from './install.js';
-import { palHTML, palTap, palContext, palWelcome } from './pal.js';
+import { palBody, palHTML, palTap, palContext, palWelcome } from './pal.js';
 import { APP_VERSION } from './version.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -88,7 +89,8 @@ const fmtTime = (s) => {
 // and everything starts fresh after that.
 const DAY_ENDS_AT = 2; // hours after midnight
 const dayKey = (at = new Date()) => {
-  const d = new Date(at.getTime() - DAY_ENDS_AT * 3600e3);
+  const d = new Date(at);
+  if (d.getHours() < DAY_ENDS_AT) d.setDate(d.getDate() - 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const firstStretch = (r) => STRETCHES[r.items[0][0]];
@@ -220,12 +222,18 @@ const chipHTML = (key, id, on, icon, label) => `
 let homeDay = null; // the day the home screen was drawn for
 // Refresh the daily habitat, bonus and picks after 2 AM. Chest progress carries forward.
 const refreshIfNewDay = () => { if (currentView === 'home' && homeDay !== dayKey() && !document.querySelector('dialog[open]')) renderHome(); };
+let homeTimer;
 function renderHome() {
   homeDay = dayKey();
+  clearTimeout(homeTimer);
+  const next = new Date();
+  if (next.getHours() >= DAY_ENDS_AT) next.setDate(next.getDate() + 1);
+  next.setHours(DAY_ENDS_AT, 0, 0, 0);
+  homeTimer = setTimeout(refreshIfNewDay, next.getTime() - Date.now() + 100);
   syncLength();
   renderProgress();
   renderMine();
-  renderCollection();
+  if (!albumPage.hidden) renderAlbum();
   renderFlexCard();
 
   // Stretching filters by occasion and strength by body area. Breathing has no filters.
@@ -244,8 +252,7 @@ function renderHome() {
 /** Days with a session this week (Monday first). */
 function daysThisWeek() {
   const days = new Set(log.filter(counts).map((x) => x.day));
-  const monday = new Date(Date.now() - DAY_ENDS_AT * 3600e3); // today, by the 2 AM rule
-  monday.setHours(12, 0, 0, 0); // noon + the shift in dayKey() stays on the same date
+  const monday = new Date(dayKey() + 'T12:00:00');
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
   let n = 0;
   for (let i = 0; i < 7; i++) {
@@ -260,7 +267,6 @@ const todayOrder = (day = dayKey()) => [...todaysCats(log, day)].filter((c) => Q
 const homeSheet = $('#sheet-home');
 homeSheet.addEventListener('close', () => {
   if (!homeSheet.open) {
-    resetCards();
     homeSheet.replaceChildren();
   }
 });
@@ -272,7 +278,79 @@ function showHomeSheet(title, content) {
   homeSheet.scrollTop = 0;
 }
 
-const chestHint = (complete) => t(complete ? 'extraChest' : 'longChest', { n: LONG_SECS / 60 });
+const groupName = cat => cat === 'before' ? t('warmupLabel') : catOf(cat).label;
+
+
+const catalog = $('#catalog');
+const albumPage = $('#album');
+const tabs = [...document.querySelectorAll('[data-panel]')];
+const position = {};
+const startArt = $('[data-panel=today] .tab-art');
+startArt.innerHTML = `<svg class="nav-pal" viewBox="0 14 120 102">
+  <g fill="#3fa65a"><ellipse cx="43" cy="104" rx="11" ry="6"/><ellipse cx="77" cy="104" rx="11" ry="6"/></g>
+  ${palBody(72)}</svg>`;
+const tabFigure = new Figure(STRETCHES.jumpingJacks);
+tabFigure.draw(.85,Math.PI*.75); tabFigure.fit();
+$('[data-panel=catalog] .tab-art').append(tabFigure.svg);
+$('[data-panel=album] .tab-art').innerHTML = ['lumi','octi'].map(sp =>
+  `<span class="album-print">${critterSVG(fibbie(sp))}</span>`).join('');
+let jumpFrame;
+function animateTab(tab) {
+  if (reducedMotion.matches) return;
+  const art = $('.tab-art', tab);
+  for(const node of art.querySelectorAll('svg *'))node.getAnimations().forEach(a=>a.cancel());
+  const move = (node, transforms, duration=580) => {
+    node.getAnimations().forEach(a=>a.cancel());
+    return node.animate(transforms.map(transform=>({transform})), {duration,easing:'ease-in-out'});
+  };
+  if(tab.dataset.panel==='today'){
+    move($('.nav-pal',art), ['none','scale(1.16,.78)','translateY(-8px) rotate(9deg) scale(.93,1.08)','translateY(-6px) rotate(-8deg)','scale(1.09,.92)','none']);
+    for(const node of art.querySelectorAll('.pal-eyes,.pal-happy,.pal-grin,.pal-mouth')){
+      const happy=node.matches('.pal-happy,.pal-grin');
+      node.animate({opacity:happy?[0,1,1,1,0]:[1,0,0,0,1]},{duration:550});
+    }
+    move($('.pal-arm-r',art),['rotate(0)','rotate(42deg)','rotate(-15deg)','rotate(38deg)','rotate(0)']);
+  } else if(tab.dataset.panel==='catalog'){
+    cancelAnimationFrame(jumpFrame);
+    const jump=move(tabFigure.svg,['none','translateY(1px)','translateY(-4px)','translateY(1px)','none'],670);
+    function drawJump(){
+      const progress=Math.min(1,jump.currentTime/670);
+      const phase=.75*Math.PI + progress*2*Math.PI;
+      tabFigure.draw((1-Math.cos(phase))/2,phase);
+      if(progress<1&&jump.playState!=='idle')jumpFrame=requestAnimationFrame(drawJump);
+    }
+    jumpFrame=requestAnimationFrame(drawJump);
+  } else {
+    const [left,right]=art.querySelectorAll('.album-print');
+    move(left,['rotate(-12deg)','translate(-7px,-5px) rotate(-30deg)','translate(-5px,-3px) rotate(-22deg)','rotate(-12deg)']);
+    move(right,['rotate(9deg)','translate(4px,-3px) rotate(22deg)','translate(6px,-7px) rotate(18deg)','rotate(9deg)']);
+  }
+}
+function showTab(next) {
+  const active=$('[data-panel][aria-current]');
+  if (currentView === 'home') position[active.dataset.panel] = window.scrollY;
+  catalog.hidden = $('.footnote').hidden = next !== 'catalog';
+  albumPage.hidden = next !== 'album';
+  $('#mine').hidden = $('#progress-card').hidden = next !== 'today';
+  if (!albumPage.hidden) renderAlbum();
+  if (next === 'today') celebrateBonus(new Set(todayOrder()));
+  for(const tab of tabs){
+    if(tab.dataset.panel===next)tab.setAttribute('aria-current','page');
+    else tab.removeAttribute('aria-current');
+    if(tab.dataset.panel===next)animateTab(tab);
+  }
+  window.scrollTo(0,active.dataset.panel===next?0:position[next]||0);
+}
+for(const tab of tabs)tab.onclick=()=>showTab(tab.dataset.panel);
+function team(profile) {
+  const keys = [...new Set(profile.fibs.map(f => f.k).reverse())].slice(0,4);
+  if (!keys.length) return '<button class="wild" aria-label="' + esc(t('openAlbum')) + '">' + critterSVG(fibbie('hippy')) + '</button>';
+  return keys.map((k,i) => {
+    const { sp,stage } = parseKey(k);
+    const f = fibbie(sp,stage);
+    return `<button data-fib="${esc(k)}" aria-label="${esc(f.name)}" aria-haspopup="dialog" style="--delay:-${i * .8}s">${critterSVG(f)}</button>`;
+  }).join('');
+}
 
 function renderProgress() {
   const p = loadProfile(log),
@@ -281,66 +359,59 @@ function renderProgress() {
     n = order.length;
   const st = streak();
   const place = dailyHabitat(homeDay);
-  const previousPlace = $('#trail')?.dataset.place;
-  const selectionKey = homeDay + order.join();
-  const previous = $('#trail')?.dataset.selection === selectionKey ? $('#trail-go').dataset.play : null;
-  const options = QUESTS.map(({ cat }) => {
-    const r = ROUTINES.find(r => r.cat === cat && r.top);
+
+  // A full pass through each category, keyed to the same day as rewards.
+  const day = Date.parse(homeDay + 'T00:00:00Z') / 86400000;
+  const options = QUESTS.map(({ cat }, index) => {
+    const pool = ROUTINES.filter(r => r.cat === cat);
+    const r = pool[(day + index * 3) % pool.length];
     const time = fmtTime(routineSeconds(r, settings.scale));
     const rank = order.indexOf(cat) + 1;
-    const label = catOf(cat).label;
-    const aria = `${label}, ${time}, ${rank ? t('doneToday') + ', ' + t('again') : t('start')}`;
+    const label = groupName(cat);
+    const aria = `${label}, ${r.title}, ${time}`;
     return { id: r.id, cat, rank, time, aria, label };
   });
-  if (n === QUESTS.length && !p.escaped) {
-    const r = routineById('hiit-starter');
-    const time = fmtTime(routineSeconds(r, settings.scale));
-    options.push({ id: r.id, label: t('focus.hiit'), time, aria: `${r.title}, ${time}, ${t('start')}` });
-  }
   $('#progress-card').innerHTML = `
-    <div class="home-head">${palHTML(lp)}<strong>Fibbies</strong>
-      <button id="stats" aria-label="${esc(st + ' ' + t('statStreak', { n: st }) + ', ' + t('level', { n: lp.level }))}" aria-haspopup="dialog"><span class="ms filled" aria-hidden="true">local_fire_department</span>${st}<span class="lvtag">${t('level', { n: lp.level })}</span></button>
-      <button id="btn-settings" class="icon-btn ripple" aria-label="${esc(t('settings'))}"><span class="ms" aria-hidden="true">tune</span></button>
+    <div class="meadow" data-place="${place}">
+      ${habitatSVG(place, 'meadow')}
+      <div class="home-head">${palHTML(lp)}<strong>Fibbies</strong>
+        <button id="stats" aria-haspopup="dialog" aria-label="${st} ${t('statStreak',{n:st})} · ${t('level',{n:lp.level})}"><span class="ms filled" aria-hidden="true">local_fire_department</span>${st}<span class="lvtag">${t('level',{n:lp.level})}</span></button>
+        <button id="btn-settings" class="icon-btn" aria-label="${t('settings')}"><span class="ms" aria-hidden="true">tune</span></button>
+      </div>
+      <div class="camp">${team(p)}</div>
     </div>
-    <div id="trail"></div>`;
-  $('#trail').dataset.selection = selectionKey;
-  renderTrail($('#trail'), place, p.chestTrail, p.escaped, options, previous);
-  if (previousPlace && previousPlace !== place && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    $('#trail').animate([{ opacity: .25, clipPath: 'inset(0 0 0 100% round 28px)' },
-      { opacity: 1, clipPath: 'inset(0 round 28px)' }], { duration: 540, easing: 'cubic-bezier(.15,.55,.3,1)' });
-  }
-  $('#trail-pick').onclick = () => {
-    if (homeDay !== dayKey()) {
-      renderHome();
-      $('#trail-pick').click();
-      return;
-    }
-    showHomeSheet(t('pickWorkout'), '<div class="quick-starts" id="quick-starts"></div>');
-    renderQuickStarts(options);
-  };
+    <div class="home-title"><h2>${t('quickStartTitle')}</h2><button class="home-link" id="prize" aria-haspopup="dialog">${t('todayChests')}</button></div>
+    <div class="quick-starts" id="quick-starts"></div>`;
+  arrangeFriends($('.camp'));
+  $('.camp .wild')?.addEventListener('click',()=>showTab('album'));
+  resetCards();
+  renderQuickStarts(options);
   $('#prize').onclick = () => {
     refreshIfNewDay();
     const day = dayKey();
     const done = new Set(todayOrder(day));
-    const totals = todaysChests(log, day);
-    const next = p.chestTrail.length;
-    const chests = TIERS.map((item, i) => {
-      const count = totals[i];
-      const status = i === 3 || count > 1 ? `<b>${count}×</b>`
-        : `<span class="ms filled" role="img" aria-label="${esc(t('doneToday'))}">check_circle</span>`;
-      return `<li class="${count ? 'earned' : ''}" ${i === next ? 'aria-current="step"' : ''}>
-        <div class="daily-art">${chestSVG(i).replaceAll('chest-glow-g', 'todayGlow' + i)}</div>
-        <span>${esc(item.label)}</span>
-        ${count ? status : ''}
+    const trail = loadProfile(log).chestTrail;
+    const chests = TIERS.map((_, i) => {
+      const earned = i < trail.length;
+      const tier = earned ? trail[i] : i;
+      return `<li class="${earned ? 'earned' : ''}" ${i === trail.length ? 'aria-current="step"' : ''}>
+        <div class="daily-art" data-tier="${tier}">${chestSVG(tier).replaceAll('chest-glow-g', 'trailGlow' + i)}</div>
+        <span>${esc(TIERS[tier].label)}</span>
+        ${earned ? `<span class="ms filled" role="img" aria-label="${t('openedChest')}">check_circle</span>` : i===trail.length?`<strong>${t('nextChestLabel')}</strong>`:''}
       </li>`;
     }).join('');
+    const groups = QUESTS.map(({cat}) => {
+      const count = log.filter(h => h.day === day && h.cat === cat && counts(h)).length;
+      return `<li class="${count ? 'done' : ''}"><span>${esc(groupName(cat))}</span><b>${count ? count + '×' : '–'}</b></li>`;
+    }).join('');
     showHomeSheet(t('todayChests'), `
+      <p class="chest-rule">${t('repeatFibers')}</p>
       <ol class="daily-chests">${chests}</ol>
-      <p>${t('trailTip')}</p>
-      ${habitatNote(dailyHabitat(day), p.escaped)}
+      <p>${t('trailTip')} ${t('longChest', {n: LONG_SECS / 60})}</p>
       <div class="daily-bonus"><strong>${t('todayBonus')}</strong><b>×${fmtX(dailyBonus(done))}</b></div>
       <p>${t(done.size === 4 ? 'fullBonus' : 'rewardRules')}</p>
-      <p class="daily-extra">${chestHint(false)}</p>`);
+      <ul class="bonus-groups">${groups}</ul>
+      ${habitatNote(dailyHabitat(day), p.escaped)}`);
     lightChests(homeSheet);
   };
   palContext(n);
@@ -362,23 +433,16 @@ function renderQuickStarts(options) {
   const box = $('#quick-starts');
   options.forEach(({ cat, id, label, time, rank, aria }, i) => {
     const b = document.createElement('button');
-    if (!cat) {
-      b.className = 'btn tonal long-start';
-      b.dataset.play = id;
-      b.textContent = routineById(id).title + ' · ' + time;
-      box.appendChild(b);
-      return;
-    }
-    b.className = 'mission c' + i + (rank ? ' qs ripple' : '');
+    b.className = 'mission qs c' + i;
     b.dataset.cat = cat;
     b.dataset.rank = rank;
-    b.dataset.play = id;
+    b.dataset.open = id;
     b.setAttribute('aria-label', aria);
     b.innerHTML = `<span class="mission-title">${esc(label)}</span>
       <small>${time}</small>
-      <span class="quick-play ms filled" aria-hidden="true">${rank ? 'replay' : 'play_arrow'}</span>
+      <span class="quick-play ms filled" aria-hidden="true">play_arrow</span>
       <span class="quick-fig" aria-hidden="true"></span>
-      ${rank ? '<span class="tick ms filled" aria-hidden="true">check_circle</span>' : ''}`;
+      `;
     $('.quick-fig', b).appendChild(staticFig(heroStretch(routineById(id)), 0.57));
     box.appendChild(b);
     if (rank) addCard(b, i, rank);
@@ -401,13 +465,13 @@ function favoriteButton(r, pins, detail = false) {
   const pinned = pins.has(r.id);
   return `<button ${detail ? 'id="pin-detail"' : ''} class="heart" data-fav="${r.id}" aria-pressed="${pinned}" aria-label="${esc(t('favorites') + ' · ' + r.title)}"><span aria-hidden="true" class="ms ${pinned ? 'filled' : ''}">favorite</span></button>`;
 }
-function mineRow(r, pins, date = '', repeat = false, recordedSecs = null) {
-  const action = repeat
+function mineRow(r, pins, { date = '', action = 'favorite', recordedSecs = null } = {}) {
+  const control = action === 'play' ? `<button class="repeat" data-play="${r.id}" aria-label="${esc(t('start'))} · ${esc(r.title)}"><span class="ms filled" aria-hidden="true">play_arrow</span></button>` : action === 'repeat'
     ? `<button class="repeat" data-play="${r.id}"><span class="ms" aria-hidden="true">replay</span>${t('again')}</button>`
     : favoriteButton(r, pins);
   return `<div class="mine-row" data-hue style="--h:${r.hue}">
     <button class="mine-link" data-open="${r.id}"><span class="mine-fig" aria-hidden="true">${staticFig(heroStretch(r), 0.58).outerHTML}</span>
-    <span><b>${esc(r.title)}</b><small>${esc(date || catOf(r.cat).label)} · ${fmtTime(recordedSecs ?? routineSeconds(r, settings.scale))}</small></span></button>${action}</div>`;
+    <span><b>${esc(r.title)}</b><small>${esc(date || catOf(r.cat).label)} · ${fmtTime(recordedSecs ?? routineSeconds(r, settings.scale))}</small></span></button>${control}</div>`;
 }
 function renderMine() {
   const pins = readPins();
@@ -417,11 +481,11 @@ function renderMine() {
     .find((h) => counts(h) && routineById(h.id));
   const rows = [...pins]
     .filter((id) => id !== recent?.id)
-    .map((id) => mineRow(routineById(id), pins));
+    .map((id) => mineRow(routineById(id), pins, { action: 'play' }));
   $('#mine').innerHTML = `<div class="home-title"><h2>${t('myWorkouts')}</h2>
-    ${log.some((h) => counts(h) && routineById(h.id)) ? `<button id="past" class="home-link">${t('historyTitle')}<span class="ms" aria-hidden="true">chevron_right</span></button>` : ''}</div>
-    ${recent ? mineRow(routineById(recent.id), pins, fmtDay(recent.day), true) : ''}${rows.join('')}
-    <button id="pickFav" class="home-link"><span class="ms" aria-hidden="true">favorite</span>${t('favorites')}</button>`;
+    ${recent ? `<button id="past" class="home-link">${t('historyTitle')}</button>` : ''}</div>
+    ${recent ? mineRow(routineById(recent.id), pins, { date: fmtDay(recent.day), action: 'repeat' }) : ''}${rows.join('')}
+    <button id="pickFav" class="home-link">${t('favorites')}</button>`;
   $('#pickFav').onclick = () => showHomeSheet(t('favorites'),
     ROUTINES.map((r) => mineRow(r, pins)).join(''));
   if ($('#past')) $('#past').onclick = () => {
@@ -431,7 +495,7 @@ function renderMine() {
     more.onclick = () => {
       const current = readPins();
       more.insertAdjacentHTML('beforebegin', history.splice(0, 50)
-        .map((h) => mineRow(routineById(h.id), current, fmtDay(h.day), false, h.secs)).join(''));
+        .map((h) => mineRow(routineById(h.id), current, { date: fmtDay(h.day), recordedSecs: h.secs })).join(''));
       if (!history.length) more.remove();
     };
     more.onclick();
@@ -454,7 +518,7 @@ function celebrateBonus(done) {
   const day = dayKey();
   // Save the celebration for a visible workout picker.
   bonusTimer = setTimeout(() => {
-    if (!$('#quick-starts') || day !== dayKey()) return;
+    if (currentView !== 'home' || $('#progress-card').hidden || day !== dayKey()) return;
     if (document.hidden) { document.addEventListener('visibilitychange', () => celebrateBonus(todaysCats(log, dayKey())), { once: true }); return; }
     const seen = bonusSeen();
     const fresh = freshCats(done, seen);
@@ -463,24 +527,6 @@ function celebrateBonus(done) {
     for (const cat of fresh) celebrateCard(document.querySelector(`.mission[data-cat="${cat}"]`));
     haptics.buzz(20);
   }, 450);
-}
-
-// Save the arrival for the first time the catch actually scrolls into view.
-const arrival = new IntersectionObserver(([entry]) => {
-  if (entry.intersectionRatio < 0.4) return;
-  entry.target.classList.remove('waiting');
-  arrival.unobserve(entry.target);
-}, { threshold: 0.4 });
-function renderCollection() {
-  const box = $('#collection');
-  const previous = box.querySelector('.friends-feature')?.dataset.caught ?? (box.childElementCount ? '0' : null);
-  arrival.disconnect();
-  box.innerHTML = collectionHTML(loadProfile(), previous);
-  const incoming = box.querySelector('.new-catch');
-  if (incoming && !reducedMotion.matches) {
-    incoming.classList.add('waiting');
-    arrival.observe(incoming);
-  }
 }
 
 // ---------- Fibbie sheet: details + merging ----------
@@ -568,8 +614,8 @@ async function runMerge(key, sp, stage) {
     el.style.background = `oklch(0.85 0.17 ${Math.floor(Math.random() * 360)})`;
     fxl.appendChild(el);
   }
-  if (albumSheet.open) renderAlbum();
-  if (currentView === 'home') { renderCollection(); renderProgress(); }
+  if (!albumPage.hidden) renderAlbum();
+  if (currentView === 'home') { renderProgress(); }
 }
 $('#fib-close').onclick = () => { if (!merging) fibSheet.close(); };
 // While a Fibbie's sheet is open it jumps now and then: soon after opening, then every 6-12 s.
@@ -600,16 +646,10 @@ document.addEventListener('click', (e) => {
 });
 
 // ---------- Fibbie album ----------
-const albumSheet = $('#sheet-album');
+
 let albumFilter = 'all';
 function renderAlbum() {
   $('#album-body').innerHTML = albumHTML(loadProfile(), albumFilter);
-}
-function openAlbum() {
-  albumFilter = 'all';
-  renderAlbum();
-  albumSheet.showModal();
-  albumSheet.scrollTop = 0;
 }
 $('#album-body').onclick = (e) => {
   const control = e.target.closest('[data-friends-filter]');
@@ -617,10 +657,8 @@ $('#album-body').onclick = (e) => {
   albumFilter = control.dataset.friendsFilter;
   renderAlbum();
   $('[data-friends-filter][aria-pressed=true]').focus({ preventScroll: true });
-  albumSheet.scrollTop = 0;
+  window.scrollTo(0,0);
 };
-$('#album-close').onclick = () => albumSheet.close();
-document.addEventListener('click', (e) => { if (e.target.closest('#btn-album')) openAlbum(); });
 
 // ---------- Weekly flexibility check ----------
 const flexSheet = $('#sheet-flex');
@@ -802,7 +840,7 @@ function routineCard(r) {
   return b;
 }
 function renderStretching() {
-  // The Top routines already have quick starts. Favour kinds that still give a chest today.
+  // The Top routines already have quick starts. Favour groups that still raise the daily fiber bonus.
   const stretching = ROUTINES.filter((r) => r.cat !== 'strength');
   const doneToday = todaysCats(log, dayKey());
   const fresh = stretching.filter((r) => !r.top && QUESTS.some((q) => q.cat === r.cat) && !doneToday.has(r.cat));
@@ -884,7 +922,13 @@ document.addEventListener('click', (e) => {
     return;
   }
   const o = e.target.closest('[data-open]');
-  if (o) go(`#/r/${o.dataset.open}`);
+  if (o) {
+    if (o.closest('#quick-starts') && homeDay !== dayKey()) {
+      renderHome();
+      return go('#/r/' + document.querySelector('#quick-starts [data-cat="' + o.dataset.cat + '"]').dataset.open);
+    }
+    go(`#/r/${o.dataset.open}`);
+  }
 });
 
 // ---------- Detail ----------
@@ -1313,16 +1357,6 @@ function renderDone() {
     $('#rw-home').onclick = () => replace('#/');
     return;
   }
-  if (!res.reward.chest) {
-    // Fibers and XP without a chest: a kind already done today, a Quick routine, or all four opened.
-    const rw = res.reward;
-    const left = rw.kindsLeft.map((c) => catOf(c).label).join(', ');
-    rewardPlayer = playKnot(v, rw, {
-      onHome: () => replace('#/'), onAgain: again,
-      note: left ? t('noChestNext', { kinds: left }) : t('challengeDone') + ' ' + chestHint(true),
-    });
-    return;
-  }
   const st = streak();
   rewardPlayer = playReward(v, res.reward, {
     stats: [[fmtTime(res.secs), t('statActive')], [String(res.moves), t(r.cat === 'strength' ? 'exercisesWord' : 'stretchesWord', { n: res.moves })], [String(st), t('statStreak', { n: st })]],
@@ -1335,6 +1369,12 @@ function renderDone() {
 const sheet = $('#sheet-settings');
 const langSheet = $('#lang-sheet');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+reducedMotion.addEventListener('change', () => {
+  if(!reducedMotion.matches)return;
+  cancelAnimationFrame(jumpFrame);
+  for(const effect of $('.tabs').getAnimations({subtree:true}))effect.cancel();
+  tabFigure.draw(.85,Math.PI*.75);
+});
 $('#set-lang').innerHTML = LANGS.map((l, i) => `<button class="m3-item ripple" style="--i:${i}" data-v="${l.id}" role="radio" lang="${l.id}"><span class="li-text"><b>${l.label}</b></span><span class="m3-radio" aria-hidden="true"></span></button>`).join('');
 $('#lang-open').onclick = () => {
   langSheet.showModal();
@@ -1544,6 +1584,7 @@ function route() {
   } else {
     const banked = endSession();
     if (pendingReload && !banked && safeToReload()) { location.reload(); return; }
+    if (currentView === 'done') showTab('today');
     renderHome();
     show('home');
     setTimeout(maybeShowSafety, 700);
@@ -1624,7 +1665,7 @@ function dragToClose(dlg, canClose = () => true) {
     cancel();
   });
 }
-for (const s of [homeSheet, sheet, langSheet, flexSheet, albumSheet, movePreview]) dragToClose(s);
+for (const s of [homeSheet, sheet, langSheet, flexSheet, movePreview]) dragToClose(s);
 dragToClose(fibSheet, () => !merging);
 
 // ---------- Safety note ----------
@@ -1783,7 +1824,11 @@ native.onBackButton(() => {
   const open = [...document.querySelectorAll('dialog[open]')].sort((a, b) => (Number(a.dataset.seq) || 0) - (Number(b.dataset.seq) || 0)).pop();
   if (open) { if (!(open === fibSheet && merging)) open.close(); return; }
   if (currentView === 'player' && session && !session.finished) { confirmEnd(); return; }
-  if (currentView === 'home') { native.exit(); return; }
+  if (currentView === 'home') {
+    if (!catalog.hidden || !albumPage.hidden) showTab('today');
+    else native.exit();
+    return;
+  }
   if (currentView === 'done') { replace('#/'); return; }
   back();
 });

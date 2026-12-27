@@ -62,7 +62,7 @@ Run `node scripts/zen-ui.cjs` for workout launches, landscapes and breathing. Ru
 | Area | Files |
 |---|---|
 | App shell, screens, settings | `index.html`, `styles.css`, `js/app.js` |
-| Home chest trail, swiping between workouts, completed workout effects | `js/trail.js`, `js/challenge.js` |
+| Home tabs, draggable friends, reward scenery, completed workout effects | `js/app.js`, `js/camp.js`, `js/trail.js`, `js/challenge.js` |
 | Stretches, routines | `js/data.js` (research behind the Top routines: [RANKINGS.md](RANKINGS.md)) |
 | Animated figures (two-bone IK) | `js/figure.js` |
 | Follow-along session timer | `js/session.js` |

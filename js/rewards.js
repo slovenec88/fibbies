@@ -80,7 +80,7 @@ export const QUESTS = [
   { cat: 'evening', icon: 'self_improvement' },
 ];
 
-/** Today's bonus: +25% on every chest for each kind of routine (warm-up, cool-down, relax,
+/** Today's bonus: +25% fibers for each kind of routine (warm-up, cool-down, relax,
  *  strength) already done today, so it grows through the day: x1, x1.25, x1.5, x1.75, x2. */
 export const DAILY_STEP = 0.25;
 export const dailyBonus = (cats) => 1 + DAILY_STEP * QUESTS.filter((q) => cats.has(q.cat)).length;
@@ -98,17 +98,25 @@ export function todaysCats(log, day) {
 const RUN_AWAY = [0.35, 0.25, 0.12, 0];
 /** More than this many seconds of real work opens a legendary chest. */
 export const LONG_SECS = 18 * 60;
-// Old saves reset the path every day. Carry the last active day's earned steps
-// across the upgrade, even if the player sees Home before 2 AM and trains after it.
+const recordedChest = h => Number.isInteger(h.chestTier) && !!TIERS[h.chestTier];
+
+// Before tiers were logged, only the last active day's chests carried over.
+// A history-only backup may also contain newer, explicitly awarded chests.
 function legacyTrail(history) {
-  for (let i = history.length - 1; i >= 0; i--) {
-    const h = history[i];
+  const first = history.findIndex(recordedChest);
+  const old = first < 0 ? history : history.slice(0, first);
+  let tiers = [];
+  for (let i = old.length - 1; i >= 0; i--) {
+    const h = old[i];
     if (h.secs > LONG_SECS || (counts(h) && QUESTS.some(q => q.cat === h.cat))) {
-      const tiers = dayTiers(history, h.day);
-      return tiers.slice(tiers.length - tiers.length % TIERS.length);
+      tiers = dayTiers(old, h.day);
+      break;
     }
   }
-  return [];
+  if (first >= 0) {
+    for (const h of history.slice(first)) if (recordedChest(h)) tiers.push(h.chestTier);
+  }
+  return tiers.slice(tiers.length - tiers.length % TIERS.length);
 }
 
 const habitats = ['reef', 'jungle', 'snow', 'savanna', 'moon', 'alps', 'glade'];
@@ -117,27 +125,17 @@ export function dailyHabitat(day) {
   return habitats[(index % habitats.length + habitats.length) % habitats.length];
 }
 
-// A long session upgrades this step, it does not award a second chest.
-function chestFor(cat, secs, prior, step, returning) {
-  const long = secs > LONG_SECS;
-  return {
-    chest: long || returning || (!prior.has(cat) && QUESTS.some(q => q.cat === cat)),
-    tier: long ? 3 : step,
-  };
-}
-
-// Replay the same rules for existing saves without generating new random drops.
+// Replay the old one-per-kind rule only for sessions without a recorded tier.
 function dayTiers(history, day) {
   const prior = new Set(), tiers = [];
   for (const h of history) {
     if (h.day !== day) continue;
     const complete = counts(h);
     if (!complete && !(h.secs > LONG_SECS)) continue;
-    if (Number.isInteger(h.chestTier) && TIERS[h.chestTier]) tiers.push(h.chestTier);
-    else {
-      const step = Math.min(3, QUESTS.filter(q => prior.has(q.cat)).length);
-      const { chest, tier } = chestFor(h.cat, h.secs, prior, step, false);
-      if (chest) tiers.push(tier);
+    if (recordedChest(h)) tiers.push(h.chestTier);
+    else if (h.secs > LONG_SECS) tiers.push(3);
+    else if (!prior.has(h.cat) && QUESTS.some(q => q.cat === h.cat)) {
+      tiers.push(QUESTS.filter(q => prior.has(q.cat)).length);
     }
     if (complete) prior.add(h.cat);
   }
@@ -153,7 +151,6 @@ export function todaysChests(history, day) {
 const round2 = (x) => Math.round(x * 100) / 100;
 
 /**
- * @param o.routine     finished routine
  * @param o.holdSecs    planned seconds of stretching (sum of holds)
  * @param o.ratio       0..1 how much of the session was actually done
  * @param o.secs        seconds actually spent in the session
@@ -165,7 +162,7 @@ const round2 = (x) => Math.round(x * 100) / 100;
  * @param o.profile     current profile (not mutated)
  */
 export function computeReward(o, rand = Math.random) {
-  const { routine, holdSecs, ratio, skips, scale, priorToday, firstToday, streak, profile, secs = 0 } = o;
+  const { holdSecs, ratio, skips, scale, priorToday, firstToday, streak, profile, secs = 0 } = o;
   const base = Math.max(1000, Math.round((holdSecs * FIBERS_PER_SEC * ratio) / 10) * 10);
   const perfect = skips === 0 && ratio >= 0.95;
   const daily = dailyBonus(priorToday);
@@ -189,19 +186,19 @@ export function computeReward(o, rand = Math.random) {
 
   const trail = profile.chestTrail ?? [];
   const returning = !!profile.escaped;
-  const { chest, tier } = chestFor(routine.cat, secs, priorToday, trail.length, returning);
-  const fib = chest ? fibbie(profile.escaped || dropFibbie(tier, profile, rand, o.habitat), 1) : null;
+  // finish() has checked eligibility. Repeats and short routines advance the same trail.
+  const tier = secs > LONG_SECS ? 3 : trail.length;
+  const fib = fibbie(profile.escaped || dropFibbie(tier, profile, rand, o.habitat), 1);
   // Shy Fibbies run off: most often from a wooden chest, less from rare and epic, never from a
   // legendary. Someone's first two Fibbies always stay, and none run off twice in a row.
-  const ranAway = chest && profile.chests >= 2 && !returning && !profile.lastRanAway && rand() < RUN_AWAY[tier];
-  const copies = fib ? countOf(profile, fib.key) + (ranAway ? 0 : 1) : 0;
+  const ranAway = profile.chests >= 2 && !returning && !profile.lastRanAway && rand() < RUN_AWAY[tier];
+  const copies = countOf(profile, fib.key) + (ranAway ? 0 : 1);
   const before = levelProgress(profile.xp);
   const after = levelProgress(profile.xp + total);
   return {
-    base, mults, steps, total, chest, tier, perfect, daily, lucky, ranAway, returning,
-    chestTrail: !chest ? trail : trail.length === TIERS.length - 1 ? [] : [...trail, tier],
+    base, mults, steps, total, chest: true, tier, perfect, daily, lucky, ranAway, returning,
+    chestTrail: trail.length === TIERS.length - 1 ? [] : [...trail, tier],
     fibbie: fib, isNew: !!fib && !profile.dex[fib.key], copies,
-    kindsLeft: QUESTS.filter((q) => !priorToday.has(q.cat) && q.cat !== routine.cat).map((q) => q.cat),
     xpBefore: profile.xp, xpAfter: profile.xp + total,
     levelBefore: before.level, levelAfter: after.level,
   };

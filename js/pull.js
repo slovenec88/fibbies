@@ -9,7 +9,7 @@ export const center = (el) => {
 
 // A captured pointer can travel beyond the target. An interrupted gesture never
 // commits. Space works on the focused control, Enter is the single-key alternative.
-export function bindPull(el, direction, hint, label, draw, commit, { travel, focus = true, onStart } = {}) {
+export function bindPull(el, direction, hint, label, draw, commit, { travel, threshold = 1, focus = true, onStart } = {}) {
   const ctrl = new AbortController();
   const on = (event, fn) => el.addEventListener(event, fn, { signal: ctrl.signal });
   let pointer = null,
@@ -29,8 +29,8 @@ export function bindPull(el, direction, hint, label, draw, commit, { travel, foc
       haptics.buzz(step === 4 ? 25 : 8);
     }
     note = step;
-    el.classList.toggle('primed', amount === 1);
-    const msg = amount === 1 ? t('letGo') : label;
+    el.classList.toggle('primed', amount >= threshold);
+    const msg = threshold === 1 && amount === 1 ? t('letGo') : label;
     if (hint.textContent !== msg) hint.textContent = msg;
     draw(amount);
   }
@@ -45,7 +45,7 @@ export function bindPull(el, direction, hint, label, draw, commit, { travel, foc
     held = false;
     cancelAnimationFrame(frame);
     el.classList.remove('dragging');
-    if (!cancel && amount === 1) {
+    if (!cancel && amount >= threshold) {
       stop();
       commit();
     } else move(0);
@@ -84,6 +84,7 @@ export function bindPull(el, direction, hint, label, draw, commit, { travel, foc
     if (held || e.repeat) return;
     onStart?.();
     held = true;
+    el.classList.add('dragging');
     const begin = performance.now();
     const tick = (time) => {
       move((time - begin) / 560);

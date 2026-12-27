@@ -2,7 +2,7 @@
 // discovered forms, with live copy counts even after the last pair is merged.
 import { FIBBIES, MAX_STAGE, fibbie, parseKey, keyOf, countOf, recentCatches } from './fibbies.js';
 import { critterSVG, esc } from './critter.js';
-import { t, numLocale } from './i18n.js';
+import { t } from './i18n.js';
 
 const originals = new Set(FIBBIES.map(f => f.id));
 const character = key => {
@@ -10,32 +10,6 @@ const character = key => {
   return fibbie(sp, stage);
 };
 const canMerge = f => f.count >= 2 && f.stage < MAX_STAGE;
-// Legacy saves use 0 or 1 for an unknown date.
-const dated = at => at > 1 && Number.isFinite(new Date(at).getTime());
-const formatDate = at => dated(at) ? new Date(at).toLocaleDateString(numLocale(), {
-  day: 'numeric', month: 'short', ...(new Date(at).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }),
-}) : '';
-
-export function collectionHTML(p, previous) {
-  const header = `<div class="col-head"><h2>${t('fibbieFriends')}</h2>
-    <button class="col-album ripple" id="btn-album" aria-haspopup="dialog">${t('friendsAlbum')}<span aria-hidden="true" class="ms">chevron_right</span></button></div>`;
-  const catches = recentCatches(p);
-  // A legacy save may only contain evolved forms. Do not call an evolution a catch.
-  if (!catches.length && p.fibs.length) catches.push({ k: p.fibs[p.fibs.length - 1].k, at: 0 });
-  if (!catches.length) return header + `<div class="col-empty">${critterSVG(null, { locked: true })}<span>${t('moreToFind')}</span></div>`;
-
-  const { k, at } = catches[0];
-  const lead = character(k);
-  const blurb = lead.classic || lead.stage > 1 ? lead.blurb : t('quirks')[lead.genome.quirk];
-  const stamp = dated(at) ? `${t('lastCatch')} · ${formatDate(at)}` : t('rarity')[lead.rarity];
-  const pair = canMerge({ stage: lead.stage, count: countOf(p, k) });
-  const changed = dated(at) && previous != null && previous !== String(at);
-  return header + `<button class="col-item friends-feature${pair ? ' can-merge' : ''}${changed ? ' new-catch' : ''}" data-fib="${esc(k)}" data-caught="${esc(at)}" aria-haspopup="dialog">
-    <span class="friends-copy"><small>${esc(stamp)}</small><b>${esc(lead.name)}</b>${esc(blurb)}</span>
-    <span class="cast" aria-hidden="true">
-      ${catches.map(({ k }, index) => `<span class="friend-slot slot-${index}">${critterSVG(index ? character(k) : lead)}</span>`).join('')}
-    </span><i class="friend-glint"></i><i class="friend-glint"></i></button>`;
-}
 
 export function formsHTML(p, sp, active) {
   const forms = Array.from({ length: MAX_STAGE }, (_, i) => {
@@ -85,9 +59,9 @@ export function albumHTML(p, filter) {
   const pairs = families.filter(row => row.pair).length;
   const filters = { all: 'focus.all', original: 'friendsOriginal', wild: 'friendsWild', pairs: 'friendsPairs' };
   const nav = `<div class="friends-stats"><span>${t('friendsCount', { n: rows.size })} · ${t('formsCount', { n: formCount })}</span>
-    <span>${t('friendsPairs')} · ${pairs}</span></div>
+    </div>
     <div class="friends-filters">${Object.entries(filters).map(([id, label]) =>
-      `<button data-friends-filter="${id}" aria-pressed="${filter === id}">${t(label)}</button>`).join('')}</div>`;
+      `<button data-friends-filter="${id}" aria-pressed="${filter === id}">${t(label)}${id==="pairs"&&pairs?" · "+pairs:""}</button>`).join('')}</div>`;
   const visible = families.filter(f => filter === 'all' || (filter === 'original' && f.original) ||
     (filter === 'wild' && !f.original) || (filter === 'pairs' && f.pair));
   let tiles = visible.map(row => familyTile(row, row.sp === latestSpecies)).join('');

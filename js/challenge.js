@@ -60,7 +60,7 @@ function stamper(c) {
 }
 
 // Reuse the opening show's cached lights and sprites, without its burst or screen shake.
-let chestLights = [], homeChest;
+let chestLights = [];
 function chestLight(art, tier, start) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
@@ -72,12 +72,9 @@ function chestLight(art, tier, start) {
   const earned = art.parentElement.classList.contains('earned');
   return { ctx, stamp: stamper(ctx), tier, earned, start };
 }
-export function lightHome(art, tier) {
-  homeChest = chestLight(art, tier, 0);
-}
 export function lightChests(sheet) {
   const start = performance.now() / 1000;
-  chestLights = Array.from(sheet.querySelectorAll('.daily-art'), (art, tier) => chestLight(art, tier, start)).filter(Boolean);
+  chestLights = Array.from(sheet.querySelectorAll('.daily-art'), art => chestLight(art, Number(art.dataset.tier), start)).filter(Boolean);
   sheet.addEventListener('close', () => { if (!sheet.open) chestLights = []; }, { once: true });
 }
 
@@ -154,7 +151,6 @@ export function drawCards(ms) {
     for (const chest of chestLights) paintChest(chest, ms / 1000);
     return;
   }
-  if (!document.querySelector('dialog[open]') && homeChest && scrollY < 440) paintChest(homeChest, ms / 1000);
   for (const card of cards.values()) {
     if (!card.visible) continue;
     card.age += dt;

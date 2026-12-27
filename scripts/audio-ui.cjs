@@ -32,7 +32,8 @@ async function run(browser) {
   assert.ok(await page.evaluate(() => window.notes > 0), 'first partial pull should sound before release');
   await page.mouse.up();
 
-  await page.reload();
+  await page.waitForSelector('#player');
+  await page.goto('http://localhost/?keyboard#/r/top5-after');
   await launch.focus();
   await page.keyboard.down('Space');
   await page.waitForFunction(() => window.notes > 0);
@@ -136,6 +137,7 @@ async function breathing(browser, locale, mode) {
     });
     await page.waitForSelector('#breathe[open][data-end]');
   } else {
+    await page.click('[data-panel=catalog]');
     await page.click('[data-breath="' + mode + '"]');
     await page.click('.br-go');
   }

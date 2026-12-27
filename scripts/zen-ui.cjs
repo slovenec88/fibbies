@@ -49,8 +49,7 @@ async function interruptions(page) {
 }
 
 async function shortcuts(page) {
-  const names = ['Ogrevanje pred vadbo', 'Vaje za moč', 'Raztezanje po vadbi', 'Večerna sprostitev'];
-  for (const [i, title] of names.entries()) {
+  for (let i = 0; i < 4; i++) {
     await page.emulateMedia({ reducedMotion: i === 1 ? 'reduce' : 'no-preference' });
     await page.evaluate(broken => {
       window.flights = 0;
@@ -58,7 +57,7 @@ async function shortcuts(page) {
       Element.prototype.animate = function (...args) {
         if (this.parentElement?.classList.contains('launch-flight') && this.localName === 'svg') {
           window.flights++;
-          const icon = document.querySelector('.mission[data-test] .quick-play').getBoundingClientRect();
+          const icon = document.querySelector('.launch-buddy').getBoundingClientRect();
           window.launchOffset = Math.abs(parseFloat(this.parentElement.style.top) - icon.y);
           window.iconHeight = icon.height;
           if (broken) throw Error('animation unavailable');
@@ -66,11 +65,17 @@ async function shortcuts(page) {
         return animate.apply(this, args);
       };
     }, i === 2);
-    await page.click('#trail-pick');
     const card = page.locator('.mission').nth(i);
-    const id = await card.getAttribute('data-play');
-    await card.evaluate(el => el.dataset.test = '1');
+    const id = await card.getAttribute('data-open');
+    const duration = await card.locator('small').innerText();
     await card.click();
+    await page.waitForSelector('#dt-start');
+    assert.ok(page.url().endsWith('#/r/' + id));
+    assert.equal(await page.innerText('#dt-time'), duration);
+    const title = id.startsWith('top5-')
+      ? ['Ogrevanje pred vadbo', 'Vaje za moč', 'Raztezanje po vadbi', 'Večerna sprostitev'][i]
+      : await page.innerText('.detail-hero h1');
+    await page.press('#dt-start', 'Enter');
     await page.waitForSelector('#pl-next');
     assert.ok(page.url().endsWith('#/play/' + id));
     assert.equal(await page.innerText('#pl-routine'), title);
@@ -78,7 +83,7 @@ async function shortcuts(page) {
     if (i !== 1) assert.ok(await page.evaluate(() => window.launchOffset < 40 && window.iconHeight > 0));
     await page.waitForSelector('.launch-flight', { state: 'detached' });
     await page.goto('http://localhost/?test=' + i);
-    await page.waitForSelector('#trail-go');
+    await page.waitForSelector('.mission');
   }
 }
 
@@ -122,6 +127,7 @@ async function run(browser) {
     const progress = () =>
       page.evaluate(() => ['limber.history', 'limber.profile'].map((k) => localStorage.getItem(k)));
     await page.goto('http://localhost/');
+    await click('[data-panel=catalog]');
     const headings = await page.locator('#view-home .sec-title').evaluateAll(nodes => nodes.map(n => n.id));
     assert.deepEqual(headings, ['stretching-title', 'strength-title', 'mindfulness-title']);
     assert.equal(await page.locator('#progress-card + #mine').count(), 1);
@@ -133,7 +139,9 @@ async function run(browser) {
     assert.ok(await page.locator('#zen-hub').evaluate(b => b.scrollWidth <= b.clientWidth + 1));
     const before = await progress();
     if (locale === 'sl') {
+      await click('[data-panel=today]');
       await shortcuts(page);
+      await click('[data-panel=catalog]');
       await interruptions(page);
       // Reusing the dialog before its queued close event used to leave a blank modal.
       await page.evaluate(() => {
@@ -185,22 +193,26 @@ async function run(browser) {
     const box = await page.locator('.launch-buddy').boundingBox(),
       x = box.x + box.width / 2,
       y = box.y + box.height / 2;
-    async function pull(dy) {
+    const strands = await page.locator('.launch-elastic path').evaluateAll(nodes => nodes.map(n => n.getAttribute('stroke')));
+    assert.equal(new Set(strands).size, 3);
+    assert.ok(await page.isVisible('.zen-label svg'));
+    assert.equal(await page.innerText('.launch-hint'), await page.evaluate(async () => (await import('/js/i18n.js')).t('start')));
+    async function pull(dy, cancel = false) {
       await page.mouse.move(x, y);
       await page.mouse.down();
       await page.mouse.move(x, y + dy, { steps: 6 });
-      const label = await page.locator('.dragging .zen-label').boundingBox();
-      assert.ok(label.y + label.height <= page.viewportSize().height, locale + ' pull instruction clipped');
-      if (dy === 14) {
-        assert.ok(await page.isVisible('.dragging .zen-label svg'));
-      } else {
-        assert.ok(await page.isVisible('.primed .launch-hint'));
+      assert.ok(await page.isHidden('.dragging .zen-label'));
+      assert.equal(await page.locator('#dt-start.primed').count(), dy >= 5 ? 1 : 0);
+      if (dy >= 5) {
         assert.equal(await page.locator('.primed .pal-grin').evaluate(e => getComputedStyle(e).opacity), '1');
         await shot('ready');
       }
+      if (cancel) await page.evaluate(() => window.dispatchEvent(new Event('blur')));
       await page.mouse.up();
     }
-    await pull(14);
+    await pull(2);
+    await pull(-10);
+    await pull(12, true);
     assert.ok(page.url().endsWith('#/r/' + id));
     await page.evaluate(() => {
       window.flights = 0;
@@ -216,7 +228,7 @@ async function run(browser) {
       await page.keyboard.down('Space');
       await page.waitForSelector('#dt-start.primed');
       await page.keyboard.up('Space');
-    } else await pull(48);
+    } else await pull(locale === 'sl' ? 8 : 48);
     await page.waitForSelector('#player[data-zen="' + zone + '"]');
     assert.equal(await page.evaluate(() => window.flights), locale === 'en' ? 0 : 1);
     await click('#pl-next');
@@ -286,14 +298,15 @@ async function run(browser) {
         await page.waitForSelector('#breathe[open][data-end]');
         const replayed = await progress();
         assert.equal(JSON.parse(replayed[0]).length, 2);
-        assert.equal(JSON.parse(replayed[1]).chests, 1);
+        assert.equal(JSON.parse(replayed[1]).chests, 2);
         await click('.br-skip');
         await page.waitForSelector('#view-done.active');
         assert.deepEqual(await progress(), replayed);
-        // A fresh start from today's card takes one tap and doesn't inherit the previous ending.
-        await click('.kp-close');
-        await click('#trail-pick');
-        await click('.mission[data-play="' + id + '"]');
+        // Repeat directly from recent workouts without inheriting the last ending.
+        await click('#rw-skip');
+        await click('#rw-home');
+        await click('[data-panel=today]');
+        await click('#mine [data-play="' + id + '"]');
         await page.waitForSelector('#pl-next');
         assert.ok(page.url().endsWith('#/play/' + id));
         assert.equal(await page.evaluate(() => window.flights), 2);
@@ -302,6 +315,7 @@ async function run(browser) {
         await page.waitForSelector('#view-done.active');
         assert.equal(await page.locator('#breathe[open]').count(), 0);
         assert.equal(JSON.parse((await progress())[0]).length, 3);
+        assert.equal(JSON.parse((await progress())[1]).chests, 3);
       }
     }
     assert.deepEqual(errors, []);

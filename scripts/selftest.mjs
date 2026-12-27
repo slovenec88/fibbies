@@ -267,7 +267,7 @@ await test('regularity counts active days once and never stacks with a daily str
   const daily = Array.from({length: 28}, (_, i) => ({day: '2026-03-' + String(i+1).padStart(2,'0')}));
   assert.equal(regularDays(daily, '2026-03-28'), 20);
   const reward = (streak, regular) => computeReward({ routine: { cat: 'quick' }, holdSecs: 120, ratio: 1,
-    skips: 0, priorToday: new Set(), streak, regular, profile: {xp: 0} }, () => .9);
+    skips: 0, priorToday: new Set(), streak, regular, profile: JSON.parse(profile(0)) }, () => .9);
   assert.equal(reward(1, 3).total, reward(3).total);
   assert.equal(reward(4, 3).total, reward(4).total);
   assert.equal(reward(3, 20).total, reward(20).total);
@@ -275,8 +275,8 @@ await test('regularity counts active days once and never stacks with a daily str
 
 // ---- chests come with today's bonus ----
 {
-  const { applyReward, computeReward, dailyHabitat, loadProfile, todaysChests } = await import(new URL('rewards.js', root));
-  await test('daily chests: long sessions upgrade, repeats count, partial and past sessions stay separate', () => {
+  const { applyReward, computeReward, dailyHabitat, loadProfile, todaysCats, todaysChests } = await import(new URL('rewards.js', root));
+  await test('legacy chests: replay old daily rewards without granting extra chests for repeats', () => {
     const row = (cat, secs = 300, ratio = 1, day = 'today') => ({ day, cat, secs, ratio });
     const rows = [row('before', 1200, 1, 'yesterday'), row('before', 20, .1),
       row('after', 1081), row('after', 1080), row('before'), row('quick')];
@@ -302,10 +302,10 @@ await test('regularity counts active days once and never stacks with a daily str
       assert.equal(p.chestTrail.length, (tier + 1) % 4);
     }
     applyReward(p, run('after', ['before', 'after'], p));
-    assert.deepEqual(p.chestTrail, [0]);
+    assert.deepEqual(p.chestTrail, [0, 1]);
     applyReward(p, run('after', ['before', 'after'], p, .99, 1081));
-    assert.deepEqual(p.chestTrail, [0, 3]);
-    assert.equal(p.chests, 11);
+    assert.deepEqual(p.chestTrail, [0, 1, 3]);
+    assert.equal(p.chests, 12);
     assert.deepEqual(todaysChests([{ day: 'd', cat: 'before', chestTier: 2 },
       { day: 'd', cat: 'before', chestTier: 3 }, { day: 'd', cat: 'before' }], 'd'), [0, 0, 1, 1]);
   });
@@ -328,7 +328,8 @@ await test('regularity counts active days once and never stacks with a daily str
     assert.equal(saved.escaped, null);
     assert.equal(saved.catches.length, 1);
     assert.equal(saved.fibs.length, 1);
-    assert.equal(run('before', ['before'], saved).chest, false);
+    const third = run('before', ['before'], saved);
+    assert.deepEqual([third.chest, third.returning, third.tier], [true, false, 2]);
   });
   await test('chests: old history carries its last active day across midnight and rejects corrupt backup fields', () => {
     const old = [{ day: '2026-12-23', cat: 'after', secs: 1100 }, { day: '2026-12-23', cat: 'before', secs: 100 },
@@ -363,15 +364,41 @@ await test('regularity counts active days once and never stacks with a daily str
   await test('chests: more than 18 minutes always opens a legendary chest', async () => {
     const long = (cat, prior, secs) => computeReward({ routine: { cat, items: [] }, holdSecs: 300, ratio: 1, secs, skips: 0, scale: 1, priorToday: new Set(prior), firstToday: false, streak: 1, profile: prof() }, () => 0.99);
     const all = ['before', 'after', 'evening', 'strength'];
-    assert.equal(long('strength', all, 18 * 60).chest, false);
+    assert.equal(long('strength', all, 18 * 60).tier, 0);
     assert.equal(long('strength', all, 18 * 60 + 1).chest, true);
     for (const r of [long('before', [], 18 * 60 + 1), long('quick', [], 1200), long('strength', all, 1500)]) assert.deepEqual([r.chest, r.tier, r.ranAway], [true, 3, false]);
-    assert.deepEqual([long('before', [], 18 * 60).tier, long('quick', [], 18 * 60).chest], [0, false]);
+    assert.deepEqual([long('before', [], 18 * 60).tier, long('quick', [], 18 * 60).tier], [0, 0]);
   });
-  await test('chests: a kind already done today, or a Quick routine, gives fibers but no chest', async () => {
-    for (const r of [run('before', ['before']), run('quick', []), run('before', ['before', 'after', 'evening', 'strength'])]) {
-      assert.equal(r.chest, false); assert.equal(r.fibbie, null); assert.ok(r.total > 0);
-    }
+  await test('chests: repeated and Quick workouts advance the trail, only distinct kinds boost fibers', () => {
+    reset({});
+    let log = [];
+    const today = '2026-12-24', tomorrow = '2026-12-25';
+    const finish = (day, cat, tier, daily) => {
+      const p = loadProfile(log);
+      const rw = run(cat, [...todaysCats(log, day)], p);
+      assert.deepEqual([rw.chest, rw.tier, rw.daily], [true, tier, daily]);
+      assert.ok(rw.fibbie && rw.total > 0);
+      applyReward(p, rw);
+      log.push({ day, cat, secs: 300, ratio: 1, chestTier: rw.tier });
+      assert.equal(S.saveSession(log, p), true);
+    };
+    for (let i = 0; i < 5; i++) finish(today, 'before', i % 4, i ? 1.25 : 1);
+    finish(today, 'quick', 1, 1.25);
+    finish(today, 'after', 2, 1.25);
+    finish(today, 'strength', 3, 1.5);
+    finish(today, 'evening', 0, 1.75);
+    finish(today, 'before', 1, 2);
+    const backup = S.makeBackupCode();
+    reset({});
+    S.replaceProgress(S.readBackupCode(backup).data);
+    log = S.readJSON('limber.history', []);
+    assert.deepEqual(todaysChests(log, today), [3, 3, 2, 2]);
+    finish(tomorrow, 'quick', 2, 1);
+    assert.equal(loadProfile(log).chests, 11);
+    assert.deepEqual(loadProfile(log).chestTrail, [0, 1, 2]);
+    reset({});
+    S.replaceProgress({ 'limber.history': JSON.stringify(log) });
+    assert.deepEqual(loadProfile(S.readJSON('limber.history', [])).chestTrail, [0, 1, 2]);
   });
   await test('chests: Fibbies run off 35/25/12/0% by tier, never from the first two chests', async () => {
     const roll = (cat, prior, x, chests = 5) => run(cat, prior, { ...prof(), chests, chestTrail: prior.map((_, i) => i) }, x).ranAway;

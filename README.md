@@ -30,11 +30,11 @@ Take a 2-Minute Reset at your desk, warm up before a run, try a strength routine
 <img src="docs/screenshots/exercise-preview.png" width="200" alt="Arm Circles preview with an illustrated figure and a short guide">
 </div>
 
-In a routine preview, pull the Fibbie down and release to begin. On a keyboard, press Enter or hold Space and release. Tap a quick start on Home to launch the Fibbie and start straight away. The player shows what the session is for.
+In a routine preview, pull the Fibbie down and release to begin. On a keyboard, press Enter or hold Space and release. Tap a quick start on Start to open that routine’s preview. The player shows what the session is for.
 
 ### Take a breathing break
 
-On Home, scroll past **Strength** to **Mindfulness**. Zenny guides three timed exercises. Follow the flower or turn on the voice guide. Breathe gently and stop if you feel dizzy or uncomfortable.
+In **Workouts**, scroll past **Strength** to **Mindfulness**. Zenny guides three timed exercises. Follow the flower or turn on the voice guide. Breathe gently and stop if you feel dizzy or uncomfortable.
 
 - **Slow breathing** follows [one WHO exercise](https://www.emro.who.int/mhps/dealing_with_stress.html) with three seconds in and three seconds out.
 - **Longer exhale** uses [four seconds in and six seconds out](https://www.cht.nhs.uk/services/clinical-services/oncology/information-and-support/prehabilitation/breathlessness-and-relaxation).
@@ -46,15 +46,15 @@ After-workout and evening routines also offer **Three calm breaths**. Turn it on
 
 ### Open a chest
 
-Swipe across the scene on Home to choose a workout. Tap the play button to start, or use the down arrow to see all four cards.
+The four suggestions on **Start** change daily. Any workout in a group lights up its card. Each new group adds 25% to your daily fiber bonus.
 
-Your first warm-up, cooldown, evening routine, and strength session each earn a chest that day. The path from wooden to rare, epic and legendary carries over to tomorrow. Every chest advances one step. More than 18 minutes of active time upgrades that workout’s chest to legendary, even on a repeat. Lift and release the lid three times, or four for a legendary chest.
+Every completed workout earns a chest, including repeats. The path from wooden to rare, epic and legendary carries over to tomorrow. Every chest advances one step. More than 18 minutes of active time upgrades that workout’s chest to legendary, even on a repeat. Lift and release the lid three times, or four for a legendary chest.
 
-Each day brings a different habitat and better odds of meeting its Fibbies. If one escapes, it peeks out from behind the chest and stays with you after your next qualifying workout, even a repeat. Quick resets and repeats usually earn fibers and XP. Pull the loops apart three times to loosen the knot and send the fibers into the counter.
+Each day brings a different habitat and better odds of meeting its Fibbies. If one escapes, it waits in **Rewards** and comes back to you after your next qualifying workout, even a repeat.
 
 ### Collect and evolve
 
-Find original Fibbies and wild ones with different shapes, colors, and faces. The [album](docs/screenshots/album.png) tracks your discoveries. Pull two matching Fibbies at the same stage apart and release them to merge. Cancel before releasing to keep both.
+Drag your recent friends to swap places on **Start**, or tap one to see its details. Find original Fibbies and wild ones with different shapes, colors, and faces. The [album](docs/screenshots/album.png) tracks your discoveries. Pull two matching Fibbies at the same stage apart and release them to merge. Cancel before releasing to keep both.
 
 ### Level up
 

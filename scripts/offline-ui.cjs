@@ -33,6 +33,7 @@ async function run(browser) {
   await page.context().route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
   await page.addInitScript(() => localStorage.setItem('fibbies.safety-seen', '1'));
   await page.goto(origin);
+  await page.click('[data-panel=catalog]');
   await page.click('#zen-hub');
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   const ready = await page.evaluate(async count => {
@@ -53,6 +54,7 @@ async function run(browser) {
     if (r.ok() && r.fromServiceWorker()) served.add(new URL(r.url()).pathname);
   });
   await page.reload();
+  await page.click('[data-panel=catalog]');
   await page.waitForSelector('#zen-hub');
   const decoded = await page.evaluate(async () => {
     const { hasClips, clipFor, prepareCue } = await import('./js/voice-clips.js');
@@ -63,7 +65,7 @@ async function run(browser) {
     await ctx.close();
     return durations;
   });
-  for (const url of ['/', '/js/breathing.js', '/js/breath-patterns.js', '/js/level-meter.js', '/js/habitats.js',
+  for (const url of ['/', '/js/camp.js', '/js/launch.js', '/js/breathing.js', '/js/breath-patterns.js', '/js/level-meter.js', '/js/habitats.js',
     '/voice/sl/index.json', '/voice/sl/' + sl.Vdih, '/voice/sl/' + sl.Izdih, '/voice/sl/' + sl.Zadrži]) assert.ok(served.has(url), url);
   assert.ok(decoded.length === 3 && decoded.every(d => d > 0));
   console.log('Offline after one visit: app, breathing, habitats, inline progress and all three Slovenian cues passed');

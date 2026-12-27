@@ -6,7 +6,7 @@ const { chromium } = require('playwright-core');
 async function run(browser) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
-    locale: 'sl',
+    locale: 'sl', hasTouch: true, isMobile: true,
     serviceWorkers: 'block',
   });
   context.setDefaultTimeout(5000);
@@ -45,14 +45,35 @@ async function run(browser) {
     );
     assert.deepEqual(running, [], selector);
   };
-  const slots = page.locator('.friend-slot');
-  assert.ok(await page.isVisible('.col-empty'));
+  const slots = page.locator('.camp [data-fib]');
+  const session = await context.newCDPSession(page);
+  const point = async (item) => {
+    const rect = await item.boundingBox();
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  };
+  const drag = async (from, to, cancel = false) => {
+    const touch = (type, pt) => session.send('Input.dispatchTouchEvent', { type, touchPoints: pt ? [pt] : [] });
+    await touch('touchStart', from);
+    for (let i = 1; i <= 8; i++) {
+      await touch('touchMove', { x: from.x + (to.x - from.x) * i / 8, y: from.y + (to.y - from.y) * i / 8 });
+    }
+    await touch(cancel ? 'touchCancel' : 'touchEnd');
+    await page.waitForSelector('.moving-friend', { state: 'detached' });
+    await page.locator('.camp').evaluate(el => Promise.all(
+      [...el.children].flatMap(b => b.getAnimations().filter(a => a.effect.getTiming().iterations === 1).map(a => a.finished))));
+    assert.equal(await page.locator('dialog[open], #album:visible').count(), 0);
+  };
+  const guest = page.locator('.camp .wild');
   assert.equal(await slots.count(), 0);
-  await click('#btn-album');
+  const start = await point(guest);
+  await drag(start, { x: 86, y: start.y });
+  assert.equal(await guest.getAttribute('data-slot'), '1');
+  await guest.tap();
+  await page.waitForSelector('#album');
   assert.equal(await page.locator('button.friends-tile').count(), 0);
-  await click('#album-close');
+  await click('[data-panel=today]');
 
-  // A new profile grows a visible stack of catches, including duplicate copies.
+  // Copies can be merged in the album, but share one spot in the meadow.
   const fibs = [], dex = {};
   for (const k of ['quaddy@1', 'g_8@1', 'hippy@1', 'hippy@1']) {
     const at = Date.now() - (5 - fibs.length) * 86400000;
@@ -64,27 +85,15 @@ async function run(browser) {
       localStorage.setItem('limber.profile', JSON.stringify(profile));
       window.dispatchEvent(new StorageEvent('storage', { storageArea: localStorage, key: 'limber.profile' }));
     }, { fibs, dex, catches: [...fibs].reverse() });
-    await page.waitForSelector('.new-catch.waiting');
-    await page.locator('.friends-feature').scrollIntoViewIfNeeded();
-    await page.waitForSelector('.new-catch:not(.waiting)');
-    const arrivals = await page.locator('.cast').evaluate(async el => {
-      const animations = el.getAnimations({ subtree: true }).filter(a => a.animationName === 'friend-arrive');
-      await Promise.all(animations.map(a => a.finished));
-      return animations.length;
-    });
-    assert.equal(arrivals, fibs.length);
-    assert.deepEqual(await keys('.friends-feature'), [k]);
-    assert.equal(await slots.count(), fibs.length);
+    const expected = [...new Set(fibs.map(f => f.k).reverse())];
+    await page.waitForFunction(count => document.querySelectorAll('.camp [data-fib]').length === count, expected.length);
+    assert.deepEqual(await keys('.camp [data-fib]'), expected);
     for (const slot of await slots.all()) assert.ok(await slot.isVisible());
-    await page.locator('.friends-feature').scrollIntoViewIfNeeded();
     await shot(fibs.length);
   }
-  assert.ok((await page.innerText('.friends-copy')).includes('Hippy'));
-  assert.ok(await page.isVisible('.friends-feature.can-merge'));
-  assert.ok(await page.locator('.cast').evaluate((el) => el.getAnimations({ subtree: true }).length > 0));
   await page.setViewportSize({ width: 320, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
-  await fits('#collection');
+  await fits('.camp');
   await click('#btn-album');
   assert.deepEqual(await keys('button.friends-tile'), ['hippy@1', 'g_8@1', 'quaddy@1']);
   await filter('original');
@@ -94,6 +103,15 @@ async function run(browser) {
   assert.deepEqual(await keys('button.friends-tile'), ['g_8@1']);
   await filter('pairs');
   assert.deepEqual(await keys('button.friends-tile'), ['hippy@1']);
+  await click('[data-panel=catalog]');
+  await click('#chips [data-cat=before]');
+  await click('#btn-album');
+  assert.deepEqual(await keys('button.friends-tile'), ['hippy@1']);
+  assert.ok(await page.isVisible('#btn-album[aria-current=page]'));
+  assert.equal(await page.locator('#catalog:visible, #progress-card:visible, dialog[open]').count(), 0);
+  await click('[data-panel=catalog]');
+  assert.ok(await page.isVisible('#chips [data-cat=before][aria-selected=true]'));
+  await click('#btn-album');
   await click('button.friends-tile');
   await fits('#sheet-fib');
   await still('#sheet-fib');
@@ -113,37 +131,55 @@ async function run(browser) {
   assert.deepEqual(await keys('button.friends-tile'), []);
   await filter('all');
   assert.deepEqual(await keys('button.friends-tile'), ['hippy@2', 'g_8@1', 'quaddy@1']);
-  await click('#album-close');
-  assert.equal(await slots.count(), 4);
-  assert.deepEqual(await keys('.friends-feature'), ['hippy@1']);
-  assert.equal(await page.locator('.friends-feature.can-merge').count(), 0);
-  await click('.friends-feature');
-  assert.match(await page.innerText('.fs-owned'), /0/);
+  await click('[data-panel=today]');
+  assert.deepEqual(await keys('.camp [data-fib]'), ['hippy@2', 'g_8@1', 'quaddy@1']);
+  await slots.first().tap();
+  await page.waitForSelector('.fs-forms [data-fib="hippy@2"][aria-pressed=true]');
   await click('#fib-close');
 
-  // A save without catch history must not treat a newer evolution as a chest drop.
+  // Saves without a catch log still have all owned forms available.
   await seed({ fibs: merged.fibs, dex: merged.dex });
-  assert.deepEqual(await keys('.friends-feature'), ['g_8@1']);
-  assert.equal(await slots.count(), 2);
+  assert.equal(await slots.count(), 3);
   await seed({ fibs: [merged.fibs.at(-1)], dex: { 'hippy@1': 1, 'hippy@2': 1 } });
-  assert.deepEqual(await keys('.friends-feature'), ['hippy@2']);
-  assert.doesNotMatch(await page.innerText('.friends-copy'), /1970/);
+  assert.deepEqual(await keys('.camp [data-fib]'), ['hippy@2']);
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.emulateMedia({ reducedMotion: width === 320 ? 'reduce' : 'no-preference' });
+    await seed({ fibs: [...merged.fibs, { k: 'lumi@1', at: 1 }, { k: 'octi@1', at: 2 }] });
+    assert.deepEqual(await keys('.camp [data-fib]'), ['octi@1', 'lumi@1', 'hippy@2', 'g_8@1']);
+    const [octi, lumi] = await slots.all();
+    await lumi.hover();
+    assert.equal(await lumi.evaluate(b => getComputedStyle(b, '::after').content), 'none');
+    assert.equal(await lumi.getAttribute('aria-label'), 'Lumi');
+    const a = await point(lumi), b = await point(octi);
+    await drag(a, b);
+    assert.equal(await lumi.getAttribute('data-slot'), '0');
+    assert.equal(await octi.getAttribute('data-slot'), '1');
+    await drag(b, a, true);
+    assert.equal(await lumi.getAttribute('data-slot'), '0');
+    await lumi.tap();
+    await page.waitForSelector('#sheet-fib[open]');
+    await click('#fib-close');
+    await click('#btn-album');
+    await click('[data-panel=today]');
+    assert.equal(await lumi.getAttribute('data-slot'), '0');
+  }
 
   for (const lang of ['sl', 'de', 'es', 'fr', 'it', 'pt', 'en']) {
     await seed(merged, lang);
     await fits('html');
-    await fits('#collection');
-    await page.locator('.friends-feature').scrollIntoViewIfNeeded();
+    await fits('.camp');
     await shot(lang);
-    await still('#collection');
+    await still('.camp');
     await click('#btn-album');
-    await fits('#sheet-album');
-    await still('#sheet-album');
+    await fits('#album');
+    await still('#album');
     await shot(lang + '-album');
     assert.equal(await page.locator('[data-friends-tab], .friends-entry').count(), 0);
   }
   assert.deepEqual(errors, []);
-  console.log('Passed: 0–4 catches, profile, merge, album, legacy saves, reduced motion and seven narrow locales');
+  console.log('Passed: camp drag, cancellation, tap, filters, profile, merge, album, legacy saves, reduced motion and seven narrow locales');
 }
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
