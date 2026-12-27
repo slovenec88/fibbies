@@ -51,7 +51,6 @@ const EN = {
   pickWorkout: 'Pick a workout',
   tomorrow: 'Up next tomorrow',
   longAgain: ({ n }) => `Over ${n} min? Another legendary!`,
-  navStart: "Start",
   navWorkouts: "Workouts",
   mainMenu: "Main menu",
   quickStartTitle: "Quick start",

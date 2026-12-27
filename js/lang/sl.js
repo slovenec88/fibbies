@@ -10,7 +10,6 @@ export const UI = {
   pickWorkout: 'Izberi vadbo',
   tomorrow: 'Za jutri',
   longAgain: ({ n }) => `Nad ${n} minut? Še ena legendarna!`,
-  navStart: "Začetek",
   navWorkouts: "Vadbe",
   mainMenu: "Glavni meni",
   quickStartTitle: "Hiter začetek",

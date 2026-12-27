@@ -6,7 +6,6 @@ export const UI = {
   pickWorkout: 'Training wählen',
   tomorrow: 'Morgen geht’s weiter',
   longAgain: ({ n }) => `Über ${n} Min.? Noch eine legendäre Truhe!`,
-  navStart: "Start",
   navWorkouts: "Training",
   mainMenu: "Hauptmenü",
   quickStartTitle: "Schnellstart",

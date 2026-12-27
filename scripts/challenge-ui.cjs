@@ -232,7 +232,7 @@ async function run(browser) {
     await page.reload();
     await page.waitForSelector('#prize');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), lang);
-    assert.equal(await page.innerText('[data-panel=today]'), { sl: 'Začetek', de: 'Start', es: 'Inicio', fr: 'Accueil', it: 'Inizio', pt: 'Início', en: 'Start' }[lang]);
+    assert.equal(await page.innerText('[data-panel=today]'), 'Fibbies');
     await click('#prize');
     assert.match(await page.innerText('#sheet-home'), /18/, lang);
     await click('#sheet-home .sheet-done');
