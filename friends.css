@@ -18,8 +18,7 @@
 }
 @keyframes friends-reveal { from { opacity:.35; transform:translateY(4px); } }
 
-/* Habitat fills the top of the sheet. Keep the feet on the illustrated ground
-   at y=208 of 274, independent of screen height, stage and body type. */
+/* Keep the portrait size stable while the landscape images decode. */
 .fib-sheet {
   --habitat:#74efc3; --inset:clamp(12px,4vw,20px);
   --ink:color-mix(in srgb,var(--habitat) 26%,#092a24);
@@ -35,10 +34,11 @@
 .fib-sheet[data-habitat=savanna] { --habitat:#ffb179; }
 @media (prefers-color-scheme:dark) { .fib-sheet { --ink:var(--habitat); } }
 .fib-sheet .sheet-handle { position:absolute; top:4px; left:calc(50% - 16px); z-index:2; background:white; }
-.fs-stage { width:calc(100% + 2 * var(--inset)); position:relative; overflow:hidden; }
+#fib-info { display:contents; }
+.fs-stage { aspect-ratio:400/274; width:calc(100% + 2 * var(--inset)); position:relative; overflow:hidden; }
 .fs-landscape { display:block; width:100%; }
 .fs-stage::after { content:""; position:absolute; inset:78% 0 0; background:linear-gradient(transparent,var(--panel)); pointer-events:none; }
-.fs-critter { position:absolute; width:52%; bottom:16%; left:24%; filter:drop-shadow(0 5px 4px #25163433); }
+.fs-critter { position:absolute; width:52%; bottom:5%; left:24%; filter:drop-shadow(0 5px 4px #25163433); }
 .fs-critter .critter { display:block; width:100%; animation:bob 2s ease-in-out infinite; }
 .fib-sheet .fs-name { margin-top:-.6em; position:relative; font-size:29px; letter-spacing:-.7px; }
 .fib-sheet .fs-blurb { margin-top:7px; max-width:32ch; text-wrap:balance; }

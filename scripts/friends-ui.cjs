@@ -33,6 +33,19 @@ async function run(browser) {
   };
   const keys = (selector) => page.locator(selector).evaluateAll((buttons) => buttons.map((b) => b.dataset.fib));
   const filter = (name) => click('[data-friends-filter="' + name + '"]');
+  const habitat = async expected => {
+    const scene = page.locator('#sheet-fib[open] .fs-stage .world');
+    assert.equal(await scene.count(), 1);
+    assert.equal(await scene.getAttribute('data-region'), expected);
+    assert.equal(await scene.evaluate(el => el.classList.contains('wide')), false);
+    assert.equal(await page.locator('.fs-stage .fs-landscape').count(), 0);
+    assert.ok(await scene.locator('.vista img').isVisible(), expected);
+    await scene.locator('img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
+    assert.ok(await scene.evaluate(el => el.clientHeight > 100 && el.clientWidth > 200), expected);
+    if (await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      assert.equal(await scene.evaluate(el => el.getAnimations({ subtree: true }).length), 0);
+    }
+  };
   const shot = async (name) => {
     if (process.env.SHOTS) await page.screenshot({ animations: 'disabled', path: '/tmp/friends-' + name + '.png' });
   };
@@ -119,6 +132,7 @@ async function run(browser) {
   await page.locator('#merge-fx .pair-pull').press('Enter');
   await click('#merge-fx .can-close .e-next');
   await page.waitForSelector('.fs-forms [data-fib="hippy@2"][aria-pressed=true]');
+  await habitat('glade');
   const merged = await stored('limber.profile');
   assert.deepEqual(merged.catches, [...fibs].reverse());
   assert.deepEqual(merged.fibs.map((f) => f.k), ['quaddy@1', 'g_8@1', 'hippy@2']);
@@ -160,10 +174,38 @@ async function run(browser) {
     assert.equal(await lumi.getAttribute('data-slot'), '0');
     await lumi.tap();
     await page.waitForSelector('#sheet-fib[open]');
+    await habitat('reef');
     await click('#fib-close');
     await click('#btn-album');
     await click('[data-panel=today]');
     assert.equal(await lumi.getAttribute('data-slot'), '0');
+  }
+
+  // The world follows the species, even for an evolved wild Fibbie viewed
+  // on a different region's day. Old discoveries need no remaining copies.
+  const homes = { hippy: 'glade', calfy: 'alps', sprinty: 'savanna', prancy: 'snow',
+    w_1: 'reef', w_6: 'jungle', g_12p7: 'moon' };
+  const families = Object.keys(homes).map(sp => ({ k: sp + '@2', at: 1 }));
+  await seed({ fibs: families, dex: { 'g_12p7@1': 1, 'g_12p7@3': 2, 'g_12p7@4': 3 } });
+  const today = await page.getAttribute('.meadow .world', 'data-region');
+  await click('#btn-album');
+  for (const [sp, region] of Object.entries(homes)) {
+    await click('button.friends-tile[data-fib="' + sp + '@2"]');
+    await habitat(region);
+    await shot('habitat-' + region);
+    if (region === 'moon') {
+      assert.match(await page.innerText('.fs-name'), /Piraly/);
+      const world = await page.locator('.fs-stage .world').elementHandle();
+      for (const stage of [1, 3, 4, 2]) {
+        await click('.fs-forms [data-fib="' + sp + '@' + stage + '"]');
+        assert.ok(await world.evaluate(el => el.isConnected), 'switching forms must reuse the scenery');
+        await habitat(region);
+      }
+      await world.dispose();
+    }
+    await click('#fib-close');
+    await page.waitForSelector('.fs-stage .world', { state: 'detached' });
+    assert.equal(await page.getAttribute('.meadow .world', 'data-region'), today);
   }
 
   for (const lang of ['sl', 'de', 'es', 'fr', 'it', 'pt', 'en']) {
@@ -179,7 +221,7 @@ async function run(browser) {
     assert.equal(await page.locator('[data-friends-tab], .friends-entry').count(), 0);
   }
   assert.deepEqual(errors, []);
-  console.log('Passed: camp drag, cancellation, tap, filters, profile, merge, album, legacy saves, reduced motion and seven narrow locales');
+  console.log('Passed: camp drag, cancellation, tap, filters, profile, merge, seven album habitats, legacy saves, reduced motion and seven narrow locales');
 }
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });

@@ -1,6 +1,5 @@
 import { arrangeFriends } from './camp.js';
 import { habitatNote } from './trail.js';
-import { habitatSVG } from './habitats.js';
 import { addCard, resetCards, drawCards, celebrateCard, lightChests } from './challenge.js';
 import { STRETCHES, CATEGORIES, FOCUS, ROUTINES, routineSeconds, buildTimeline, sideLabel, holdSecs, routineScale } from './data.js';
 import { setLandscape } from './landscape.js';
@@ -624,11 +623,16 @@ function renderFib(born = false, p = loadProfile()) {
   $('#fib-close').classList.toggle('filled', !ready);
   $('#fib-close').classList.toggle('text', !!ready);
   const copy = index => `<div class="fs-mini${n < index ? ' missing' : ''}">${critterSVG(f)}</div>`;
-  $('#fib-body').innerHTML = `
-    <div class="fs-stage">${habitatSVG(f.habitat)}
-      <div class="fs-critter${born ? ' born' : ''}">${critterSVG(f)}</div>
-      <div class="fs-fx" aria-hidden="true"></div>
-    </div>
+  // The species keeps its home across all forms, independently of today's drop bonus.
+  const scene = $('.fs-stage', fibSheet);
+  if ($('.world', scene)?.dataset.region !== f.habitat) {
+    scene.innerHTML = macro(f.habitat, 'album') + '<div class="fs-critter"></div><div class="fs-fx"></div>';
+  }
+  const actor = $('.fs-critter', scene);
+  actor.classList.toggle('born', born);
+  actor.innerHTML = critterSVG(f);
+  $('.fs-fx', scene).replaceChildren();
+  $('#fib-info').innerHTML = `
     <h2 class="fs-name" id="friend-name">${esc(f.name)}</h2>
     <div class="fs-chips"><span class="rar-chip" data-r="${f.rarity}">${t('rarity')[f.rarity]}</span>${stars(stage)}</div>
     <p class="fs-blurb">${esc(f.blurb)}</p>
@@ -709,7 +713,12 @@ function hopLater(ms) {
     hopLater(6000 + Math.random() * 6000);
   }, ms);
 }
-fibSheet.addEventListener('close', () => clearTimeout(hopTimer));
+fibSheet.addEventListener('close', () => {
+  if (fibSheet.open) return;
+  clearTimeout(hopTimer);
+  $('.fs-stage', fibSheet).replaceChildren();
+  $('#fib-info').replaceChildren();
+});
 fibSheet.addEventListener('cancel', (e) => { if (merging) e.preventDefault(); });
 
 document.addEventListener('click', (e) => {
