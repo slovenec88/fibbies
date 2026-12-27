@@ -41,8 +41,12 @@
 .fs-stage { aspect-ratio:400/274; width:calc(100% + 2 * var(--inset)); position:relative; overflow:hidden; }
 .fs-landscape { display:block; width:100%; }
 .fs-stage::after { content:""; position:absolute; inset:78% 0 0; background:linear-gradient(transparent,var(--panel)); pointer-events:none; }
-.fs-critter { position:absolute; width:52%; bottom:5%; left:24%; filter:drop-shadow(0 5px 4px #25163433); }
-.fs-critter .critter { display:block; width:100%; animation:bob 2s ease-in-out infinite; }
+.fs-critter { position:absolute; width:52%; bottom:5%; left:24%; filter:drop-shadow(0 5px 4px #25163433);
+  touch-action:none; cursor:grab; user-select:none; -webkit-touch-callout:none; }
+.fs-critter.held { cursor:grabbing; }
+.fs-critter:focus-visible { border-radius:50%; outline-offset:-4px; }
+.fs-critter .critter { pointer-events:none; display:block; width:100%; animation:bob 2s ease-in-out infinite; }
+.fs-critter.held .critter { animation-play-state:paused; }
 .fib-sheet .fs-name { margin-top:-.6em; position:relative; font-size:29px; letter-spacing:-.7px; }
 .fib-sheet .fs-blurb { margin-top:7px; max-width:32ch; text-wrap:balance; }
 .fs-evo, .fs-progress, .fs-forms { width:100%; }

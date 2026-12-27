@@ -116,3 +116,96 @@ export function albumHTML(p, filter, today) {
   const empty = filter === 'wild' ? t('albumWildEmpty') : formCount ? t('friendsEmpty') : t('moreToFind');
   return nav + `<div class="friends-results friends-grid">${tiles || `<p>${empty}</p>`}</div>`;
 }
+
+// The button persists across forms. Only its SVG changes. The outer button
+// owns one motion at a time: an idle flip, a drag or the hop back home.
+export function setupFriendPlay(actor, motion, canPlay) {
+  let held = null, frame = 0, timer = 0;
+  const pose = (x, y, angle = 0, w = 1, h = w) =>
+    `translate(${x}px,${y}px) rotate(${angle}deg) scale(${w},${h})`;
+
+  function idle(delay) {
+    clearTimeout(timer);
+    if (!canPlay() || motion.matches || document.hidden) return;
+    timer = setTimeout(() => {
+      if (!canPlay() || document.hidden || held || motion.matches) return;
+      actor.classList.add('hop');
+      idle();
+    }, delay ?? 6000 + Math.random() * 6000);
+  }
+  actor.addEventListener('animationend', e => {
+    if (e.animationName === 'fs-hop') actor.classList.remove('hop');
+  });
+
+  function stop() {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    frame = 0;
+    const id = held?.id;
+    held = null;
+    if (id != null && actor.hasPointerCapture(id)) actor.releasePointerCapture(id);
+    for (const effect of actor.getAnimations()) effect.cancel();
+    actor.classList.remove('held', 'hop');
+    actor.style.transform = '';
+  }
+  function reset() {
+    stop();
+    idle();
+  }
+  function paint() {
+    frame = 0;
+    const { x, y } = held;
+    actor.style.transform = motion.matches ? pose(x, y) : pose(x, y, x * .055, 1.035, 1.055);
+  }
+  actor.onpointerdown = e => {
+    if (e.button !== 0 || !e.isPrimary || held || !canPlay()) return;
+    // A second grab can catch the Fibbie in midair.
+    const { e: x, f: y } = new DOMMatrix(getComputedStyle(actor).transform);
+    stop();
+    actor.setPointerCapture(e.pointerId);
+    held = { id: e.pointerId, x0: e.clientX - x, y0: e.clientY - y, x, y, width: actor.parentElement.clientWidth };
+    actor.classList.add('held');
+    paint();
+  };
+  function move(e) {
+    if (held?.id !== e.pointerId) return;
+    const { width } = held;
+    held.x = Math.max(-.27 * width, Math.min(.27 * width, e.clientX - held.x0));
+    held.y = Math.max(-.13 * width, Math.min(.051 * width, e.clientY - held.y0));
+    if (!frame) frame = requestAnimationFrame(paint);
+  }
+  function hop() {
+    const { x = 0, y = 0 } = held || {};
+    const start = held ? actor.style.transform : pose(0, 0);
+    reset();
+    if (motion.matches || !canPlay()) return;
+    const width = actor.parentElement.clientWidth;
+    const distance = Math.hypot(x, y);
+    const height = Math.min(.14 * width, .07 * width + distance * .22);
+    actor.animate([
+      { transform: start, offset: 0, easing: 'cubic-bezier(.27,.58,.67,1)' },
+      { transform: pose(.54 * x, Math.min(-height, y - 5), -x * .04, .96, 1.04), offset: .33, easing: 'cubic-bezier(.33,0,.7,.5)' },
+      { transform: pose(0, 0, 0, 1.09, .90), offset: .7, easing: 'ease-out' },
+      { transform: pose(0, -3, 0, .98, 1.025), offset: .85 },
+      { transform: pose(0, 0) }
+    ], { duration: 360 + Math.min(105, distance) });
+  }
+  actor.onpointermove = move;
+  actor.onpointerup = e => {
+    if (held?.id !== e.pointerId) return;
+    move(e);
+    cancelAnimationFrame(frame);
+    paint();
+    hop();
+  };
+  actor.onpointercancel = actor.onlostpointercapture = e => {
+    if (held?.id === e.pointerId) reset();
+  };
+  // Native keyboard and assistive activation. Pointer release already hopped.
+  actor.onclick = e => { if (!e.detail && !held) hop(); };
+  actor.oncontextmenu = e => e.preventDefault();
+  window.addEventListener('blur', () => { if (held) reset(); });
+  document.addEventListener('visibilitychange', reset);
+  motion.addEventListener('change', () => { if (!held || motion.matches) reset(); });
+  return { idle, reset };
+}

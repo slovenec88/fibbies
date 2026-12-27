@@ -137,11 +137,23 @@ async function run(browser) {
   await click('button.friends-tile');
   await fits('#sheet-fib');
   await still('#sheet-fib');
-  await click('#fs-merge');
+  // A second finger can start a merge while the first still holds the friend.
+  const actor = page.locator('#sheet-fib .fs-critter');
+  const hand = await point(actor);
+  await page.mouse.move(hand.x, hand.y);
+  await page.mouse.down();
+  await page.mouse.move(hand.x + 70, hand.y);
+  assert.ok(await actor.evaluate(a => a.classList.contains('held')));
+  await page.locator('#fs-merge').evaluate(button => button.click());
+  await page.mouse.up();
+  assert.ok(await actor.evaluate(a => !a.classList.contains('held') && !a.style.transform));
   await page.locator('#merge-fx .pair-pull').press('Enter');
   await click('#merge-fx .can-close .e-next');
   await page.waitForSelector('.fs-forms [data-fib="hippy@2"][aria-pressed=true]');
   await habitat('glade');
+  assert.ok((await actor.getAttribute('aria-label')).includes(await page.innerText('.fs-name')));
+  await actor.tap();
+  assert.equal(await actor.evaluate(a => a.getAnimations().length), 0);
   const merged = await stored('limber.profile');
   assert.deepEqual(merged.catches, [...fibs].reverse());
   assert.deepEqual(merged.fibs.map((f) => f.k), ['quaddy@1', 'g_8@1', 'hippy@2']);

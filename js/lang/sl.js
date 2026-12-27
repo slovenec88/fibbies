@@ -66,6 +66,7 @@ export const UI = {
   lastCatch: 'Zadnji ulov',
   friendsAlbum: 'Album',
   friendsOriginal: 'Izvirni',
+  friendPlay: 'Poigraj se',
   friendsWild: 'Divji',
   friendsPairs: 'Za združitev',
   friendsPair: 'Par',

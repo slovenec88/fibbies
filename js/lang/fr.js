@@ -63,6 +63,7 @@ export const UI = {
   lastCatch: 'Dernière capture',
   friendsAlbum: 'Album',
   friendsOriginal: 'Originaux',
+  friendPlay: 'Jouer ensemble',
   friendsWild: 'Sauvages',
   friendsPairs: 'À fusionner',
   friendsPair: 'Paire',

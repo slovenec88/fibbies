@@ -12,7 +12,7 @@ import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
 import { wakeLock } from './wakelock.js';
 import { Session } from './session.js';
 import { loadProfile, saveProfile, computeReward, regularDays, applyReward, dailyHabitat, todaysCats, counts, levelProgress, fmtBig, xpLabel, QUESTS, dailyBonus, LONG_SECS, TIERS } from './rewards.js';
-import { formsHTML, albumHTML } from './friends-ui.js';
+import { formsHTML, albumHTML, setupFriendPlay } from './friends-ui.js';
 import { fibbie, parseKey, countOf, mergeFibbies, MAX_STAGE } from './fibbies.js';
 import { FLEX_TESTS, WEEK_DAYS, loadFlex, saveFlex, scoreOf, levelOf, cleanAnswer, imbalances, daysSinceLast, fmtDay, flexChartSVG, chartPoints } from './flex.js';
 import { critterSVG, chestSVG, esc, stars } from './critter.js';
@@ -616,13 +616,20 @@ function celebrateBonus(done) {
 }
 
 // ---------- Fibbie sheet: details + merging ----------
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const fibSheet = $('#sheet-fib');
+const actor = $('.fs-critter', fibSheet);
 let fibKey = null;
 let merging = false;
+const playFriend = setupFriendPlay(actor, reducedMotion, () => fibSheet.open && !merging);
 function openFib(key) {
   fibKey = key;
   renderFib();
-  if (!fibSheet.open) { fibSheet.showModal(); fibSheet.scrollTop = 0; hopLater(1200 + Math.random() * 1300); }
+  if (!fibSheet.open) {
+    fibSheet.showModal();
+    fibSheet.scrollTop = 0;
+    playFriend.idle(1200 + Math.random() * 1300);
+  }
 }
 function renderFib(born = false, p = loadProfile()) {
   const { sp, stage } = parseKey(fibKey);
@@ -639,9 +646,11 @@ function renderFib(born = false, p = loadProfile()) {
   // The species keeps its home across all forms, independently of today's drop bonus.
   const scene = $('.fs-stage', fibSheet);
   if ($('.world', scene)?.dataset.region !== f.habitat) {
-    scene.innerHTML = macro(f.habitat, 'album') + '<div class="fs-critter"></div><div class="fs-fx"></div>';
+    $('.world', scene)?.remove();
+    scene.insertAdjacentHTML('afterbegin', macro(f.habitat, 'album'));
   }
-  const actor = $('.fs-critter', scene);
+  playFriend.reset();
+  actor.setAttribute('aria-label', f.name + ' · ' + t('friendPlay'));
   actor.classList.toggle('born', born);
   actor.innerHTML = critterSVG(f);
   $('.fs-fx', scene).replaceChildren();
@@ -670,10 +679,12 @@ async function doMerge() {
   const { sp, stage } = parseKey(key);
   if (countOf(loadProfile(), key) < 2 || stage >= MAX_STAGE) return;
   merging = true;
+  playFriend.reset();
   try {
     await runMerge(key, sp, stage);
   } finally {
     merging = false;
+    playFriend.idle();
   }
 }
 async function runMerge(key, sp, stage) {
@@ -710,26 +721,12 @@ async function runMerge(key, sp, stage) {
   if (currentView === 'home') renderProgress(profile);
 }
 $('#fib-close').onclick = () => { if (!merging) fibSheet.close(); };
-// While a Fibbie's sheet is open it jumps now and then: soon after opening, then every 6-12 s.
-let hopTimer = 0;
-function hopLater(ms) {
-  clearTimeout(hopTimer);
-  if (reducedMotion.matches) return;
-  hopTimer = setTimeout(() => {
-    if (!fibSheet.open) return;
-    const c = $('#fib-body .fs-critter');
-    if (c && !merging && !document.hidden) {
-      c.classList.add('hop');
-      // (the critter's own "born" pop also ends here, bubbling up, so wait for the hop itself)
-      c.addEventListener('animationend', function done(e) { if (e.animationName === 'fs-hop') { c.classList.remove('hop'); c.removeEventListener('animationend', done); } });
-    }
-    hopLater(6000 + Math.random() * 6000);
-  }, ms);
-}
 fibSheet.addEventListener('close', () => {
   if (fibSheet.open) return;
-  clearTimeout(hopTimer);
-  $('.fs-stage', fibSheet).replaceChildren();
+  playFriend.reset();
+  $('.fs-stage .world', fibSheet)?.remove();
+  actor.replaceChildren();
+  $('.fs-fx', fibSheet).replaceChildren();
   $('#fib-info').replaceChildren();
 });
 fibSheet.addEventListener('cancel', (e) => { if (merging) e.preventDefault(); });
@@ -1481,7 +1478,6 @@ function renderDone() {
 // ---------- Settings sheet ----------
 const sheet = $('#sheet-settings');
 const langSheet = $('#lang-sheet');
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 reducedMotion.addEventListener('change', () => {
   if(!reducedMotion.matches)return;
   cancelAnimationFrame(jumpFrame);
@@ -1741,7 +1737,7 @@ function dragToClose(dlg, canClose = () => true) {
     x0 = clientX; y0 = clientY; t0 = performance.now(); dy = 0; active = true; dragging = false;
   };
   dlg.addEventListener('touchstart', (e) => {
-    if (pointer !== null || onHandle(e) || e.touches.length !== 1 || !canClose() || dlg.scrollTop > 0) return;
+    if (pointer !== null || onHandle(e) || e.target.closest('.fs-critter') || e.touches.length !== 1 || !canClose() || dlg.scrollTop > 0) return;
     start(e.touches[0]);
   }, { passive: true });
   const move = ({ clientX, clientY }, e) => {

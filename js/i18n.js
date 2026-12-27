@@ -108,6 +108,7 @@ const EN = {
   lastCatch: 'Latest catch',
   friendsAlbum: 'Album',
   friendsOriginal: 'Originals',
+  friendPlay: 'Play together',
   friendsWild: 'Wild',
   friendsPairs: 'Ready to merge',
   friendsPair: 'Pair',

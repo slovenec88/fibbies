@@ -235,7 +235,10 @@
   <dialog class="sheet fib-sheet" id="sheet-fib" aria-labelledby="friend-name">
     <div class="sheet-handle" aria-hidden="true"></div>
     <div id="fib-body">
-      <div class="fs-stage" aria-hidden="true"></div>
+      <div class="fs-stage">
+        <button type="button" class="fs-critter"></button>
+        <div class="fs-fx" aria-hidden="true"></div>
+      </div>
       <div id="fib-info"></div>
     </div>
     <button class="btn text ripple sheet-done" id="fib-close" data-i18n="done">Done</button>

@@ -57,7 +57,7 @@ This runs `scripts/selftest.mjs`. The test needs no dependencies. It covers the 
 
 For browser regressions, run `node scripts/progress-ui.cjs` with `playwright-core` installed and `CHROMIUM_PATH` pointing to Chromium. The script runs in a fresh browser context with local files. It checks backup validation, two open tabs, the session length notice and retries after failed writes.
 
-With the same setup, run `node scripts/challenge-ui.cjs` for the dashboard, favorites and history, `node scripts/friends-ui.cjs` for catches and the album, and `node scripts/power-ui.cjs` for the interactive rewards and merging.
+With the same setup, run `node scripts/challenge-ui.cjs` for the dashboard, favorites and history, `node scripts/friends-ui.cjs` for catches and the album, `node scripts/album-play-ui.cjs` for play, idle flips and every form (also with `BROWSER=firefox`), and `node scripts/power-ui.cjs` for the interactive rewards and merging.
 
 Run `node scripts/zen-ui.cjs` for workout launches, landscapes and breathing. Run `node scripts/audio-ui.cjs` to check the first pull, cancellation, and synchronization of the recorded breathing cues in all seven languages. Run `node scripts/offline-ui.cjs` to verify playback after the first visit with the server and network both offline.
 

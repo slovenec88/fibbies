@@ -1120,11 +1120,11 @@ html.native, html.native body { overscroll-behavior: none; }
 .fs-critter { will-change: transform; }
 .fs-critter.hop { animation: fs-hop .95s cubic-bezier(.4,0,.3,1); }
 @keyframes fs-hop {
-  0% { translate: 0 0; rotate: 0turn; scale: 1; }
-  16% { translate: 0 6px; rotate: 0turn; scale: 1.1 .88; }
-  52% { translate: 0 -16px; scale: .96 1.05; }
-  84% { translate: 0 2px; rotate: 1turn; scale: 1.08 .92; }
-  100% { translate: 0 0; rotate: 1turn; scale: 1; }
+  0% { transform: translateY(0) rotate(0turn) scale(1); }
+  16% { transform: translateY(6px) rotate(0turn) scale(1.1,.88); }
+  52% { transform: translateY(-16px) rotate(.5turn) scale(.96,1.05); }
+  84% { transform: translateY(2px) rotate(1turn) scale(1.08,.92); }
+  100% { transform: translateY(0) rotate(1turn) scale(1); }
 }
 @keyframes born { from { transform: scale(.2) rotate(-20deg); filter: brightness(3); } }
 .fs-fx { position: absolute; left: 50%; top: 50%; pointer-events: none; }

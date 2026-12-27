@@ -34,6 +34,8 @@ Use the shared scenery in [garden.js](../js/garden.js). A droplet, leaf vein, pe
 
 The album opens on Originals grouped by home, with the current habitat first. Show discoveries, silhouettes and the next visit. Keep larger families of residents intact. Every new draw, including a duplicate, can only give an Original from the session habitat or a wild visitor from anywhere. An escaped friend returns as promised even after the scenery changes.
 
+In the album detail, tapping a Fibbie makes it hop. Drag it within its scene and let go to see it spring back. Keep the occasional idle flip, pausing it during play and merging. A pull on the Fibbie never dismisses the sheet. Play works on every discovered form, even with no copies left, and never changes the collection. With reduced motion, allow direct dragging and return immediately.
+
 The local day changes at **02:00**. Refresh an open preview and its launch pad together. Preserve the chosen duration, closing breaths and any held gesture. A running session keeps its habitat. A replay starts a fresh session. Workout type, HIIT and the displayed suggestion never select a separate biome.
 
 Use these pairings from [sprout.js](../js/sprout.js). The support should visibly carry the feet, bend under the pull and spring back from the actual release position.
