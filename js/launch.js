@@ -4,18 +4,20 @@ import { fx, unlockAudio } from './audio.js';
 import { bindPull, quiet } from './pull.js';
 import { t } from './i18n.js';
 
-export function launchControl(button, start) {
-  const time = button.querySelector('#dt-time');
-  button.innerHTML = `
-    <span class="launch-buddy" aria-hidden="true">
-      <svg viewBox="0 14 120 102">
+const launchPal = () => `<svg viewBox="0 14 120 102">
         <g fill="#3fa65a"><ellipse cx="43" cy="104" rx="11" ry="6"/><ellipse cx="77" cy="104" rx="11" ry="6"/></g>
         ${palBody(72)}
         <g class="launch-glints" transform="translate(0 -8)" fill="#ffb332">
           <path d="M-1 48Q0 58 8 59Q0 60-1 70Q-2 60-10 59Q-2 58-1 48 M121 52Q122 60 128 61Q122 62 121 70Q120 62 114 61Q120 60 121 52"/>
           <circle cx="7" cy="73" r="3" fill="#ff7592"/><circle cx="113" cy="46" r="3" fill="#ff7592"/>
         </g>
-      </svg>
+      </svg>`;
+
+export function launchControl(button, start) {
+  const time = button.querySelector('#dt-time');
+  button.innerHTML = `
+    <span class="launch-buddy" aria-hidden="true">
+      ${launchPal()}
     </span>
     <svg viewBox="0 0 340 112" preserveAspectRatio="none" class="launch-elastic" aria-hidden="true">
       <g fill="none" stroke-linecap="round">
@@ -46,28 +48,47 @@ export function launchControl(button, start) {
     buddy.style.transform = `translateY(${k * 33}%) scale(${1 + k * .16},${1 - k * .19})`;
   }
   const stop = bindPull(button, 'down', label, t('launchPal'), draw, () => {
-    if (!quiet()) fly(buddy);
+    if (!quiet()) fly(buddy.getBoundingClientRect());
     start();
   }, { travel: 38, focus: false, onStart: unlockAudio });
   button.setAttribute('aria-label', t('start') + ' · ' + t('launchPal'));
   return stop;
 }
 
+// Quick starts keep their single tap. Launch from the play icon before the view changes.
+export function launchQuick(button) {
+  if (quiet()) return;
+  const icon = button.querySelector('.quick-play') || button;
+  const b = icon.getBoundingClientRect();
+  const width = Math.min(94, innerWidth * .25);
+  const left = Math.max(6, Math.min(innerWidth - width - 6, b.left + (b.width - width) / 2));
+  fly({ left, top: b.top + b.height / 2 - width * .42, width }, true);
+}
+
 // The workout starts on release. The pal and its trail share a single, short
 // flight over the transition and leave the middle of the pose clear.
-function fly(buddy) {
-  const b = buddy.getBoundingClientRect();
+function fly(b, quick = false) {
   const layer = document.createElement('div');
+  try {
+    animateFlight(layer, b, quick);
+  } catch {
+    // Missing canvas or animation support must never prevent starting a workout.
+    layer.remove();
+  }
+}
+
+function animateFlight(layer, b, quick) {
   layer.className = 'launch-flight';
   layer.setAttribute('aria-hidden', 'true');
   layer.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px`;
-  const pal = buddy.querySelector('svg').cloneNode(true);
-  layer.append(pal);
+  layer.innerHTML = launchPal();
+  const pal = layer.firstElementChild;
   document.body.append(layer);
   fx.boing();
 
-  const dx = Math.min(innerWidth * .30, 144);
-  const dy = Math.max(0, b.top - Math.max(85, innerHeight * .24));
+  const dx = quick ? (b.left + b.width / 2 < innerWidth / 2 ? 1 : -1) * b.width * .55
+    : Math.min(innerWidth * .30, 144);
+  const dy = Math.max(0, b.top - Math.max(76, innerHeight * (quick ? .13 : .24)));
   const position = p => `translate(${dx * Math.sin(p * 2.2)}px, ${-dy * (2 * p - p * p)}px)`;
   const flight = pal.animate([
     { transform: 'scale(1,.75)' },

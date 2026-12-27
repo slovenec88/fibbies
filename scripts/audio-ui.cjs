@@ -67,7 +67,8 @@ async function run(browser) {
 
 // Listen at the Web Audio output so the test covers real Ogg decoding, start
 // offsets and cancellations, including the first breath after a workout.
-async function breathing(browser, locale, pace, ending = false) {
+async function breathing(browser, locale, mode) {
+  const ending = mode === 'ending';
   const page = await browser.newPage({ locale, serviceWorkers: 'block' });
   page.setDefaultTimeout(7500);
   const errors = [];
@@ -106,7 +107,7 @@ async function breathing(browser, locale, pace, ending = false) {
     const { prepareCue, clipFor, hasClips } = await import('/js/voice-clips.js');
     await hasClips();
     const ctx = new AudioContext();
-    const labels = [t('inhale'), t('exhale')];
+    const labels = [t('inhale'), t('exhale'), t('holdBreath')];
     for (const label of labels) {
       const file = clipFor(label);
       if (!file) throw new Error('Missing recording ' + label);
@@ -135,24 +136,27 @@ async function breathing(browser, locale, pace, ending = false) {
     });
     await page.waitForSelector('#breathe[open][data-end]');
   } else {
-    await page.click('#zen-hub');
-    await page.click('[data-pace="' + pace + '"]');
+    await page.click('[data-breath="' + mode + '"]');
     await page.click('.br-go');
   }
   await page.waitForFunction(() => played.length === 1);
-  if (!ending && locale === 'sl') {
+  const resume = mode === 'box' && locale === 'sl';
+  if (resume) {
+    await page.waitForFunction(() => played.length === 2);
     await page.click('.br-go');
     await page.waitForFunction(() => window.stopped);
     await page.evaluate(() => lastSource.context.suspend());
     await page.click('.br-go');
   }
-  const count = ending ? 6 : 2;
+  const pattern = mode === 'box' ? [0, 2, 1, 2] : ending ? [0, 1, 0, 1, 0, 1] : [0, 1];
+  if (resume) pattern.unshift(0, 2); // returning from a hold starts again with an inhale
+  const count = pattern.length;
   await page.waitForFunction(n => played.length >= n, count, { timeout: 27000 });
   const result = await page.evaluate(() => ({ played, late }));
-  assert.deepEqual(result.played.map(p => p.text), Array.from({ length: count }, (_, i) => labels[i % 2]));
+  assert.deepEqual(result.played.map(p => p.text), pattern.map(i => labels[i]));
   for (const p of result.played) {
     assert.equal(p.phase, p.text);
-    assert.ok(p.duration < pace && p.lead >= 0 && p.lead < .05, 'audio alignment');
+    assert.ok(p.duration < 3 && p.lead >= 0 && p.lead < .05, 'audio alignment');
   }
   if (ending) {
     assert.deepEqual(result.late, [], 'old workout prompt overlapped breathing');
@@ -162,17 +166,17 @@ async function breathing(browser, locale, pace, ending = false) {
   }
   assert.deepEqual(errors, []);
   await page.close();
-  console.log(locale, pace, 's', count, 'synchronized cues passed');
+  console.log(locale, mode, count, 'synchronized cues passed');
 }
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
     await run(browser);
-    for (const [i, lang] of ['sl', 'de', 'en', 'fr', 'es', 'it', 'pt'].entries()) {
-      await breathing(browser, lang, 3 + i % 3);
+    for (const lang of ['sl', 'de', 'en', 'fr', 'es', 'it', 'pt']) {
+      await breathing(browser, lang, 'box');
     }
-    await breathing(browser, 'sl', 4, true);
+    for (const mode of ['slow', 'long', 'ending']) await breathing(browser, 'sl', mode);
   } finally {
     await browser.close();
   }

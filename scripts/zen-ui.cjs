@@ -3,6 +3,80 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
 
+// Force late audio and a mid-hold pause without depending on network or wall time.
+async function interruptions(page) {
+  const result = await page.evaluate(async () => {
+    const { voiceGuide } = await import('/js/audio.js');
+    const original = voiceGuide.prepareCues;
+    const frame = window.requestAnimationFrame;
+    const calls = [];
+    let ready, next, time = 0;
+    voiceGuide.prepareCues = () => new Promise(resolve => {
+      ready = () => resolve(i => { calls.push(i); return true; });
+    });
+    window.requestAnimationFrame = fn => fn.name === 'tick' ? (next = fn, 0) : frame(fn);
+    performance.now = () => time;
+    const advance = ms => next(time = ms);
+    const tap = selector => document.querySelector(selector).click();
+    try {
+      tap('[data-breath=box]');
+      tap('.br-go');
+      ready();
+      await Promise.resolve();
+      await Promise.resolve();
+      for (const ms of [500, 4000, 8000, 12000, 13000]) advance(ms);
+      const late = calls.slice();
+      tap('.br-go');
+      tap('.br-skip');
+      const elapsed = document.querySelector('#br-count').textContent;
+      tap('.br-skip');
+      tap('.br-go');
+      advance(17000);
+      tap('.br-go');
+      tap('.br-go');
+      advance(81000);
+      const total = document.querySelector('#br-count').textContent;
+      tap('.br-x');
+      return { late, elapsed, calls, total };
+    } finally {
+      window.requestAnimationFrame = frame;
+      delete performance.now;
+      voiceGuide.prepareCues = original;
+    }
+  });
+  assert.deepEqual(result, { late: [], elapsed: '0:13', calls: [0, 1, 0], total: '1:08' });
+  await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
+}
+
+async function shortcuts(page) {
+  const names = ['Ogrevanje pred vadbo', 'Vaje za moč', 'Raztezanje po vadbi', 'Večerna sprostitev'];
+  for (const [i, title] of names.entries()) {
+    await page.emulateMedia({ reducedMotion: i === 1 ? 'reduce' : 'no-preference' });
+    await page.evaluate(broken => {
+      window.flights = 0;
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (...args) {
+        if (this.parentElement?.classList.contains('launch-flight') && this.localName === 'svg') {
+          window.flights++;
+          if (broken) throw Error('animation unavailable');
+        }
+        return animate.apply(this, args);
+      };
+    }, i === 2);
+    const card = page.locator('.mission').nth(i);
+    const id = await card.getAttribute('data-play');
+    await card.click();
+    await page.waitForSelector('#pl-next');
+    assert.ok(page.url().endsWith('#/play/' + id));
+    assert.equal(await page.innerText('#pl-routine'), title);
+    assert.equal(await page.evaluate(() => window.flights), i === 1 ? 0 : 1);
+    await page.waitForSelector('.launch-flight', { state: 'detached' });
+    await page.goto('http://localhost/?test=' + i);
+    await page.waitForSelector('.mission');
+  }
+}
+
+
 async function run(browser) {
   const cases = [
     ['sl', 'top5-evening', 'evening'],
@@ -42,8 +116,19 @@ async function run(browser) {
     const progress = () =>
       page.evaluate(() => ['limber.history', 'limber.profile'].map((k) => localStorage.getItem(k)));
     await page.goto('http://localhost/');
+    const headings = await page.locator('#view-home .sec-title').evaluateAll(nodes => nodes.map(n => n.id));
+    assert.deepEqual(headings, ['stretching-title', 'strength-title', 'mindfulness-title']);
+    assert.equal(await page.locator('#quick-starts + #mine').count(), 1);
+    assert.equal(await page.locator('#routine-list-strength + section[aria-labelledby="mindfulness-title"] #zen-hub').count(), 1);
+    assert.equal(await page.locator('#zen-hub').count(), 1);
+    const titles = { sl: 'Umirjanje', de: 'Achtsamkeit', en: 'Mindfulness', es: 'Atención plena',
+      fr: 'Pleine conscience', it: 'Mindfulness', pt: 'Atenção plena' };
+    assert.equal(await page.innerText('#mindfulness-title'), titles[locale]);
+    assert.ok(await page.locator('#zen-hub').evaluate(b => b.scrollWidth <= b.clientWidth + 1));
     const before = await progress();
     if (locale === 'sl') {
+      await shortcuts(page);
+      await interruptions(page);
       // Reusing the dialog before its queued close event used to leave a blank modal.
       await page.evaluate(() => {
         const hub = document.querySelector('#zen-hub');
@@ -56,15 +141,27 @@ async function run(browser) {
         return !dialog.open && !dialog.onclose;
       });
     }
-    await click('#zen-hub');
-    await click('[data-pace="4"]');
-    assert.equal(await page.innerText('#br-count'), '5:04');
-    await shot('breath');
-    await click('.br-go');
-    await click('.br-go');
-    await click('.br-go');
-    await click('.br-skip');
-    await click('.br-go');
+    assert.equal(await page.locator('#mindfulness-list [data-breath]').count(), 3);
+    for (const [mode, time, seconds] of [['slow', '5:00', [3, 3]], ['long', '5:00', [4, 6]], ['box', '1:04', [4, 4, 4, 4]]]) {
+      const card = page.locator('[data-breath="' + mode + '"]');
+      const name = await card.locator('.rc-title').innerText();
+      await card.click();
+      assert.equal(await page.innerText('#br-heading'), name);
+      assert.equal(await page.innerText('#br-count'), time);
+      assert.equal(await page.locator('[data-pace]').count(), 0);
+      assert.deepEqual(await page.locator('.br-steps b').evaluateAll(nodes => nodes.map(n => parseInt(n.textContent))), seconds);
+      await shot(mode);
+      await click('.br-go');
+      await click('.br-go');
+      assert.equal(await page.locator('.br-steps [aria-current]').count(), 0);
+      await click('.br-go');
+      assert.equal(await page.locator('.br-steps [aria-current]').count(), 1);
+      await click('.br-skip');
+      await click('.br-skip'); // replay
+      assert.equal(await page.innerText('#br-count'), time);
+      await click('.br-x');
+      await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
+    }
     assert.deepEqual(await progress(), before);
     await page.evaluate((id) => {
       location.hash = '#/r/' + id;
@@ -192,6 +289,8 @@ async function run(browser) {
         await click('.mission[data-play="' + id + '"]');
         await page.waitForSelector('#pl-next');
         assert.ok(page.url().endsWith('#/play/' + id));
+        assert.equal(await page.evaluate(() => window.flights), 2);
+        assert.equal(await page.innerText('#pl-routine'), 'Večerna sprostitev');
         await finish();
         await page.waitForSelector('#view-done.active');
         assert.equal(await page.locator('#breathe[open]').count(), 0);

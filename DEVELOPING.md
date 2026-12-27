@@ -102,7 +102,7 @@ See [Releasing Fibbies](docs/releasing.md) for GitHub releases, localized store 
 
 The voice guide plays recordings made with Azure neural text-to-speech, one gentle female voice per language. Lines without a recording use the device's own voice: the nicest one it has (`js/voice-pick.js`).
 
-Breathing uses the same Azure voices, rate and Ogg Opus format as the workout guide. Record both phases together for every language. The flower and voice follow the same clock. If the pair is unavailable, the flower keeps guiding the exercise visually. Never substitute a different voice mid-breath or queue a cue for a phase that has passed.
+Breathing uses the same Azure voices, rate and Ogg Opus format as the workout guide. Record inhale, exhale and hold in every language. The flower and voice follow the same clock. If any required clip is unavailable, the flower keeps guiding the exercise visually. Never substitute a different voice mid-breath or queue a cue for a phase that has passed.
 
 - `js/voice-lines.js` lists every line the app can say, built from the same texts the app speaks.
 - `voice/voices.json` sets the Azure voice and pace for each language.

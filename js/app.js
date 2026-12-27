@@ -2,7 +2,7 @@ import { habitatSVG } from './habitats.js';
 import { addCard, resetCards, drawCards, celebrateCard, lightChests } from './challenge.js';
 import { STRETCHES, CATEGORIES, FOCUS, ROUTINES, routineSeconds, buildTimeline, sideLabel, holdSecs, routineScale } from './data.js';
 import { environment, setLandscape } from './landscape.js';
-import { launchControl } from './launch.js';
+import { launchControl, launchQuick } from './launch.js';
 import { setupBreathing, openBreathing, breathCues, canWindDown, windDownSeconds } from './breathing.js';
 import { Figure } from './figure.js';
 import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
@@ -26,7 +26,6 @@ import { APP_VERSION } from './version.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 setupInstallPrompt();
-setupBreathing();
 
 // ---------- Storage ----------
 // All reads and writes go through js/storage.js (unreadable data is rescued, failed writes reported).
@@ -228,7 +227,7 @@ function renderHome() {
   renderCollection();
   renderFlexCard();
 
-  // Two sections, each with its own filters: stretching by when, strength by body area.
+  // Stretching filters by occasion and strength by body area. Breathing has no filters.
   $('#chips').innerHTML = STRETCH_CATS().map((c) => chipHTML('cat', c.id, c.id === activeCat, c.icon, c.label)).join('');
   const sc = catOf('strength');
   $('#strength-title').textContent = sc.label;
@@ -238,6 +237,7 @@ function renderHome() {
 
   renderStretching();
   renderStrength();
+  setupBreathing();
 }
 
 /** Days with a session this week (Monday first). */
@@ -854,7 +854,10 @@ document.addEventListener('click', (e) => {
     return;
   }
   const pl = e.target.closest('[data-play]');
-  if (pl) { startRoutine(pl.dataset.play); return; }
+  if (pl) {
+    startRoutine(pl.dataset.play, settings.scale, false, false, pl);
+    return;
+  }
   const o = e.target.closest('[data-open]');
   if (o) go(`#/r/${o.dataset.open}`);
 });
@@ -999,8 +1002,9 @@ let stageAnim = null;
 let nextFig = null;
 const RING = 2 * Math.PI * 52;
 
-function startRoutine(id, scale = settings.scale, repeat = false, windDown = false) {
+function startRoutine(id, scale = settings.scale, repeat = false, windDown = false, shortcut = null) {
   unlockAudio();
+  if (shortcut) launchQuick(shortcut);
   wakeLock.on();
   pendingStart = { id, scale, windDown };
   (repeat ? replace : go)(`#/play/${id}`);
@@ -1008,11 +1012,13 @@ function startRoutine(id, scale = settings.scale, repeat = false, windDown = fal
 let pendingStart = null;
 let defaultAtStart;
 
+const playerTitle = r => (r.top && t('purpose')[r.cat]) || r.title;
+
 function openPlayer(r, scale, windDown) {
   session?.destroy();
   const pl = $('#player');
   setLandscape($('#pl-stage'), environment(r), pl);
-  $('#pl-routine').textContent = r.title;
+  $('#pl-routine').textContent = playerTitle(r);
   pl.dataset.hue = '';
   pl.style.setProperty('--h', r.hue);
   defaultAtStart = settings.scale;
@@ -1409,7 +1415,7 @@ onLangChange(() => {
   if (flexSheet.open) renderFlex();
   syncLength();
   checkVoice();
-  if (session && !session.finished) { $('#pl-routine').textContent = session.routine.title; renderStep(session); setPausedUI(session.paused); }
+  if (session && !session.finished) { $('#pl-routine').textContent = playerTitle(session.routine); renderStep(session); setPausedUI(session.paused); }
 });
 function syncSeg(sel, val) {
   document.querySelectorAll(`${sel} button`).forEach((b) => b.setAttribute('aria-checked', b.dataset.v === val));

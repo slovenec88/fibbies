@@ -30,11 +30,17 @@ Take a 2-Minute Reset at your desk, warm up before a run, try a strength routine
 <img src="docs/screenshots/exercise-preview.png" width="200" alt="Arm Circles preview with an illustrated figure and a short guide">
 </div>
 
-In a routine preview, pull the Fibbie down and release to begin. On a keyboard, press Enter or hold Space and release. The four quick starts on Home still begin immediately.
+In a routine preview, pull the Fibbie down and release to begin. On a keyboard, press Enter or hold Space and release. Tap a quick start on Home to launch the Fibbie and start straight away. The player shows what the session is for.
 
 ### Take a breathing break
 
-Choose **Slow breathing** on Home for about five minutes with Zenny. Choose three, four or five seconds for each inhale and exhale. The flower is a guide. Breathe at a comfortable pace, without holding your breath. With voice guidance on, you’ll hear the cues as the flower opens and closes.
+On Home, scroll past **Strength** to **Mindfulness**. Zenny guides three timed exercises. Follow the flower or turn on the voice guide. Breathe gently and stop if you feel dizzy or uncomfortable.
+
+- **Slow breathing** follows [one WHO exercise](https://www.emro.who.int/mhps/dealing_with_stress.html) with three seconds in and three seconds out.
+- **Longer exhale** uses [four seconds in and six seconds out](https://www.cht.nhs.uk/services/clinical-services/oncology/information-and-support/prehabilitation/breathlessness-and-relaxation).
+- **Box breathing** follows [four equal counts on each side of a square](https://www.sfh-tr.nhs.uk/media/1oddply1/clinical-psycology-breathing-exercises.pdf). Breathe in, hold, breathe out, then hold again. Only hold while comfortable.
+
+Fibbies runs the first two exercises for five minutes and the square for four rounds of 16 seconds. Pause at any time. Resuming a standalone exercise starts the current cycle again with an inhale.
 
 After-workout and evening routines also offer **Three calm breaths**. Turn it on before launching the routine for a 24-second wind-down. Progress is saved first, so skipping the wind-down keeps the same reward. Standalone breathing does not earn XP or chests.
 

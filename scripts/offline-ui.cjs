@@ -59,14 +59,14 @@ async function run(browser) {
     if (!await hasClips()) return [];
     const ctx = new AudioContext();
     const durations = [];
-    for (const word of ['Vdih', 'Izdih']) durations.push((await prepareCue(ctx, clipFor(word))).buffer.duration);
+    for (const word of ['Vdih', 'Izdih', 'Zadrži']) durations.push((await prepareCue(ctx, clipFor(word))).buffer.duration);
     await ctx.close();
     return durations;
   });
-  for (const url of ['/', '/js/breathing.js', '/js/level-meter.js', '/js/habitats.js',
-    '/voice/sl/index.json', '/voice/sl/' + sl.Vdih, '/voice/sl/' + sl.Izdih]) assert.ok(served.has(url), url);
-  assert.ok(decoded.length === 2 && decoded.every(d => d > 0));
-  console.log('Offline after one visit: app, breathing, habitats, inline progress and both Slovenian cues passed');
+  for (const url of ['/', '/js/breathing.js', '/js/breath-patterns.js', '/js/level-meter.js', '/js/habitats.js',
+    '/voice/sl/index.json', '/voice/sl/' + sl.Vdih, '/voice/sl/' + sl.Izdih, '/voice/sl/' + sl.Zadrži]) assert.ok(served.has(url), url);
+  assert.ok(decoded.length === 3 && decoded.every(d => d > 0));
+  console.log('Offline after one visit: app, breathing, habitats, inline progress and all three Slovenian cues passed');
 }
 
 (async () => {

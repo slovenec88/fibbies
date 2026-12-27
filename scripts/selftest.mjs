@@ -25,6 +25,39 @@ async function test(name, fn) {
 const profile = (xp) => JSON.stringify({ xp, fibers: xp, chests: 1, fibs: [], dex: {} });
 const reset = (data) => { mem.clear(); for (const [k, v] of Object.entries(data)) mem.set(k, v); };
 
+await test('breathing: exact phase boundaries, whole breaths and total time', async () => {
+  const { currentBreath, exercises, ending } = await import(new URL('breath-patterns.js', root));
+  for (const [pattern, duration, times] of [
+    [exercises.slow, 300, [3, 3]], [exercises.long, 300, [4, 6]],
+    [exercises.box, 64, [4, 4, 4, 4]], [ending, 24, [4, 4]],
+  ]) {
+    let second = 0;
+    for (let round = 0; second < duration; round++) {
+      for (const [index, time] of times.entries()) {
+        const a = currentBreath(pattern, second);
+        const b = currentBreath(pattern, second + time - 0.001);
+        assert.equal(a.round, round);
+        assert.equal(a.age, 0);
+        assert.equal(a.remaining, time);
+        assert.equal(a.index, index);
+        assert.equal(b.index, index);
+        assert.equal(b.remaining, 1);
+        assert.equal(a.key, !index ? 'inhale' : times.length === 4 && index % 2 ? 'holdBreath' : 'exhale');
+        if (a.key === 'holdBreath') {
+          assert.equal(a.size, index === 1 ? 1 : 0);
+          assert.equal(a.size, b.size);
+        } else {
+          assert.ok(Math.abs(currentBreath(pattern, second + time / 2).size - 0.5) < 1e-8);
+          assert.equal(a.size, a.key === 'inhale' ? 0 : 1);
+        }
+        second += time;
+      }
+    }
+    assert.equal(second, duration);
+    assert.equal(currentBreath(pattern, duration), null);
+  }
+});
+
 await test('every routine exercise has a guide and play button in every supported language', async () => {
   const { ROUTINES } = await import(new URL('data.js', root));
   const { LANGS, setLang, t } = await import(new URL('i18n.js', root));
