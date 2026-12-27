@@ -51,6 +51,17 @@ export const FIBBIES = [
   { id: 'tigris', habitat: 'jungle', name: 'Tigris', rarity: 1, hue: 65, head: 'tiger', shape: 'round', mouth: 'cat', pattern: 'stripes', blurb: 'Hears a rustle. Time to pounce!' },
   { id: 'piko', habitat: 'jungle', name: 'Piko', rarity: 2, hue: 28, head: 'plumes', eyes: 'sparkle', pattern: 'belly', acc: 'wings', mouth: 'open', blurb: 'Two whistles mean it’s time to warm up.' },
   { id: 'chroma', habitat: 'jungle', name: 'Chroma', rarity: 3, hue: 177, head: 'chameleon', eyes: 'big', arms: 'wave', pattern: 'patch', blurb: 'Borrows colors from orchids.' },
+  // Amethyst cave. Crystals grow in place of the usual accessories and wings.
+  { id: 'methi', habitat: 'cave', name: 'Meti', feminine: true, rarity: 0, hue: 305, crystal: 'violet', body: '#deb2ff', dark: '#9766d0', shape: 'round', eyes: 'big', arms: 'wave',
+    blurb: 'Every sneeze lights up the amethyst on her head. Achoo!' },
+  { id: 'rozi', habitat: 'cave', name: 'Rozi', feminine: true, rarity: 1, hue: 20, crystal: 'rose', body: '#ffb6af', dark: '#dd697c', eyes: 'wink', mouth: 'cat', arms: 'out',
+    blurb: 'With rose quartz on her ears, she can hear a drop think about falling.' },
+  { id: 'bistri', habitat: 'cave', name: 'Bistri', rarity: 1, hue: 185, crystal: 'blue', body: '#71e6d9', dark: '#259bb8', shape: 'drop', mouth: 'open', arms: 'out',
+    blurb: 'All he did was dip his nose in. Now he’s got fins on his cheeks.' },
+  { id: 'citra', habitat: 'cave', name: 'Citra', feminine: true, rarity: 2, hue: 75, crystal: 'honey', body: '#ffcd70', dark: '#e08440', shape: 'wide', eyes: 'sleepy', mouth: 'smile', arms: 'out',
+    blurb: 'Every morning she stretches, and the sun comes up on her back.' },
+  { id: 'iskra', habitat: 'cave', name: 'Iskra', feminine: true, rarity: 3, hue: 255, crystal: 'clear', body: '#b1ceff', dark: '#7876cc', shape: 'pear', eyes: 'sparkle', mouth: 'tongue', arms: 'wave',
+    blurb: 'She’s gone diving for that quartz crystal three times. It’s on her forehead.' },
 ];
 const classicIds = new Set(FIBBIES.map(f => f.id));
 export const isClassic = id => classicIds.has(id);
@@ -129,6 +140,7 @@ export function speciesOf(sp) {
         ...CLASSIC, hue: c.hue, hue2: (c.hue + 180) % 360, acc: c.acc || 'none',
         arms: c.arms || CLASSIC.arms, mouth: c.mouth || CLASSIC.mouth, pattern: c.pattern || CLASSIC.pattern,
         eyes: c.eyes || 'round', shape: c.shape || 'bean', wings: pick(r, WINGS), name: c.name,
+        ...(c.crystal && { crystal: c.crystal }),
         ...(c.head && { head: c.head }), ...(c.body && { body: c.body, dark: c.dark }),
       },
     };
@@ -157,16 +169,16 @@ export function parseKey(key) {
 export function fibbie(sp, stage = 1) {
   const s = speciesOf(sp);
   const g = { ...s.genome };
-  if (stage >= 2) {
+  if (stage >= 2 && !g.crystal) {
     g.hue = (g.hue + 14 * (stage - 1)) % 360;
     if (g.pattern === 'none') g.pattern = 'spots';
     if (g.head === 'none' && !['headband', 'flowers', 'nightcap', 'crown', 'tall', 'leaf', 'bow', 'ears', 'santa', 'elfhat', 'snowman'].includes(g.acc)) g.head = 'tuft';
+    if (stage >= 3) g.wing = g.acc === 'wings' ? 'fairy' : g.wings;
+    if (stage >= 4) g.aura = true;
   }
-  if (stage >= 3) g.wing = g.acc === 'wings' ? 'fairy' : g.wings;
-  if (stage >= 4) g.aura = true;
   const c = classicById(sp);
   const base = c ? c.name : g.name;
-  const name = `${t('stagePrefix')[stage - 1] || ''}${base}`;
+  const name = `${t(c?.feminine ? 'stagePrefixFemale' : 'stagePrefix')[stage - 1] || ''}${base}`;
   const evolved = stage > 1 ? t('evoBlurbs')[c ? sp : g.quirk][stage - 2] : null;
   const blurb = c ? (evolved ?? c.blurb) : t('fibBlurb', {
     stretch: STRETCHES[g.stretch].name,
@@ -174,6 +186,8 @@ export function fibbie(sp, stage = 1) {
   });
   return {
     key: keyOf(sp, stage), sp, stage, name, blurb, genome: g, classic: s.classic, habitat: s.habitat,
+    feminine: !!c?.feminine,
+    rarityLabel: t(c?.feminine ? 'rarityFemale' : 'rarity')[s.rarity],
     rarity: s.rarity, // species rarity (for drops and the rarity chip)
     glow: Math.min(3, s.rarity + stage - 1), // visual sparkle level
   };
@@ -295,12 +309,14 @@ export function dropFibbie(tier, p, rand = Math.random, habitat) {
   const nearby = local && classics.filter(f => f.habitat === habitat);
   if (nearby?.length && rand() < .6) return pick(rand, nearby).id;
   if (!local && classics.length && rand() < 0.35) return pick(rand, classics).id;
-  const mixed = local ? ['reef', 'jungle'].includes(habitat) && rand() < .5 : rand() < .35;
+  // The cave has only hand-designed species. A wild seed can never match it.
+  const localWild = local && habitat !== 'cave';
+  const mixed = localWild ? ['reef', 'jungle'].includes(habitat) && rand() < .5 : rand() < .35;
   const wildKey = seed => mixed ? 'w_' + seed.toString(36) : seedToSp(seed);
   for (let i = 0; i < 2000; i++) {
     const seed = Math.floor(rand() * 4294967296) >>> 0;
     if (rarityOf(seed) !== want || p.dex[keyOf(wildKey(seed), 1)]) continue;
-    if (!local || i >= 1500 || speciesOf(wildKey(seed)).habitat === habitat) return wildKey(seed);
+    if (!localWild || i >= 1500 || speciesOf(wildKey(seed)).habitat === habitat) return wildKey(seed);
   }
   return wildKey(Math.floor(rand() * 4294967296));
 }

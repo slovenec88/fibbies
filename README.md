@@ -30,7 +30,7 @@ Take a 2-Minute Reset at your desk, warm up before a run, try a strength routine
 <img src="docs/screenshots/exercise-preview.png" width="200" alt="Arm Circles preview with an illustrated figure and a short guide">
 </div>
 
-In a routine preview, pull the Fibbie down and release to begin. On a keyboard, press Enter or hold Space and release. Tap a quick start on Start to open that routine’s preview. The player shows what the session is for.
+On the **Fibbies** tab, tap a quick start to preview a routine. Pull the Fibbie down and let go, or tap **Start**. The view zooms out to show the instructor in the same landscape. On a keyboard, press Enter or hold Space and release.
 
 ### Take a breathing break
 
@@ -46,15 +46,15 @@ After-workout and evening routines also offer **Three calm breaths**. Turn it on
 
 ### Open a chest
 
-The four suggestions on **Start** change daily. Any workout in a group lights up its card. Each new group adds 25% to your daily fiber bonus.
+The four suggestions on **Fibbies** change daily. Any workout in a group lights up its card. Each new group adds 25% to your daily fiber bonus.
 
 Every completed workout earns a chest, including repeats. The path from wooden to rare, epic and legendary carries over to tomorrow. Every chest advances one step. More than 18 minutes of active time upgrades that workout’s chest to legendary, even on a repeat. Lift and release the lid three times, or four for a legendary chest.
 
-Each day brings a different habitat and better odds of meeting its Fibbies. If one escapes, it waits in **Rewards** and comes back to you after your next qualifying workout, even a repeat.
+Explore eight habitats, including the Amethyst Cave where five friends grow crystals as they evolve. Each day brings a different habitat and better odds of meeting its Fibbies. If one escapes, it waits in **Rewards** and comes back to you after your next qualifying workout, even a repeat.
 
 ### Collect and evolve
 
-Drag your recent friends to swap places on **Start**, or tap one to see its details. Find original Fibbies and wild ones with different shapes, colors, and faces. The [album](docs/screenshots/album.png) tracks your discoveries. Pull two matching Fibbies at the same stage apart and release them to merge. Cancel before releasing to keep both.
+Drag your recent friends to swap places on the **Fibbies** tab, or tap one to see it in its own habitat. Each friend keeps that home as it evolves, even when the daily landscape changes. Find original Fibbies and wild ones with different shapes, colors, and faces. The [album](docs/screenshots/album.png) tracks your discoveries. Pull two matching Fibbies at the same stage apart and release them to merge. Cancel before releasing to keep both.
 
 ### Level up
 
@@ -77,7 +77,7 @@ Three active days in seven qualify for a consistency multiplier. It grows by 10%
 
 ## The code
 
-See [DEVELOPING.md](DEVELOPING.md) to run Fibbies locally and follow the [UI motion guidelines](DEVELOPING.md#motion-in-every-ui-change). See [RANKINGS.md](RANKINGS.md) for the stretch rankings and [GitHub Issues](https://github.com/slovenec88/fibbies/issues) to report a problem or share an idea.
+Read the [Fibbies design and product rules](docs/fibbies.md). See [DEVELOPING.md](DEVELOPING.md) to run Fibbies locally and follow the [UI motion guidelines](DEVELOPING.md#motion-in-every-ui-change). See [RANKINGS.md](RANKINGS.md) for the stretch rankings and [GitHub Issues](https://github.com/slovenec88/fibbies/issues) to report a problem or share an idea.
 
 Fibbies was created by **Davor Val Vega**. It's free and open source under the [GNU Affero General Public License v3.0 only](LICENSE). You may use, change and share it, but any copy or changed version must stay open source under the same licence, including versions run as a website, and must keep this credit (see [NOTICE](NOTICE)).
 

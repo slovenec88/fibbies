@@ -1,5 +1,8 @@
+import { cluster } from './gems.js';
+
 // Sky, horizon, distance, foreground and ground gradient. One landscape per open sheet.
 const palettes = {
+  cave: ['#37285f', '#bd96ee', '#5b4596', '#291f52', ['#b598de', '#675493', '#291d56']],
   glade: ['#082d2a', '#68d88b', '#206446', '#092e28', ['#91da71', '#297650', '#0f352e']],
   reef: ['#208db8', '#49efe9', '#128ba1', '#073556', ['#a0f4dc', '#3baab9', '#114169']],
   alps: ['#595e9e', '#ffc686', '#78858e', '#263a49', ['#ffcc7c', '#99806c', '#3d3945']],
@@ -169,6 +172,16 @@ export function habitatSVG(habitat, prefix = '') {
       front +=
         mirror(oval(32, 235, 70, 19, '#c7e9fd') + oval(7, 226, 52, 20, '#f1ffff')) +
         repeat(48, (j) => dot((j * 71) % 400, (j * 37) % 244, 1 + (j % 3) * 0.5, '#ffffffaa'));
+  }
+  if (habitat === 'cave') {
+    bg +=
+      path('M0 0H400V116L334 86L268 52Q217 25 162 47L0 117Z', dark) +
+      repeat(12, (i) => group(i * 35, 18, 1, path('M-16 0L-4 27L0 ' + (42 + i * 31 % 57) + 'L8 16L13 0Z', dark))) +
+      path('M0 127L92 86L144 113L212 137L321 100L400 111V206H0Z', mid) +
+      path('M133 108L169 120L175 171L126 168Z', '#99eeff') +
+      path('M0 155Q171 161 400 150V219H0Z', '#43b9cf') +
+      oval(152, 163, 42, 4, '#aaffff');
+    front += cluster(136, 215, 1.4, 17) + cluster(380, 223, 1.6, -19);
   }
   if (habitat === 'savanna') {
     const acacia = group(

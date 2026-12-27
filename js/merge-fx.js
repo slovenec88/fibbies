@@ -146,7 +146,7 @@ export function playMerge(dlg, from, to, commit) {
           haptics.buzz(25);
         }),
       );
-      later(700, () => voiceGuide.say(t('evolved', { name: to.name }), { alt: t('say.evolvedAny') }));
+      later(700, () => voiceGuide.say(t('evolved', to), { alt: t('say.evolvedAny', to) }));
       later(900 + st.length * 230, () => {
         canClose = true;
         root.classList.add('can-close');

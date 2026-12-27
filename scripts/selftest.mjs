@@ -496,10 +496,10 @@ await test('regularity counts active days once and never stacks with a daily str
   });
   await test('habitats: daily rotation favours local Fibbies without restricting drops to locals', async () => {
     const { speciesOf, dropFibbie, rng } = await import(new URL('fibbies.js', root));
-    const week = Array.from({ length: 7 }, (_, i) => dailyHabitat('2026-12-' + (24 + i)));
-    assert.equal(new Set(week).size, 7);
-    assert.equal(dailyHabitat('2026-12-31'), week[0]);
-    for (const habitat of week) {
+    const cycle = Array.from({ length: 8 }, (_, i) => dailyHabitat('2026-12-' + (24 + i)));
+    assert.equal(new Set(cycle).size, 8);
+    assert.equal(dailyHabitat('2027-01-01'), cycle[0]);
+    for (const habitat of cycle) {
       const hits = local => {
         const random = rng(27);
         return Array.from({ length: 240 }, (_, i) => speciesOf(dropFibbie(i % 4, prof(), random, local)))
@@ -509,10 +509,10 @@ await test('regularity counts active days once and never stacks with a daily str
       assert.ok(local > hits() && local < 240, habitat);
     }
   });
-  await test('habitats: all seven macro and workout scenes have self-contained gradients offline', async () => {
+  await test('habitats: all eight macro and workout scenes have self-contained gradients offline', async () => {
     const { macro } = await import(new URL('garden.js', root));
     const skies = new Set();
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 8; i++) {
       const habitat = dailyHabitat('2026-12-' + (24 + i));
       const home = macro(habitat, 'home');
       const player = macro(habitat, 'stage', true);
@@ -529,7 +529,7 @@ await test('regularity counts active days once and never stacks with a daily str
         for (const [, id] of svg.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids.includes(id), habitat + ' missing ' + id);
       }
     }
-    assert.equal(skies.size, 7);
+    assert.equal(skies.size, 8);
   });
   await test('chests: more than 18 minutes always opens a legendary chest', async () => {
     const long = (cat, prior, secs) => computeReward({ routine: { cat, items: [] }, holdSecs: 300, ratio: 1, secs, skips: 0, scale: 1, priorToday: new Set(prior), firstToday: false, streak: 1, profile: prof() }, () => 0.99);
@@ -592,6 +592,27 @@ await test('regularity counts active days once and never stacks with a daily str
   const empty = () => migrateProfile({ xp: 0, fibers: 0, chests: 0 });
   const catchOne = (p, sp, ranAway = false) => applyReward(p, { total: 1, chest: true, fibbie: { sp }, ranAway });
 
+  await test('cave: five families grow distinct crystals and remain collectible after the first catch', async () => {
+    const { FIBBIES, fibbie, rng } = await import(new URL('fibbies.js', root));
+    const { critterSVG } = await import(new URL('critter.js', root));
+    const ids = ['methi', 'rozi', 'bistri', 'citra', 'iskra'];
+    assert.deepEqual(FIBBIES.filter(f => f.habitat === 'cave').map(f => f.id).sort(), [...ids].sort());
+    const p = empty(), random = rng(27);
+    const drops = new Set(Array.from({ length: 240 }, (_, i) => dropFibbie(i % 4, p, random, 'cave')));
+    for (const id of ids) {
+      assert.ok(drops.has(id), id);
+      catchOne(p, id);
+      const forms = Array.from({ length: 4 }, (_, i) => critterSVG(fibbie(id, i + 1)));
+      assert.ok(forms.every(svg => svg.includes('class="twink"')), id);
+      assert.equal(new Set(forms).size, 4, id);
+    }
+    // Wild seeds cannot generate cave residents. Don't spin searching for a match.
+    let calls = 0;
+    const counted = () => { calls++; return random(); };
+    for (let i = 0; i < 100; i++) dropFibbie(i % 4, p, counted, 'cave');
+    assert.ok(calls < 3000, calls);
+  });
+
   await test('habitats: all forms, mixed wild catches, backups and original seeds', async () => {
     const { FIBBIES, fibbie, rng } = await import(new URL('fibbies.js', root));
     const { habitatSVG } = await import(new URL('habitats.js', root));
@@ -625,7 +646,7 @@ await test('regularity counts active days once and never stacks with a daily str
   });
 
   await test('chests: a species with only evolved copies stays eligible through all four stages', () => {
-    for (const sp of ['hippy', 'g_8', 'shelly', 'kivi', 'w_8']) {
+    for (const sp of ['hippy', 'g_8', 'shelly', 'kivi', 'w_8', 'methi', 'rozi', 'bistri', 'citra', 'iskra']) {
       const p = empty();
       catchOne(p, sp);
       for (let i = 1; i < 8; i++) {
@@ -728,6 +749,20 @@ await test('each classic and generated trait has a distinct story at every stage
   }
   for (const { id } of LANGS) {
     setLang(id);
+    if (id === 'sl') {
+      assert.equal(t('say.copy', fibbie('iskra')), 'Še ena Iskra!');
+      assert.equal(t('say.ranAwayAny', fibbie('iskra')), 'Oh ne, pobegnila je!');
+      assert.equal(t('say.evolvedAny', fibbie('bistri')), 'Razvil se je!');
+      assert.equal(t('say.copy', fibbie('bistri')), 'Še en Bistri!');
+    }
+    const ui = id === 'en' ? null : (await import(new URL(`lang/${id}.js`, root))).UI;
+    assert.ok((ui?.habitats ?? t('habitats')).cave.trim());
+    for (const sp of ['methi', 'rozi', 'bistri', 'citra', 'iskra']) {
+      assert.ok((ui ? ui.minerals : t('minerals'))[sp].trim(), id + ' ' + sp);
+      const f = fibbie(sp, 4);
+      assert.equal(f.rarityLabel, t(sp === 'bistri' ? 'rarity' : 'rarityFemale')[f.rarity]);
+      if (id === 'sl' && sp === 'iskra') assert.deepEqual([f.name, f.rarityLabel], ['Mitska Iskra', 'Legendarna']);
+    }
     assert.equal(examples.size, t('quirks').length);
     const seen = new Set();
     for (const [key, sp] of [...FIBBIES.map(f => [f.id, f.id]), ...examples]) {

@@ -1,5 +1,7 @@
 # Developing Fibbies
 
+Start with the [design and product rules](docs/fibbies.md) for navigation, visual style, interaction, habitats and reward behavior. Follow the [release checklist](docs/releasing.md) for publishing.
+
 Fibbies is static HTML, CSS and ES modules: no build step and no bundler. The Android app wraps the same code with Capacitor.
 
 ## Run locally
@@ -31,6 +33,8 @@ Before merging a UI change, watch it in a running build. Check rapid taps, a nar
 
 ## Cloudflare web deployment
 
+Bump the fallback `VERSION` in `sw.js` for app releases. Keep `SHELL` in sync with all files needed offline. Check that the live `sw.js` matches the intended commit and exercise the changed flow after reloading with the service worker enabled.
+
 [Fibbies on the web](https://fibbies.juringari.com/) uses Workers Static Assets. Build and deploy from this repository:
 
 ```bash
@@ -38,7 +42,7 @@ npm test && npm run build:web -- --cloudflare
 npx --yes --package=cf@1.0.0-rc.2 cf deploy ./www
 ```
 
-Use these as the build and deploy commands in the `fibbies` Worker's Builds settings, with `main` as the production branch. The Cloudflare build gives the offline cache a version based on the Git commit. `npm run build:web` without `--cloudflare` still prepares the Android wrapper.
+These are the build and deploy commands for the `fibbies` Worker. Pushing to `main` can trigger production deployment. Check the live revision before running a second deployment manually. The Cloudflare build gives the offline cache a version based on the Git commit. `npm run build:web` without `--cloudflare` still prepares the Android wrapper.
 
 ## Tests
 
@@ -149,12 +153,6 @@ Recordings are committed to git with the app. Nothing can slip through unrecorde
 ```bash
 git config core.hooksPath .githooks
 ```
-
-## Deploy (web)
-
-**Before every release, bump `VERSION` in `sw.js`.** The service worker serves the app cache-first, so returning users only get changes when the version changes.
-
-Everything is static, so any static host works. GitHub Pages can serve it straight from the `main` branch root.
 
 ## Notes
 

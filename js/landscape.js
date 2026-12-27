@@ -2,13 +2,15 @@ import { macro } from './garden.js';
 import { critterSVG } from './critter.js';
 import { fibbie } from './fibbies.js';
 
-const hosts = {
+export const hosts = {
+  cave: 'methi',
   glade: 'hippy', jungle: 'moki', snow: 'prancy', moon: 'snoozy',
   reef: 'shelly', alps: 'calfy', savanna: 'sprinty',
 };
 
 // Light surfaces and contrasting limbs keep the demonstration legible in each habitat.
 const palettes = {
+  cave:    ['#f1e7ff', '#28163e', '#654883', '#584093'],
   reef:    ['#dbfbf5', '#073556', '#19647b', '#10617a'],
   jungle:  ['#e4f6cf', '#07392c', '#376b42', '#216440'],
   snow:    ['#e1f4ff', '#162e57', '#405f88', '#294f84'],

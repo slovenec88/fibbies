@@ -1,0 +1,103 @@
+# Fibbies design and product rules
+
+Fibbies are tiny cartoon muscle fibers. Someone opening the app should be able to start moving quickly, play with a friend, or find a familiar routine. Give the workout the clearest path. Let collecting friends make the next visit inviting.
+
+The current app is the visual reference. The names **3F** and **B6 at 40%** identify earlier approved designs. The behavior below should be understandable without those mockups.
+
+## The three tabs
+
+| Tab | What belongs here | What to preserve |
+| --- | --- | --- |
+| **Fibbies** | A living landscape, four daily suggestions, then recent and favorite workouts | One vertical scroll. Keep the scene visible without a second logo, large XP counter, chest banner or habitat link. |
+| **Workouts** · **Vadbe** | Browse stretching, strength and mindfulness · **Umirjanje** | Keep breathing here. Keep filters with the catalog. No row of minute filters above quick starts. |
+| **Album** | All discovered families and their forms, filters and available pairs | A full tab with a detail sheet for one Fibbie. Keep one collection rather than duplicating it in a journal. |
+
+Keep the bottom bar anchored through scrolling, browser toolbar changes, resizing and Back, including Firefox on Android. Respect the bottom safe area and restore each tab’s scroll position. Use the animated mascot, moving exercise figure and illustrated album cards. Keep their labels and selected state readable without motion.
+
+- The first tab is **Fibbies** in every language. Its internal key is `today`. A tap from another tab returns to it. A tap while selected makes the mascot react and speak. Keep the bubble dismissible and prevent taps passing through it.
+- Show up to four recent, distinct owned forms. Tap for details. Drag to a prepared spot and let the friends hop into place or swap. An interrupted drag restores the arrangement. Keep names in the detail sheet. When the collection is empty, the guest Fibbie still leads to the album.
+- **Hiter začetek** offers a two-by-two grid of warm-up, strength, cool-down and relaxation. Rotate suggestions daily within their group. Show the purpose, duration and figure. A tap opens the routine preview and launch interaction. The card reflects activity across its whole group.
+- **Moje vadbe** puts the latest qualifying routine first, then every favorite without duplicates. Four friends is a limit on the scene only. Keep the distinct play and repeat buttons for one-tap starts, plus access to history and favorite editing.
+- Keep **Nagrade** easy to find. Explain the current chest cycle, next step, daily bonus, group counts and habitat odds there. Avoid repeating the workout buttons or calling the persistent trail “today’s chests”.
+
+## A tiny world with two scales
+
+Use the shared scenery in [garden.js](../js/garden.js). A droplet, leaf vein, petal or mushroom gives a sense of scale. Use water, reflections, small cascades and soft depth where they fit. Keep silhouettes playful and clear. Avoid a photo-real backdrop or visual clutter behind the character.
+
+| Context | Habitat source | Framing |
+| --- | --- | --- |
+| Fibbies tab and routine overview | Daily habitat, also used to favor local catches | Close-up, with Fibbies among natural details |
+| Launch | Same habitat as the preview | Pull back through the same scenery layers to reveal the instructor |
+| Individual move, active workout and guided breathing | Current habitat at entry | Wide view with clear limb contrast and room for the timer |
+| Reward and optional closing breaths | Habitat captured when the workout began | Keep the session consistent across the day boundary |
+| Friend details from the album or the home scene | The species’ `f.habitat`, including generated and legacy friends | Close-up in their own home for all four forms, including after a merge |
+
+The local day changes at **02:00**. Refresh an open preview and its launch pad together. Preserve the chosen duration, closing breaths and any held gesture. A running session keeps its habitat. A replay starts a fresh session. Workout type, HIIT and the displayed suggestion never select a separate biome.
+
+Use these pairings from [sprout.js](../js/sprout.js). The support should visibly carry the feet, bend under the pull and spring back from the actual release position.
+
+| Habitat | Launch surface |
+| --- | --- |
+| `glade` | Floating lily pad with ripples |
+| `reef` | Curved underwater frond |
+| `jungle` | Broad tropical leaf |
+| `moon` | Luminous mushroom cap |
+| `alps` | Flower with a flexible stem |
+| `snow` | Snow-covered evergreen branch |
+| `savanna` | Golden seed head |
+| `cave` | Floating crystal platform above the cave pool |
+
+Keep the short **Začni** label, arrow and duration. A small downward hint is enough. Support a tap on the caption, short downward drag and release, Enter, or Space and release. The current drag threshold is 5 CSS pixels over 38 pixels of travel. Full travel is optional. A cancelled gesture, lost capture or blur must never launch. Start once on release even if animation fails. Avoid exposed slingshot bands, a second confirmation or a “release now” instruction.
+
+## What earns what
+
+Use [app.js](../js/app.js) for session eligibility and [rewards.js](../js/rewards.js) for the calculation. Keep history, copy, graphics and tests consistent.
+
+- **Chest trail.** A qualifying workout earns one chest, including repeats, short routines and workouts outside the four suggestions. At least half the planned session counts. Use actual unpaused time capped at the planned duration, before rounding. There is no five-minute minimum.
+- **Order.** Wooden → rare → epic → legendary → repeat. The trail survives overnight. More than 18 minutes of active time awards a legendary chest even below half completion. This replaces the regular chest and advances just one position. Exactly 18 minutes has no special upgrade.
+- **Daily fibers.** Each distinct qualifying group adds 25% for subsequent workouts, up to 2×. A repeat keeps the multiplier and still earns its chest. The group indicator follows the half-completion rule. Keep the daily multiplier separate from streak and consistency bonuses. Only the better of those last two applies. A day with several workouts still counts as one active day.
+- **Collection.** A chest opens after three lid pulls, or four for legendary. A friend can escape even though the chest opened. Show that friend in Rewards and bring it back on the next qualifying workout. Preserve discoveries, copy counts and catch history separately. Merging two identical forms consumes the pair, creates one next form and leaves earlier discoveries visible. A cancelled or failed merge must leave progress intact.
+- **Level changes.** Celebrate where the fibers fill the bar. Keep the badge and milestones inline. Mark every fifth level with a star and every tenth with a crown. Never require a separate launch or a level-up screen to continue.
+
+## Visual language and motion
+
+Use Atkinson Hyperlegible Next and the existing Material You tonal pairs in [styles.css](../styles.css). Follow the system theme. Keep text readable over artwork, including the next exercise in dark mode. Reuse the app’s rounded silhouettes, expressive faces, local illustrations and familiar controls. Let a row stay a row when a card, badge, extra heading or floating action would repeat it.
+
+Start a design review with the question “What can I do here?” Keep the primary action visible and label it with the result. Avoid a stack of instruction chips, duplicate calls to action and horizontal carousels inside the main vertical flow. Preserve room for the mascot, the body demonstrating a move and the expressive details of a friend.
+
+For motion references, look at [Settings in Voice](https://github.com/PaulWoitaschek/Voice) and the [Baking Calculator](https://github.com/slovenec88/home-assistant-baking-calculator). Borrow their restraint and responsiveness. Use Fibbies artwork and the existing chest animation for the stronger moments.
+
+| Moment | Desired motion |
+| --- | --- |
+| Ordinary interaction | Follow Settings. Use a press response, moving selection fill, changing icon or short local reveal. Aim for 150–240 ms, easing out. Keep the hit area, text and focus steady. |
+| Unfinished suggestion | Quiet background. No completion effect, even when the exercise is popular or recommended. |
+| First through fourth completed group | Build up in completion order. Preserve B6 with `BLOOM = 0.4` in [challenge.js](../js/challenge.js). Keep the glow behind the figure, with room for the title and time. |
+| Rewards sheet | Show opened and next states. Opened chests have more life. Build toward legendary, still quieter than the actual opening. |
+| Chest opening and merge | Reserve the strongest motion for the payoff. Reuse stretching fibers, bands, stars, hearts and light from the reward art. Avoid unrelated crystals, constant flashes or a large aura. |
+
+Aim for a smooth 60 fps on supported devices. Reuse decoded static layers and scope SVG IDs. Animate transforms and opacity where possible. Batch pointer movement per frame. Pause offscreen effects, let backgrounds settle and stop idle drawing loops. Keep one scene across album form changes and release it on close. Do not mount all eight animated landscapes in a grid.
+
+Honor reduced motion, keyboard controls, readable accessible names and stable touch targets. A second action can interrupt a transition. Clean up overlays, timers, camera layers and pointer capture on navigation or backgrounding. A skipped effect must never delay a timer, lose a save, or duplicate a reward. Report measured performance with the device or browser and distinguish frame counts from battery measurements.
+
+## Coaching, breathing and language
+
+- Keep the instructor legible throughout a full cycle. Preserve pose, side, timing and phase across previews and active moves. Pause for Settings and backgrounding. Respect manual pause on return. A paused demonstration can move without advancing the clock.
+- Follow [breath-patterns.js](../js/breath-patterns.js). Slow breathing uses 3 seconds in and 3 out for five minutes. Longer exhale uses 4 in and 6 out for five minutes. Box breathing uses four rounds of 4 in, 4 hold, 4 out, 4 hold. The optional ending is three 4-in, 4-out breaths after cool-down or relaxation. Save first. Skipping the ending preserves rewards. Standalone breathing earns neither fibers nor chests.
+- The flower, countdown and voice use one phase clock. Drop late cues. If clips are missing, continue visually. Keep the established Azure voice, pace and format per language. Follow [recorded voice](../DEVELOPING.md#recorded-voice) after spoken copy changes and check actual playback, interruption and resume.
+- Write naturally for English, German, Spanish from Spain, French, Italian, Brazilian Portuguese and Slovenian. Localize the joke, rhythm, plurals and idioms. Prefer a short verb that tells the user what happens. Read the result aloud. Keep each friend’s personality across four distinct descriptions. A passing translation-key test cannot judge a joke.
+
+## Examples to check
+
+1. **Repeat the same warm-up four times** from an empty trail. Expect four chests of increasing rarity, one lit group and a daily multiplier of 1.25×. Pick a different warm-up from the catalog and the same group stays lit.
+2. **Cross 02:00** with two trail steps earned. The next ordinary chest is epic. The new day starts with a fresh group bonus. A workout already running keeps its original habitat.
+3. **Visit a moon friend on a reef day.** Switch between discovered forms and merge a pair. The album stays in the moon forest. Returning to the dashboard still shows the reef.
+4. **Pin seven favorites** including the last workout. All seven remain reachable with the recent routine shown once. A suggestion opens the preview. The explicit play button starts directly.
+5. **Interrupt a launch.** Cancel a pull, try a short pull, then background the app during the zoom. Check for one paused workout, working controls and no leftover flight or invisible input blocker.
+
+## Review and delivery
+
+For design exploration, show the requested options in the real app with realistic data and interactions. Keep preview work separate until approved. Compare against what people could do before the change. Preserve previously approved details when integrating work from other branches.
+
+For a pair review, one reviewer walks through the change and its purpose. The other independently tries to break the flow. Check the integrated result, fix findings, add a regression for each bug and rerun affected tests. Use the [test map](../DEVELOPING.md#tests). Watch the actual interaction in both themes, narrow layouts, longer languages and reduced motion. Check Firefox as well as Chromium for navigation and gestures. Test empty, returning and heavily populated profiles where relevant.
+
+Keep saves, backup codes, legacy forms, favorite order and history compatible. Test interrupted writes, retries, two tabs and offline relaunch where affected. Verify that a service worker update serves a consistent shell. Keep production credentials and signing files outside the repository. Follow the [release checklist](releasing.md) for authorized builds and publication.

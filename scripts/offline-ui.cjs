@@ -12,7 +12,7 @@ const types = {
 };
 
 // Hold the worker until the first spoken cue is requested, as on a slow first install.
-let release;
+let release, update = false;
 const firstCue = new Promise(resolve => { release = resolve; });
 const server = http.createServer(async (req, res) => {
   const file = req.url === '/' ? 'index.html' : req.url.slice(1);
@@ -22,6 +22,10 @@ const server = http.createServer(async (req, res) => {
     if (file === 'sw.js') await firstCue;
     if (file === 'voice/sl/' + sl.Vdih) release();
     const body = await fs.readFile(path.join(__dirname, '..', file));
+    if (update && file === 'sw.js') {
+      return res.writeHead(200, { 'Content-Type': types.js, 'Cache-Control': 'no-store' })
+        .end(body.toString().replace(/const VERSION = .*;/, "const VERSION = 'fibbies-next';"));
+    }
     res.writeHead(200, { 'Content-Type': types[path.extname(file).slice(1)], 'Cache-Control': 'no-store' }).end(body);
   } catch { res.writeHead(404).end(); }
 });
@@ -29,7 +33,9 @@ const server = http.createServer(async (req, res) => {
 async function run(browser) {
   await new Promise((ok, fail) => server.once('error', fail).listen(0, host, ok));
   const origin = 'http://' + host + ':' + server.address().port;
-  const page = await browser.newPage({ locale: 'sl' });
+  const context = await browser.newContext({ locale: 'sl' });
+  const page = await context.newPage();
+  await page.clock.setFixedTime(new Date(2026, 11, 28, 12));
   await page.context().route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
   await page.addInitScript(() => localStorage.setItem('fibbies.safety-seen', '1'));
   await page.goto(origin);
@@ -45,6 +51,19 @@ async function run(browser) {
     return false;
   }, new Set(Object.values(sl)).size);
   assert.ok(ready, 'the first voice request should warm the cache after installation');
+
+  // An old workout may still write its profile. Do not mix versions across tabs.
+  const other = await page.context().newPage();
+  await other.goto(origin);
+  update = true;
+  await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.ready;
+    await reg.update();
+    window.upgrade = reg.installing || reg.waiting;
+  });
+  await page.waitForFunction(() => window.upgrade?.state === "installed", null, { timeout: 10000 });
+  await other.close();
+  assert.ok(await page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting));
 
   server.close();
   server.closeAllConnections();
@@ -69,10 +88,10 @@ async function run(browser) {
   await page.locator('.mission').first().click();
   await page.waitForSelector('#dt-start .floatpad');
   await page.press('#dt-start', 'Enter');
-  await page.waitForSelector('#view-player.active .world.wide .vista img');
+  await page.waitForSelector('#view-player.active .world.wide[data-region=cave] .vista img');
   await page.locator('#pl-stage .world img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
   for (const url of ['/', '/js/camp.js', '/js/launch.js', '/js/breathing.js', '/js/breath-patterns.js', '/js/level-meter.js', '/js/habitats.js',
-    '/js/garden.js', '/js/sprout.js', '/js/camera.js',
+    '/js/garden.js', '/js/cave.js', '/js/gems.js', '/js/sprout.js', '/js/camera.js',
     '/voice/sl/index.json', '/voice/sl/' + sl.Vdih, '/voice/sl/' + sl.Izdih, '/voice/sl/' + sl.Zadrži]) assert.ok(served.has(url), url);
   assert.ok(decoded.length === 3 && decoded.every(d => d > 0));
   console.log('Offline after one visit: app, breathing, habitats, inline progress and all three Slovenian cues passed');

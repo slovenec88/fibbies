@@ -47,7 +47,8 @@ export const onLangChange = (fn) => { listeners.add(fn); return () => listeners.
 const en = (n, one, many) => (n === 1 ? one : many);
 
 const EN = {
-  habitats: { reef: 'Coral Reef', jungle: 'Jungle', snow: 'Snow Valley', savanna: 'Savanna', moon: 'Moonlit Forest', alps: 'Alps', glade: 'Forest Clearing' },
+  habitats: { reef: 'Coral Reef', jungle: 'Jungle', snow: 'Snow Valley', savanna: 'Savanna', moon: 'Moonlit Forest', alps: 'Alps', glade: 'Forest Clearing', cave: 'Amethyst Cave' },
+  minerals: { methi: "Amethyst", rozi: "Rose quartz", bistri: "Aquamarine", citra: "Citrine", iskra: "Clear quartz" },
   pickWorkout: 'Pick a workout',
   tomorrow: 'Up next tomorrow',
   longAgain: ({ n }) => `Over ${n} min? Another legendary!`,
@@ -93,8 +94,10 @@ const EN = {
   'todayBonus': 'Today\'s bonus',
   fibbieFriends: 'Fibbie friends',
   rarity: ['Common', 'Rare', 'Epic', 'Legendary'],
+  rarityFemale: ['Common', 'Rare', 'Epic', 'Legendary'],
   moreToFind: 'Endless Fibbies hide in chests. Finish a routine to find your first!',
   stagePrefix: ['', 'Super ', 'Ultra ', 'Mythic '],
+  stagePrefixFemale: ['', 'Super ', 'Ultra ', 'Mythic '],
   nextForm: ({ n }) => `Stage ${n}`,
   stageN: ({ n }) => `Stage ${n} of 4`,
   owned: ({ n }) => `You have ${n}`,
@@ -148,6 +151,11 @@ const EN = {
     tigris: ["Can hear a fern unfurl.", "Slips past a sleeping bird without ruffling a feather.", "Even the moonlight makes more noise."],
     piko: ["Sounds just like rain on the leaves.", "Keeps the beat with both wings.", "Leads the dawn chorus. No alarm clock needed."],
     chroma: ["Blushes pink with the morning sky.", "Catches the sunset on the tip of a tail.", "Paints a rainbow over the treetops."],
+    methi: ["Now there’s one behind each ear. They chime when she giggles.", "Her little crown lights up the whole tunnel. Even the bit that’s supposed to be dark.", "At bedtime she covers her crown with both paws. Otherwise nobody gets any sleep."],
+    rozi: ["One ear listens to the waterfall. The other listens for snack wrappers.", "She catches echoes in her ears. Giggles are her favorite.", "She spent all day looking for the snorer. It was her own echo."],
+    bistri: ["One wiggle of those aquamarines and he’s got bubbles up his nose.", "He swims backward so he can keep waving to his friends on shore.", "His fins catch the light when he dives. At night he lights up the cave with it."],
+    citra: ["She warms pebbles with her citrines. Meti’s already asleep on one.", "Halfway through a somersault, it’s dusk in the cave. Then it’s morning again.", "Everybody wants a little more sunshine. She wants five more minutes of sleep."],
+    iskra: ["A sunbeam slips through her first little wing. Now she has two shadows.", "One flap sends rainbows dancing across the walls. She caught one on her tummy.", "She wraps both wings around the waterfall. A different color hides in every trickle."],
     0: ["Hums in harmony with itself.", "The mats hum along.", "The planets join in. Saturn plays the rings."],
     1: ["Counts a friend’s breaths too.", "Counts every breath in the stadium.", "Counted the wind’s breaths. Then it sneezed."],
     2: ["Leads the team cooldown.", "Cools down the cheering crowd.", "Now coaches the sun through cooldowns."],
@@ -320,6 +328,7 @@ const EN = {
   again: 'Again',
   praise: ['JOB WELL DONE!', 'STRETCH LEGEND!', 'FLEXCELLENT!', 'UNSTOPPABLE!', 'LIMBER LORD!', 'LEGS OF STEEL!', 'YOU ROCK!'],
   newFriend: 'NEW FRIEND!',
+  newFriendFemale: 'NEW FRIEND!',
   levelUp: 'LEVEL UP!',
   // multipliers
   'm.first': 'First stretch today',

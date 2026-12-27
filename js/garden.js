@@ -1,3 +1,5 @@
+import { cave } from './cave.js';
+
 // Shared SVG drawing primitives for the natural launch pads and the camera's
 // landscape layers. Optional classes animate an inner group independently of
 // the parent placement transform.
@@ -425,7 +427,7 @@ function blades(x, y, k, r, color) {
 }
 // Compose three depth planes and the foreground objects separately so that
 // the camera can move them with transforms. Only small highlights stay live.
-function scenery(id) {
+function outdoors(id) {
   let waterLife = '',
     brookLife = '',
     markerLife = '',
@@ -848,6 +850,18 @@ function scenery(id) {
       ),
     );
 
+  return { definitions, air, bank, waterLife, shore, brook, brookLife, land, markerLife, sideArt, perch, rim, bits };
+}
+
+// Animated SVGs share a document namespace across planes and mounted scenes.
+function scopeIds(art, prefix) {
+  return art.replaceAll('id="', 'id="' + prefix + '-').replaceAll('url(#', 'url(#' + prefix + '-');
+}
+
+function scenery(id) {
+  const { definitions, air, bank, waterLife, shore, brook, brookLife, land, markerLife, sideArt, mateLife, perch, rim, bits } =
+    id === 'cave' ? cave() : outdoors(id);
+
   // Each image has its own SVG namespace. Include just the gradients it uses.
   function defsFor(art) {
     return (
@@ -872,7 +886,7 @@ function scenery(id) {
       image = `<img alt="" draggable="false" src="data:image/svg+xml;base64,${btoa(svg)}">`;
     }
     const accents = life
-      ? `<svg class="life" viewBox="0 0 390 ${h}" preserveAspectRatio="none">${defsFor(life)}${life}</svg>`
+      ? `<svg class="life" viewBox="0 0 390 ${h}" preserveAspectRatio="none">${scopeIds(defsFor(life) + life, name)}</svg>`
       : '';
     return `<div class="plane ${close ? 'closeup ' : ''}${name}">${image}${accents}</div>`;
   }
@@ -882,7 +896,7 @@ function scenery(id) {
     plane('shore', shore) +
     plane('brook', brook, brookLife, true) +
     plane('marker', land, markerLife, true) +
-    plane('mate', sideArt, '', true) +
+    plane('mate', sideArt, mateLife, true) +
     plane('perch', perch, '', true) +
     plane('rim', rim, '', true) +
     plane('bits', '', bits, true)
@@ -897,7 +911,7 @@ export function macro(id, slot, wide = false) {
     cachedPlanes = scenery(id);
     cachedId = id;
   }
-  const art = cachedPlanes.replaceAll('id="', 'id="' + slot + '-').replaceAll('url(#', 'url(#' + slot + '-');
+  const art = scopeIds(cachedPlanes, slot);
   return `<div aria-hidden="true" class="world${wide ? ' wide' : ''}" data-region="${id}">${art}</div>`;
 }
 export { g, p, l, e, times, grad, fill, bead, leaf, flower, frond, snowflake, coral, tone, noise, pine2, dot, blades };

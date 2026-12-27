@@ -142,7 +142,7 @@ async function run(browser) {
     const click = (sel) => page.locator(sel).click();
     const progress = () =>
       page.evaluate(() => ['limber.history', 'limber.profile'].map((k) => localStorage.getItem(k)));
-    // All seven habitats, including two different routines on the same day.
+    // One date for each of the eight habitats.
     await page.addInitScript(day => {
       // Only offset the calendar. The breathing tests control performance.now independently.
       let offset = new Date(2026, 11, day, 12).getTime() - Date.now();
@@ -151,7 +151,7 @@ async function run(browser) {
         constructor(...args) { super(...(args.length ? args : [Date.now()])); }
         static now() { return super.now() + offset; }
       };
-    }, 1 + index % 7);
+    }, 1 + index);
     await page.goto('http://localhost/');
     const habitat = await page.getAttribute('.meadow', 'data-place');
     await landscape(page, '.meadow', habitat, false);
@@ -378,8 +378,8 @@ async function run(browser) {
     await page.close();
     console.log(locale, zone, habitat, 'passed');
   }
-  assert.equal(pads.size, 7);
-  assert.equal(new Set(pads.values()).size, 7, 'each habitat needs its own pad');
+  assert.equal(pads.size, 8);
+  assert.equal(new Set(pads.values()).size, 8, 'each habitat needs its own pad');
 }
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });

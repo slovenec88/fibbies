@@ -615,6 +615,7 @@ function openFib(key) {
 function renderFib(born = false, p = loadProfile()) {
   const { sp, stage } = parseKey(fibKey);
   const f = fibbie(sp, stage);
+  const mineral = f.habitat === 'cave' && t('minerals')[sp];
   const n = countOf(p, fibKey);
   const next = stage < MAX_STAGE ? fibbie(sp, stage + 1) : null;
   const knowNext = next && p.dex[next.key];
@@ -634,7 +635,7 @@ function renderFib(born = false, p = loadProfile()) {
   $('.fs-fx', scene).replaceChildren();
   $('#fib-info').innerHTML = `
     <h2 class="fs-name" id="friend-name">${esc(f.name)}</h2>
-    <div class="fs-chips"><span class="rar-chip" data-r="${f.rarity}">${t('rarity')[f.rarity]}</span>${stars(stage)}</div>
+    <div class="fs-chips"><span class="rar-chip" data-r="${f.rarity}">${esc(f.rarityLabel)}</span>${mineral ? `<span class="fs-mineral">${esc(mineral)}</span>` : ''}${stars(stage)}</div>
     <p class="fs-blurb">${esc(f.blurb)}</p>
     ${next ? `<div class="fs-evo">
       <div class="fs-pair" aria-hidden="true">${copy(1)}<b>+</b>${copy(2)}

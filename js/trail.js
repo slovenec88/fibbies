@@ -3,8 +3,7 @@ import { t } from './i18n.js';
 import { critterSVG, esc } from './critter.js';
 import { fibbie } from './fibbies.js';
 import { habitatSVG } from './habitats.js';
-
-const hosts = { reef: 'shelly', jungle: 'moki', snow: 'prancy', savanna: 'sprinty', moon: 'snoozy', alps: 'calfy', glade: 'hippy' };
+import { hosts } from './landscape.js';
 
 function scenery(id, prefix) {
   const dust = Array.from({ length: id === 'snow' ? 22 : 12 }, (_, i) =>

@@ -540,9 +540,9 @@ $('.chest-base').animate([{transform:'scale(1.13,.83)'},{transform:'scale(.95,1.
       <div class="rw-card${ran ? ' runaway' : ''}" data-rarity="${f.rarity}">
         <div class="rw-critter">${ran ? `<div class="rw-runner">${critterSVG(f)}</div>` : critterSVG(f)}</div>
         <div class="rw-card-text">
-          <span class="rw-new">${rw.returning ? t('reunited') : rw.isNew ? t('newFriend') : t('dupe', { n: copies })}</span>
+          <span class="rw-new">${rw.returning ? t('reunited') : rw.isNew ? t(f.feminine ? 'newFriendFemale' : 'newFriend') : t('dupe', { n: copies })}</span>
           <b>${esc(f.name)}</b>
-          <span class="rw-rarity">${t('rarity')[f.rarity]}</span>${stars(f.stage, false)}
+          <span class="rw-rarity">${esc(f.rarityLabel)}</span>${stars(f.stage, false)}
           <small${!ran && copies >= 2 ? ' class="rw-merge"' : ''}>${esc(!ran && copies >= 2 ? t('mergeHint') : f.blurb)}</small>
         </div>
       </div>`;
@@ -581,7 +581,7 @@ $('.chest-base').animate([{transform:'scale(1.13,.83)'},{transform:'scale(.95,1.
     haptics.buzz(50);
     { const l = centerOf(loot.querySelector('.rw-critter') || loot); vfx.burst(l.x, l.y, 10 + P * 6, ['heart', 'star', 'spark'], 0.6); }
     if (!ran) {
-      voiceGuide.say(rw.isNew ? t('say.newFriend', { name: f.name }) : t('say.copy', { name: f.name }), { interrupt: false, alt: t(rw.isNew ? 'say.newFriendAny' : 'say.copyAny') });
+      voiceGuide.say(t(rw.isNew ? 'say.newFriend' : 'say.copy', f), { interrupt: false, alt: t(rw.isNew ? 'say.newFriendAny' : 'say.copyAny', f) });
     } else {
       const card = loot.querySelector('.rw-card');
       const runner = loot.querySelector('.rw-runner');
@@ -612,7 +612,7 @@ $('.chest-base').animate([{transform:'scale(1.13,.83)'},{transform:'scale(.95,1.
         if (!alive) return;
       }
       card.classList.add('gone');
-      voiceGuide.say(t('say.ranAway', { name: f.name }), { interrupt: false, alt: t('say.ranAwayAny') });
+      voiceGuide.say(t('say.ranAway', f), { interrupt: false, alt: t('say.ranAwayAny', f) });
     }
 
     await sleep(200);

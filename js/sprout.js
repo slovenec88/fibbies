@@ -18,19 +18,22 @@ import {
   dot,
   blades,
 } from './garden.js';
+import { cluster, glint } from './gems.js';
 import { LAUNCH_MS } from './camera.js';
 
 // The pad pivots beneath the feet at (170, 62). Unlike the rigid branch and
 // flower, the leaves also curl at the edges as their centre is pulled down.
 export function sprout(svg, id) {
   svg.dataset.place = id;
-  const moon = id === 'moon',
+  const cave = id === 'cave',
+    moon = id === 'moon',
     sea = id === 'reef',
     ice = id === 'snow',
     gold = id === 'savanna',
     bloom = id === 'alps',
     tropical = id === 'jungle';
   const colors = {
+    cave: ['38295f 9267dc 39cfe0 374092', 'fcf4ff dba9ff 9e53ea', '622da1', 'faeeff'],
     glade: ['9fcf91 4dafa6 0e5a56 0a383c', 'd0ee68 83c449 319641', '195e3a', 'e6ff85'],
     jungle: ['86d5ac 43bdad 16645c 063b38', 'aff15d 39bb64 138858', '0e6445', 'daff9d'],
     reef: ['42bace 168fbd 13547f 123460', '7ff5bb 35d19a 0b927a', '136f6b', 'bcffd2'],
@@ -40,12 +43,13 @@ export function sprout(svg, id) {
     moon: ['31335e 57559c 30316b 151b40', 'c4bfff 887aef 6a48c6', '4b389b', 'afffff'],
   };
   const [lake, face, low, vein] = colors[id].map((s, i) => (i < 2 ? s : '#' + s));
+  const sun = cave ? 'd6aaff' : tone[id][7];
   const defs =
     grad('pond', lake) +
     grad('pad', face) +
-    grad('sunpool', tone[id][7] + 'bd ' + tone[id][7] + '00', true) +
+    grad('sunpool', sun + 'bd ' + sun + '00', true) +
     grad('dew', 'ffffff 9ff8ed 3fbbb7 c2fff1');
-  const dark = moon ? '#211d4d' : gold ? '#89412b' : ice ? '#305277' : sea ? '#12426e' : '#143f3c';
+  const dark = cave ? '#291544' : moon ? '#211d4d' : gold ? '#89412b' : ice ? '#305277' : sea ? '#12426e' : '#143f3c';
   const fresh = moon ? '#574ba6' : gold ? '#d0752e' : ice ? '#24696c' : sea ? '#197f94' : '#298051';
   let lakeArt = '<rect width="340" height="112" fill="url(#pond)"/>' + e(169, 22, 195, 61, fill('sunpool'));
   if (!sea)
@@ -65,7 +69,7 @@ export function sprout(svg, id) {
   );
   const pad = (x, y, k) =>
     g(x, y, k, 0, e(1, 2, 24, 4, '#0c5d536b') + p('M-25 0C-23 -8 19 -8 25 0L6 0L20 3C10 6 -21 6 -25 0', '#70b565'));
-  if (!sea && !ice && !gold && !moon)
+  if (!cave && !sea && !ice && !gold && !moon)
     lakeArt +=
       pad(277, 47, 0.87) +
       pad(299, 56, 0.5) +
@@ -79,7 +83,7 @@ export function sprout(svg, id) {
       r,
       leaf(0, 0, 0.64, -21, dark) + leaf(0, 0, 0.77, 5, fresh) + leaf(0, 0, 0.58, 40, dark) + leaf(0, 0, 0.41, 60, fresh),
     );
-  let fringe = tufts(1, 111, 12, 1.06) + tufts(346, 120, -32, 1.04);
+  let fringe = cave ? '' : tufts(1, 111, 12, 1.06) + tufts(346, 120, -32, 1.04);
   if (ice)
     fringe =
       p('M0 48Q26 15 74 77Q94 81 110 107L0 122M340 62Q306 36 283 70Q269 76 256 117H342', '#b6ddf7') +
@@ -134,11 +138,29 @@ export function sprout(svg, id) {
     );
   if (gold) fringe += blades(13, 112, 0.79, 15, '#803630') + blades(308, 133, 0.92, 18, '#924734');
   if (ice) fringe += snowflake(80, 34, 0.16, 22) + snowflake(255, 17, 0.11, 35);
+  if (cave)
+    fringe =
+      '<path fill="#412c723b" d="M92 80L151 77L247 80L197 93L144 92Z"/>' +
+      cluster(23, 87, 1.12, 12) +
+      cluster(312, 94, 1.27, -15) +
+      glint(27, 21, 6) +
+      glint(286, 28, 5, 1.3) +
+      glint(321, 60, 4, 2.1);
   const common = '<defs>' + defs + '</defs>' + lakeArt + fringe;
   const veinPath = (d, w = 1.5) => l(d, vein + 'b8', w);
   let stand = '',
     base = '';
-  if (id === 'glade') {
+  if (cave) {
+    stand =
+      p('M-80 0L-49 -12L36 -15L80 -3L61 11L13 19L-46 14Z', fill('pad')) +
+      p('M-80 0L-24 5L43 4L80 -3L61 11L13 19L-46 14Z', '#9957e3') +
+      p('M-24 5L13 19L43 4Z', '#d094fc') +
+      p('M-80 0L-44 -9L-32 4Z', '#fff2ff') +
+      p('M43 4L70 -5L80 -3Z', '#fafaff') +
+      l('M-80 0L-24 5L43 4L80 -3', '#fff6ff', 1.8) +
+      glint(-52, -3, 6, 0.45) +
+      glint(58, 1, 5, 2);
+  } else if (id === 'glade') {
     stand =
       p('M-88 2Q-85 -10 -38 -14Q38 -24 87 -4L87 2Q78 20 -30 16Q-81 17 -88 2', low) +
       p('M-89 -2C-75 -25 70 -25 88 -3Q90 2 76 5L27 3L60 11Q-16 20 -74 9Q-95 5 -89 -2', fill('pad')) +
@@ -251,7 +273,7 @@ export function sprout(svg, id) {
     stemArt = svg.querySelector('.petiole'),
     ripples = svg.querySelector('.wakes');
   const flexible =
-    ice || gold || bloom
+    cave || ice || gold || bloom
       ? []
       : [...padArt.querySelectorAll(':scope > path,:scope > .underside > path')].map((el) => {
           // Precompute deformation of each control point once. The middle stays
@@ -267,7 +289,7 @@ export function sprout(svg, id) {
             .split('@');
           return { el, parts, offsets };
         });
-  const floating = id === 'glade' || tropical;
+  const floating = cave || id === 'glade' || tropical;
   if (!floating) ripples.remove();
   function bend(q) {
     const h = 62 + q * 26;

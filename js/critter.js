@@ -1,4 +1,5 @@
 // Cute collectible "Fibbie" critters, drawn as inline SVG strings from a genome (see fibbies.js).
+import { growth } from './gems.js';
 import { t } from './i18n.js';
 import { MAX_STAGE } from './fibbies.js';
 
@@ -295,20 +296,22 @@ export function critterSVG(f, { locked = false, className = '' } = {}) {
       : '';
 
   const wingKind = g.wing || (g.acc === 'wings' ? 'wings' : null);
-  const aura = g.aura || f.glow >= 3
+  // Crystal tips supply their own glints and need room above the head at full growth.
+  const crystal = g.crystal && growth(g.crystal, f.stage);
+  const aura = g.aura || (!crystal && f.glow >= 3)
     ? `<defs><radialGradient id="${id}g"><stop offset="0" stop-color="${g.aura ? `oklch(0.95 0.08 ${g.hue2})` : '#fff3b0'}" stop-opacity=".95"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></radialGradient></defs>
        <circle cx="60" cy="66" r="60" fill="url(#${id}g)"/>` : '';
   const halo = g.aura ? `<ellipse cx="60" cy="${yT - 12}" rx="20" ry="5" fill="none" stroke="#ffd60a" stroke-width="3.5"/>` : '';
-  const sparkles = f.glow >= 1
+  const sparkles = !crystal && f.glow >= 1
     ? [[12, 20, 5], [108, 12, 4], [112, 70, 3.5]].slice(0, f.glow).map(([x, y, r]) => star(x, y, r, '#ffd60a')).join('') : '';
-  const scale = [1, 1, 1.04, 1.08, 1.1][f.stage] || 1;
+  const scale = crystal ? 1 : [1, 1, 1.04, 1.08, 1.1][f.stage] || 1;
 
   return `<svg viewBox="-10 -14 140 140" class="critter ${className}" aria-hidden="true">
     ${aura}
     <ellipse cx="60" cy="112" rx="${W * 0.45}" ry="5" fill="#000" opacity=".1"/>
     <g transform="translate(60 110) scale(${scale}) translate(-60 -110)">
     ${wingKind ? wings(wingKind, W, yT, s.H, g.hue2) : ''}
-    ${halo}
+    ${halo}${crystal?.back || ''}
     ${headBehind(g, W, yT, body, dark)}
     ${arms}
     <ellipse cx="${60 - Math.min(14, W * 0.2)}" cy="106" rx="10" ry="6" fill="${dark}"/><ellipse cx="${60 + Math.min(14, W * 0.2)}" cy="106" rx="10" ry="6" fill="${dark}"/>
@@ -320,7 +323,7 @@ export function critterSVG(f, { locked = false, className = '' } = {}) {
     ${face(g, fy, W, pupil)}
     ${festive(g.acc, fy)}
     ${headFront(g, yT)}
-    ${topAcc}
+    ${topAcc}${crystal?.front || ''}
     ${lowerAccessory(g.acc)}
     </g>
     ${sparkles}

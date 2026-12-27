@@ -823,6 +823,7 @@ html:has(dialog[open]) { overflow: hidden; }
 [data-place=glade]{--bay:#0b422f;--shine:#bdffd9}
 [data-place=moon]{--bay:#201949;--shine:#e8cfff}
 [data-place=alps]{--bay:#3e344c;--shine:#ffdfb4}
+[data-place=cave]{--bay:#37285f;--shine:#f8cbff}
 
 .trail-note { position:relative; isolation:isolate; overflow:hidden; background:var(--bay); color:white; border-radius:28px; container-type:inline-size }
 .trail-sky { position:absolute; inset:0 0 0 auto; width:85%; mask-image:linear-gradient(to right,transparent 1%,#0002 21%,#000 55%); z-index:-1; overflow:hidden }
@@ -1130,11 +1131,12 @@ html.native, html.native body { overscroll-behavior: none; }
 .fs-fx i { position: absolute; width: 10px; height: 10px; border-radius: 50%; animation: fs-spark .9s cubic-bezier(.2,.8,.4,1) forwards; }
 @keyframes fs-spark { to { transform: translate(var(--tx), var(--ty)) scale(.2); opacity: 0; } }
 .fs-name { font-size: 26px; font-weight: 800; margin-top: 10px; }
-.fs-chips { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.fs-mineral { font-size: 13px; font-weight: 600; }
+.fs-chips { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 6px; }
 .fs-chips .stars { font-size: 16px; }
 .rar-chip { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 8px; background: var(--surface-container-highest); color: var(--on-surface-variant); }
-.rar-chip[data-r="1"] { background: #5aa9e6; color: #fff; }
-.rar-chip[data-r="2"] { background: #9b6bf2; color: #fff; }
+.rar-chip[data-r="1"] { background: #5aa9e6; color: #102541; }
+.rar-chip[data-r="2"] { background: #7041bd; color: #fff; }
 .rar-chip[data-r="3"] { background: #ffd60a; color: #2b2233; }
 .fs-blurb { color: var(--on-surface-variant); margin-top: 10px; font-size: 14px; line-height: 1.45; max-width: 34ch; }
 .fs-merge { width: 100%; height: 52px; margin-top: 12px; }
@@ -2874,6 +2876,61 @@ html:has(dialog[open]) #home-scroll { overflow: hidden; }
 .world .life :is(.falling, .bob, .drip, .splash, .rings) {
   animation-fill-mode: forwards;
 }
+/* Amethyst cave. Keep the two waterfalls in frame and move the nearest
+   crystal clusters away from the friends on the narrower home stage. */
+.world[data-region=cave] { background:#291f52 }
+.world[data-region=cave]:not(.wide) :is(.vista,.shore,.bank) { transform:scale(1.02); transform-origin:center }
+.world[data-region=cave] .plane img { filter:none }
+.world[data-region=cave]:not(.wide) .perch { transform:translateY(4%) }
+.world[data-region=cave].wide .closeup { opacity:0 }
+#player[data-zen=cave] #pl-stage .zen-bg:after { opacity:.68 }
+.meadow[data-place=cave]::before { background:linear-gradient(#110b374f,transparent 35%) }
+.meadow[data-place=cave] .camp button { width:28%; margin-left:-14% }
+.meadow[data-place=cave] .camp button[data-slot="0"] { width:35%; margin-left:-17.5% }
+.meadow[data-place=cave] .camp button:is([data-slot="2"],[data-slot="3"]) { width:23%; margin-left:-11.5% }
+.meadow[data-place=cave] .marker { transform:translateX(-7%) }
+.meadow[data-place=cave] .mate { transform:translateX(7%) }
+.meadow[data-place=cave] :is(.marker,.mate,.bits) { opacity:.68 }
+.cave-ring, .fall-gem, .mist-streak { opacity:0 }
+@media (prefers-reduced-motion:no-preference) {
+  #zoom .world[data-region=cave] .closeup { transition:opacity .76s }
+  :is(.world,.host,.launch-elastic,.camp,.fs-critter,.rw-critter,.mx-born) .twink {
+    transform-origin:center;
+    transform-box:fill-box;
+    animation:cave-sparkle 3.2s ease-in-out 6;
+  }
+  .world .life .charge { animation:cave-lit 3.6s ease-in-out 5 alternate }
+  .world .life .fall-gem { animation:cave-drizzle 4.8s ease-in 4 }
+  .world .life .cave-ring { transform-box:fill-box; transform-origin:center; animation:cave-pool 4.8s linear 4 }
+  .world .life .mist-streak { animation:cave-pour 1.65s linear 10 }
+  .world.wide .life * { animation-iteration-count:1 }
+  .world.wide .closeup .life * { animation:none }
+  @keyframes cave-sparkle {
+    0%,56%,100% { opacity:.25; transform:scale(.45) }
+    73% { transform:scale(1.2); opacity:1 }
+    86% { opacity:.75; transform:scale(.79) }
+  }
+  @keyframes cave-lit { from { opacity:.18 } to { opacity:.95 } }
+  @keyframes cave-drizzle {
+    0% { transform:scale(.25); opacity:.5 }
+    52% { transform:scale(1); opacity:1 }
+    68% { transform:translateY(100px); opacity:1 }
+    69%,100% { transform:translateY(100px); opacity:0 }
+  }
+  @keyframes cave-pool {
+    0%,67% { transform:scale(.15); opacity:0 }
+    69% { opacity:.95 }
+    94%,100% { transform:scale(1.3); opacity:0 }
+  }
+  @keyframes cave-pour {
+    0% { opacity:0 }
+    20%,70% { opacity:.8 }
+    100% { opacity:0; transform:translateY(31px) }
+  }
+}
+.world.offscreen ~ .camp .twink,
+.world.offscreen + .host .twink,
+body:has(dialog[open]) .view .camp .twink,
 .world.offscreen .life *,
 .world.offscreen + .host svg,
 body:has(dialog[open]) .view :is(.life, .host, #dt-start) * {

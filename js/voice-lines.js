@@ -27,6 +27,7 @@ export function spokenLines(lang) {
   // session.js announce(): the rests between HIIT intervals (rests don't change with the length setting)
   for (const r of ROUTINES) for (const st of buildTimeline(r).steps) if (st.breather) lines.add(t('say.rest', { s: st.secs }));
   for (const k of ['say.half', 'say.done', 'say.voiceOn', 'say.newFriendAny', 'say.copyAny', 'say.levelUpAny', 'say.ranAwayAny', 'say.evolvedAny']) lines.add(t(k));
+  for (const k of ['say.newFriendAny', 'say.copyAny', 'say.ranAwayAny', 'say.evolvedAny']) lines.add(t(k, { feminine: true }));
   // The square uses the same hold cue on both sides of the exhale.
   lines.add(t('inhale'));
   lines.add(t('exhale'));

@@ -184,17 +184,18 @@ async function run(browser) {
   // The world follows the species, even for an evolved wild Fibbie viewed
   // on a different region's day. Old discoveries need no remaining copies.
   const homes = { hippy: 'glade', calfy: 'alps', sprinty: 'savanna', prancy: 'snow',
-    w_1: 'reef', w_6: 'jungle', g_12p7: 'moon' };
+    w_1: 'reef', w_6: 'jungle', g_12p7: 'moon', iskra: 'cave' };
   const families = Object.keys(homes).map(sp => ({ k: sp + '@2', at: 1 }));
-  await seed({ fibs: families, dex: { 'g_12p7@1': 1, 'g_12p7@3': 2, 'g_12p7@4': 3 } });
+  await seed({ fibs: families, dex: { 'iskra@1': 1, 'iskra@3': 1, 'iskra@4': 1, 'g_12p7@1': 1, 'g_12p7@3': 2, 'g_12p7@4': 3 } });
   const today = await page.getAttribute('.meadow .world', 'data-region');
   await click('#btn-album');
   for (const [sp, region] of Object.entries(homes)) {
     await click('button.friends-tile[data-fib="' + sp + '@2"]');
     await habitat(region);
     await shot('habitat-' + region);
-    if (region === 'moon') {
-      assert.match(await page.innerText('.fs-name'), /Piraly/);
+    if (region === 'cave') assert.equal(await page.innerText('.fs-mineral'), 'Kamena strela');
+    if (region === 'moon' || region === 'cave') {
+      if (region === 'moon') assert.match(await page.innerText('.fs-name'), /Piraly/);
       const world = await page.locator('.fs-stage .world').elementHandle();
       for (const stage of [1, 3, 4, 2]) {
         await click('.fs-forms [data-fib="' + sp + '@' + stage + '"]');
@@ -221,7 +222,7 @@ async function run(browser) {
     assert.equal(await page.locator('[data-friends-tab], .friends-entry').count(), 0);
   }
   assert.deepEqual(errors, []);
-  console.log('Passed: camp drag, cancellation, tap, filters, profile, merge, seven album habitats, legacy saves, reduced motion and seven narrow locales');
+  console.log('Passed: camp drag, cancellation, tap, filters, profile, merge, eight album habitats, legacy saves, reduced motion and seven narrow locales');
 }
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
