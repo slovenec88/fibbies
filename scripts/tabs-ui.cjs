@@ -52,8 +52,15 @@ async function run(browser) {
   assert.equal(await settings.locator('.settings-buddy svg').count(), 1);
   const closeSettings = async (panel, motion) => {
     await settings.press('Enter');
-    await page.waitForSelector('#sheet-settings[open]');
-    await page.keyboard.press('Escape');
+    await page.waitForSelector('section#sheet-settings:visible');
+    assert.ok(await page.locator('#sheet-settings').evaluate(el =>
+      el.clientWidth === innerWidth && el.clientHeight === innerHeight && document.querySelector('#app').inert));
+    await page.locator('#set-close').focus();
+    await page.locator('#set-voice').focus();
+    assert.ok(await page.locator('#set-voice').evaluate(el =>
+      el.getBoundingClientRect().top >= document.querySelector('.settings-head').getBoundingClientRect().bottom));
+    if (panel === 'today') await page.click('#set-back');
+    else await page.keyboard.press('Escape');
     await page.waitForSelector('#sheet-settings', {state:'hidden'});
     await page.waitForSelector('#btn-settings:focus');
     assert.equal(await page.locator('.tabs [aria-current]').getAttribute('data-panel'), panel);

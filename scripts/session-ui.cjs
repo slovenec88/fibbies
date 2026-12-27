@@ -60,15 +60,16 @@ async function run(browser) {
 
   // Even an entire workout's worth of time behind the sheet must not grant a reward.
   await click('#pl-sound');
-  await page.waitForSelector('#player.paused');
-  const frozen = await page.innerText('#pl-time');
+  await page.waitForSelector('#player.paused', {state:'attached'});
+  assert.ok(await page.isHidden('#player'));
+  const frozen = await page.textContent('#pl-time');
   await page.evaluate(() => { window.elapsed += 720000; });
   await page.waitForTimeout(250);
-  assert.equal(await page.innerText('#pl-time'), frozen);
+  assert.equal(await page.textContent('#pl-time'), frozen);
   assert.equal(await stored('limber.history'), null);
   await click('#set-close');
   await page.waitForSelector('#player:not(.paused)');
-  assert.equal(await page.innerText('#pl-time'), frozen);
+  assert.equal(await page.textContent('#pl-time'), frozen);
 
   await click('#pl-play');
   // Pausing stops work on the pose. A preview or a resume must wake it again.
@@ -173,6 +174,14 @@ async function run(browser) {
   await click('#dlg-end-ok');
   await page.waitForSelector('#dt-start');
   assert.equal(await page.isVisible('#sheet-settings'), false);
+  await launch();
+  await click('#pl-sound');
+  await page.evaluate(() => history.go(-2));
+  await page.waitForSelector('#dlg-end[open]');
+  assert.ok(await page.isHidden('#sheet-settings'));
+  assert.ok(await page.isVisible('#player.paused'));
+  await click('#dlg-keep');
+  assert.ok(await page.isVisible('#player.paused'));
   assert.deepEqual(errors, []);
   console.log('Passed: level notice, Settings, Back, voice, background, half-completion and legendary threshold');
 }

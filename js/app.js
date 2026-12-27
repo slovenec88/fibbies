@@ -119,6 +119,7 @@ function frame(ts) {
   const dt = Math.min(0.1, (ts - lastFrame) / 1000);
   lastFrame = ts;
   framePending = false;
+  if (!settingsView.hidden) return;
   let running = currentView === 'home' && drawCards(ts);
   for (const a of animated) {
     if (!a.fig.svg.isConnected) { animated.delete(a); continue; }
@@ -192,7 +193,7 @@ document.addEventListener('pointerdown', (e) => {
 let currentView = null;
 let pendingReload = false; // a new app version is waiting for a safe moment to load
 // Nothing in progress that a reload would lose: a session, the chest show, or any open sheet or dialog.
-const safeToReload = () => !session && !rewardPlayer && !document.querySelector('dialog[open]');
+const safeToReload = () => settingsView.hidden && !session && !rewardPlayer && !document.querySelector('dialog[open]');
 // Scroll position of each screen (by URL), so Back returns to where you were instead of the top.
 // New screens opened by a tap still start at the top.
 const scrollMemory = new Map();
@@ -1393,7 +1394,7 @@ let allowLeave = false;
 
 // Keyboard shortcuts in player
 document.addEventListener('keydown', (e) => {
-  if (currentView !== 'player' || document.querySelector('dialog[open]')) return;
+  if (!settingsView.hidden || currentView !== 'player' || document.querySelector('dialog[open]')) return;
   if (e.target.closest?.('button, input, select, textarea')) return;
   if (e.code === 'Space') { e.preventDefault(); $('#pl-play').click(); }
   else if (e.code === 'ArrowRight') session?.next();
@@ -1485,8 +1486,8 @@ function renderDone() {
   });
 }
 
-// ---------- Settings sheet ----------
-const sheet = $('#sheet-settings');
+// ---------- Settings screen ----------
+const settingsView = $('#sheet-settings');
 const langSheet = $('#lang-sheet');
 reducedMotion.addEventListener('change', () => {
   if(!reducedMotion.matches)return;
@@ -1547,6 +1548,13 @@ function syncLanguage() {
 }
 let resumeAfterSettings = null;
 function openSettings() {
+  if (!settingsView.hidden) return;
+  window.history.pushState({ d: depth()+1, settings: true }, '', location.href);
+  enterSettings();
+}
+let settingsDepth;
+function enterSettings() {
+  settingsDepth = depth();
   if (currentView === 'player' && session && !session.finished && !session.paused) {
     resumeAfterSettings = session;
     session.pause();
@@ -1556,8 +1564,10 @@ function openSettings() {
   settingsError.hidden = true;
   syncSettings();
   checkVoice();
-  sheet.showModal();
-  sheet.scrollTop = 0;
+  $('#app').inert = true;
+  settingsView.hidden = false;
+  $('.settings-content', settingsView).scrollTop = 0;
+  $('#set-back').focus({preventScroll:true});
 }
 function syncLength() {
   const next = $('#set-scale-next');
@@ -1620,11 +1630,20 @@ settingsButton.onclick = () => {
   hidePalNote();
   openSettings();
 };
-$('#set-close').onclick = () => sheet.close();
-sheet.addEventListener('close', () => {
-  if (sheet.open) return;
+$('#set-close').onclick = $('#set-back').onclick = back;
+document.addEventListener('keydown', e => {
+  if (!settingsView.hidden && e.key === 'Escape' && !topDialog()) {
+    e.preventDefault();
+    if (!e.repeat) back();
+  }
+});
+function leaveSettings(returnToCaller = true) {
+  settingsView.hidden = true;
+  $('#app').inert = false;
+  wakeFigures();
   const pausedSession = resumeAfterSettings;
   resumeAfterSettings = null;
+  if (!returnToCaller) return;
   if (pausedSession && session === pausedSession && !session.finished && session.paused &&
       currentView === 'player' && !document.hidden && !document.querySelector('dialog[open]')) {
     session.resume();
@@ -1634,15 +1653,17 @@ sheet.addEventListener('close', () => {
   setSoundIcon();
   if (currentView === 'home') {
     renderHome();
-    if (document.activeElement === document.body) settingsButton.focus({ preventScroll: true });
-    // The bottom sheet covers the icon until it closes.
+    settingsButton.focus({ preventScroll: true });
+    // The tab bar is visible again.
     if (!reducedMotion.matches) settingsButton.classList.add('returning');
   }
   else if (currentView === 'detail') {
     refreshDetail();
-    if (document.activeElement === document.body) $('#dt-settings')?.focus({ preventScroll: true });
-  }
-});
+    $('#dt-settings')?.focus({ preventScroll: true });
+  } else if (currentView === 'player') $('#pl-sound').focus({preventScroll:true});
+  refreshIfNewDay();
+  showLevelNotice();
+}
 $('#set-voice').onchange = (e) => {
   if (!saveSetting('voice', e.target.checked)) return;
   applySettings();
@@ -1672,9 +1693,27 @@ function back() {
   if (depth() > 0) window.history.back();
   else replace('#/');
 }
-window.addEventListener('popstate', () => {
+window.addEventListener('popstate', event => {
+  const sameScreen = (location.hash || '#/') === shownHash;
+  if (!settingsView.hidden) {
+    const nested = topDialog();
+    if (sameScreen && depth() === settingsDepth - 1 && !event.state?.settings) {
+      if (nested) {
+        window.history.pushState({ d: settingsDepth, settings: true }, '', location.href);
+        nested.close();
+      } else leaveSettings();
+      return;
+    }
+    // A history jump past the opener must still confirm leaving an active workout.
+    nested?.close();
+    leaveSettings(false);
+  }
+  if (event.state?.settings && sameScreen) { enterSettings(); return; }
   backNav = true;
-  try { route(); } finally { backNav = false; }
+  try {
+    route();
+    if (window.history.state?.settings) enterSettings();
+  } finally { backNav = false; }
 });
 // Only for manually edited URLs (pushState/popstate entries already carry state).
 window.addEventListener('hashchange', () => {
@@ -1702,7 +1741,6 @@ function route() {
   // Leaving a running session via the back button: confirm first.
   if (currentView === 'player' && session && !session.finished && view !== 'play' && !allowLeave) {
     window.history.pushState({ d: depth() + 1 }, '', `#/play/${session.routine.id}`);
-    if (sheet.open) { topDialog().close(); return; }
     confirmEnd();
     return;
   }
@@ -1812,7 +1850,7 @@ function dragToClose(dlg, canClose = () => true) {
     cancel();
   });
 }
-for (const s of [homeSheet, sheet, langSheet, flexSheet, movePreview]) dragToClose(s);
+for (const s of [homeSheet, langSheet, flexSheet, movePreview]) dragToClose(s);
 dragToClose(fibSheet, () => !merging);
 
 // ---------- Safety note ----------
@@ -1854,7 +1892,7 @@ document.querySelectorAll('dialog').forEach((d) => {
 
 // ---------- Keeping data safe ----------
 function refreshDashboard() {
-  if (session || currentView !== 'home') return;
+  if (session || currentView !== 'home' || !settingsView.hidden) return;
   const dialog = document.querySelector('dialog[open]');
   if (dialog) dialog.addEventListener('close', refreshDashboard, { once: true });
   else renderHome();
@@ -1868,7 +1906,7 @@ window.addEventListener('storage', (e) => {
     Object.assign(settings, defaults, readSettings());
     applySettings();
     if (settings.lang && settings.lang !== getLang()) setLang(settings.lang);
-    if (sheet.open) syncSettings();
+    if (!settingsView.hidden) syncSettings();
     else if (currentView === 'detail') refreshDetail();
     setSoundIcon();
   }
@@ -1885,7 +1923,7 @@ function retrySave(retry, cancel) {
   saveDialog.showModal();
 }
 onSaveFail(() => queueMicrotask(() => {
-  if (!saveDialog.open && !sheet.open) snackbar(t('saveFailed'));
+  if (!saveDialog.open && settingsView.hidden) snackbar(t('saveFailed'));
 }));
 
 // Backup code: copy all progress as text, or restore it on this phone.
@@ -1944,7 +1982,7 @@ function backupNote(text) {
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 if (isNative) document.documentElement.classList.add('native');
 else requestPersistence(); // ask the browser not to clear the site's data when space runs low
-if (!history.state) history.replaceState({ d: 0 }, '', location.href);
+if (!history.state || history.state.settings) history.replaceState({ d: 0 }, '', location.href);
 if (settings.lang !== getLang()) setLang(settings.lang);
 localizeContent();
 translateDom();
@@ -1980,6 +2018,7 @@ native.onBackButton(() => {
   // The most recently opened dialog is the one on top (DOM order says nothing about that).
   const open = topDialog();
   if (open) { if (!(open === fibSheet && merging)) open.close(); return; }
+  if (!settingsView.hidden) { back(); return; }
   if (currentView === 'player' && session && !session.finished) { confirmEnd(); return; }
   if (currentView === 'home') {
     if (!catalog.hidden || !albumPage.hidden) showTab('today');

@@ -1366,8 +1366,28 @@ dialog.merge-fx::backdrop { background: #07040f; animation: fade .3s both; }
 .mx.can-close .mx-tap { opacity: .7; animation: mx-pulse 1.4s ease-in-out infinite; }
 
 /* ---------- Settings: Material You grouped lists (Android settings style) ---------- */
-.settings-sheet, #lang-sheet { background: var(--surface-container); padding-inline: clamp(12px,4vw,24px); }
-.settings-head { display: flex; align-items: center; justify-content: space-between; padding-inline: 5px; margin-top: -12px; }
+.settings-sheet, #lang-sheet { background: var(--surface-container); }
+#lang-sheet { padding-inline:clamp(12px,4vw,24px) }
+html:has(#app[inert]){overflow:hidden}
+#app[inert]{visibility:hidden}
+.settings-sheet{
+  position:fixed;inset:0;display:flex;flex-direction:column;
+  --settings-inset:max(clamp(12px,4vw,24px),calc((100vw - 672px)/2));
+}
+.settings-content{
+  overflow-y:auto;overscroll-behavior:contain;padding-inline:var(--settings-inset);
+  padding-bottom:calc(20px + env(safe-area-inset-bottom));
+}
+.settings-head{
+  display:flex;align-items:center;gap:6px;flex:none;
+  background:var(--surface-container);padding:calc(12px + env(safe-area-inset-top)) var(--settings-inset) 8px;
+}
+.settings-head .sheet-title{touch-action:auto;cursor:auto;overflow-wrap:anywhere}
+.settings-head #set-pal{margin-left:auto;flex:none}
+@media(max-width:390px){
+  .settings-sheet .settings-head .sheet-title{font-size:22px}
+  .settings-head #set-pal{zoom:.72}
+}
 #set-pal { width: 96px; height: 68px; position: relative; border-radius: 20px; }
 #set-pal::before {
   content: ''; position: absolute; inset: auto 0 1px; height: 13px;
@@ -1378,9 +1398,9 @@ dialog.merge-fx::backdrop { background: #07040f; animation: fade .3s both; }
 #set-pal:disabled { cursor: default; }
 #set-pal:enabled:active svg { scale: 1.08 .9; }
 #set-pal svg > ellipse { display: none; }
-.settings-sheet[open] .m3-group { animation: group-in .29s cubic-bezier(.2,.8,.2,1) .11s backwards; }
-.settings-sheet[open] section:nth-of-type(1) { animation-delay: .15s; }
-.settings-sheet[open] section:nth-of-type(2) { animation-delay: .19s; }
+.settings-sheet:not([hidden]) .m3-group { animation: group-in .29s cubic-bezier(.2,.8,.2,1) .11s backwards; }
+.settings-sheet:not([hidden]) section:nth-of-type(1) { animation-delay: .15s; }
+.settings-sheet:not([hidden]) section:nth-of-type(2) { animation-delay: .19s; }
 @keyframes group-in { from { opacity: .35; transform: translateY(14px); } }
 #lang-current {
   display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--surface-container);
@@ -1465,8 +1485,8 @@ a.m3-item { text-decoration: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(#sheet-settings, #lang-sheet)[open],
-  :is(#sheet-settings, #lang-sheet)[open] *,
+  :is(#sheet-settings, #lang-sheet),
+  :is(#sheet-settings, #lang-sheet) *,
   #sheet-settings .switch::after {
     animation: none !important; transition: none !important;
   }
@@ -2929,10 +2949,10 @@ html:has(dialog[open]) #home-scroll { overflow: hidden; }
 }
 .world.offscreen ~ .camp .twink,
 .world.offscreen + .host .twink,
-body:has(dialog[open]) .view .camp .twink,
+body:has(dialog[open], #app[inert]) .view .camp .twink,
 .world.offscreen .life *,
 .world.offscreen + .host svg,
-body:has(dialog[open]) .view :is(.life, .host, #dt-start) * {
+body:has(dialog[open], #app[inert]) .view :is(.life, .host, #dt-start) * {
   animation-play-state: paused;
 }
 
