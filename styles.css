@@ -2207,11 +2207,11 @@ html:has(dialog[open]) #home-scroll { overflow: hidden; }
 .meadow .fs-landscape,.meadow:before{position:absolute;inset:0;height:100%;width:100%;z-index:-2}
 .meadow:before{content:"";z-index:-1;background:linear-gradient(#011a2bc2,transparent 46%)}
 .meadow .home-head{position:relative;z-index:3;gap:6px;color:white;padding:calc(8px + env(safe-area-inset-top)) 12px 0}
-.meadow #stats,.meadow #btn-settings{color:white;background:#031c2b75;border:1px solid #fff4;border-radius:28px;backdrop-filter:blur(8px)}
+.meadow #stats{color:white;background:#031c2b75;border:1px solid #fff4;border-radius:28px;backdrop-filter:blur(8px)}
 .meadow #stats{min-height:40px;padding:0 12px 0 8px;white-space:nowrap}
 .meadow #stats .ms{color:#ffb254}
 .meadow .lvtag{color:inherit;border-left:1px solid #fff5;padding-left:9px}
-.meadow #btn-settings{width:40px;height:40px}
+
 .camp{position:absolute;left:50%;width:min(100%,480px);height:70%;translate:-50% 0}
 .camp button{position:absolute;bottom:0;width:31%;margin-left:-15.5%;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;z-index:1}
 .camp button[data-slot="0"]{width:39%;margin-left:-19.5%;z-index:2}
@@ -2399,8 +2399,7 @@ html:has(dialog[open]) #home-scroll { overflow: hidden; }
 [data-zen="snow"] .host {
   filter: drop-shadow(0 3px 4px #37517936);
 }
-.meadow #stats,
-.meadow #btn-settings {
+.meadow #stats {
   background: #031c2b9c;
 }
 #view-detail[inert] .launch-buddy {
@@ -2935,4 +2934,30 @@ body:has(dialog[open]) .view .camp .twink,
 .world.offscreen + .host svg,
 body:has(dialog[open]) .view :is(.life, .host, #dt-start) * {
   animation-play-state: paused;
+}
+
+/* Settings opens over the current tab. Leave room for longer translations. */
+.tabs #btn-settings{min-width:max-content}
+.tabs #btn-settings [data-i18n]{white-space:nowrap}
+@media(max-width:370px){
+  .tabs{padding-inline:4px}
+  .tabs button{font-size:12px}
+}
+.settings-buddy{position:absolute;left:6px;top:-1px;transform-origin:50% 85%}
+.settings-buddy svg{display:block;width:42px;height:42px}
+.settings-cog{position:absolute;left:35px;top:13px;width:24px;height:24px}
+@media(prefers-reduced-motion:no-preference){
+  #btn-settings:active .settings-buddy{transform:rotate(-11deg)}
+  #btn-settings.returning .settings-buddy{animation:settings-push .72s ease-in-out}
+  #btn-settings.returning .settings-cog{animation:settings-spin .64s .14s ease}
+  @keyframes settings-push{
+    25%{transform:rotate(-11deg)}
+    50%{transform:rotate(12deg) scale(1.06,.91)}
+    80%{transform:rotate(-4deg)}
+  }
+  @keyframes settings-spin{
+    20%{transform:rotate(-18deg)}
+    75%{transform:rotate(102deg)}
+    100%{transform:rotate(90deg)}
+  }
 }

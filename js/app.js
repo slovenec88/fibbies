@@ -213,7 +213,10 @@ function show(name) {
   const swap = () => {
     if (shownHash !== target) return;
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === name));
-    if (currentView === 'home' && name !== 'home') hidePalNote();
+    if (currentView === 'home' && name !== 'home') {
+      hidePalNote();
+      settingsButton.classList.remove('returning');
+    }
     currentView = name;
     wakeFigures();
     if (name === 'home' && levelNoticePending) setTimeout(showLevelNotice, 1200);
@@ -469,7 +472,6 @@ function renderProgress(p) {
       ${macro(place, 'meadow')}
       <div class="home-head">
         <button id="stats" aria-haspopup="dialog" aria-label="${st} ${t('statStreak',{n:st})} · ${t('level',{n:lp.level})}"><span class="ms filled" aria-hidden="true">local_fire_department</span>${st}<span class="lvtag">${t('level',{n:lp.level})}</span></button>
-        <button id="btn-settings" class="icon-btn" aria-label="${t('settings')}"><span class="ms" aria-hidden="true">tune</span></button>
       </div>
       <div class="camp">${team(p)}</div>
     </div>
@@ -1488,6 +1490,7 @@ const sheet = $('#sheet-settings');
 const langSheet = $('#lang-sheet');
 reducedMotion.addEventListener('change', () => {
   if(!reducedMotion.matches)return;
+  settingsButton.classList.remove('returning');
   cancelAnimationFrame(jumpFrame);
   for(const effect of $('.tabs').getAnimations({subtree:true}))effect.cancel();
   tabFigure.draw(.85,Math.PI*.75);
@@ -1610,7 +1613,13 @@ onLangChange(() => {
 function syncSeg(sel, val) {
   document.querySelectorAll(`${sel} button`).forEach((b) => b.setAttribute('aria-checked', b.dataset.v === val));
 }
-document.addEventListener('click', (e) => { if (e.target.closest('#btn-settings')) openSettings(); }); // the button is redrawn with the level card
+const settingsButton = $('#btn-settings');
+$('.settings-buddy', settingsButton).innerHTML = critterSVG(fibbie('jurcek'));
+settingsButton.onclick = () => {
+  settingsButton.classList.remove('returning');
+  hidePalNote();
+  openSettings();
+};
 $('#set-close').onclick = () => sheet.close();
 sheet.addEventListener('close', () => {
   if (sheet.open) return;
@@ -1625,8 +1634,9 @@ sheet.addEventListener('close', () => {
   setSoundIcon();
   if (currentView === 'home') {
     renderHome();
-    // The Settings button was redrawn with the level card: give it back the focus closing moved to it.
-    if (document.activeElement === document.body) $('#btn-settings')?.focus({ preventScroll: true });
+    if (document.activeElement === document.body) settingsButton.focus({ preventScroll: true });
+    // The bottom sheet covers the icon until it closes.
+    if (!reducedMotion.matches) settingsButton.classList.add('returning');
   }
   else if (currentView === 'detail') {
     refreshDetail();

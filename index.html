@@ -68,6 +68,16 @@
         <button class="pal" data-panel="today" aria-current="page"><span class="tab-art" aria-hidden="true"></span><span>Fibbies</span></button>
         <button data-panel="catalog"><span class="tab-art" aria-hidden="true"></span><span data-i18n="navWorkouts">Workouts</span></button>
         <button data-panel="album" id="btn-album"><span class="tab-art" aria-hidden="true"></span><span data-i18n="friendsAlbum">Album</span></button>
+        <button id="btn-settings" aria-haspopup="dialog" aria-controls="sheet-settings">
+          <span class="tab-art" aria-hidden="true"><span class="settings-buddy"></span><svg class="settings-cog" viewBox="-20 -20 40 40">
+            <g fill="#9cc8ff">
+              <g id="settings-teeth"><rect x="-4" y="-20" width="8" height="40" rx="3"/><rect x="-20" y="-4" width="40" height="8" rx="3"/></g>
+              <use href="#settings-teeth" transform="rotate(45)"/><circle r="16"/>
+            </g>
+            <circle r="13" fill="#598acf"/><circle r="7" fill="#dbf2ff"/>
+          </svg></span>
+          <span data-i18n="settings">Settings</span>
+        </button>
         <span class="pal-note" role="status" aria-atomic="true"></span>
       </nav>
     </section>

@@ -46,7 +46,26 @@ async function run(browser) {
     await page.setViewportSize({ width: 360, height });
     await check();
   }
+  const settings = page.locator('.tabs #btn-settings');
+  assert.equal(await page.locator('#btn-settings').count(), 1);
+  assert.equal(await settings.getAttribute('aria-controls'), 'sheet-settings');
+  assert.equal(await settings.locator('.settings-buddy svg').count(), 1);
+  const closeSettings = async (panel, motion) => {
+    await settings.press('Enter');
+    await page.waitForSelector('#sheet-settings[open]');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#sheet-settings', {state:'hidden'});
+    await page.waitForSelector('#btn-settings:focus');
+    assert.equal(await page.locator('.tabs [aria-current]').getAttribute('data-panel'), panel);
+    if (motion) {
+      await page.waitForSelector('#btn-settings.returning');
+      assert.deepEqual(await settings.evaluate(b => b.getAnimations({subtree:true})
+        .map(a => a.animationName).filter(Boolean).sort()), ['settings-push', 'settings-spin']);
+    } else assert.equal(await settings.locator('.settings-cog').evaluate(el => el.getAnimations().length), 0);
+  };
   const saved = await top();
+  await closeSettings('catalog', true);
+  assert.ok(Math.abs((await top()) - saved) < 2, 'Settings preserves workout scroll');
   const album = page.locator('#btn-album');
   const buddies = album.locator('.album-buddy');
   assert.deepEqual(await buddies.evaluateAll(nodes => nodes.map(n => n.dataset.species)), ['hippy', 'zenny']);
@@ -76,6 +95,7 @@ async function run(browser) {
   await routine.evaluate(el => el.scrollIntoView({ block: 'center' }));
   const beforeDetail = await top();
   assert.ok(beforeDetail < -80);
+  await closeSettings('catalog', true);
   await routine.click();
   await page.waitForSelector('#dt-start');
   assert.equal(await page.isVisible('.tabs'), false);
@@ -83,6 +103,9 @@ async function run(browser) {
   await page.waitForSelector('#catalog');
   await check();
   assert.ok(Math.abs((await top()) - beforeDetail) < 2, 'Back restores the selected routine');
+  assert.equal(await settings.locator('.settings-cog').evaluate(el => el.getAnimations().length), 0,
+    'Back from a workout must not replay the settings animation');
+  await closeSettings('catalog', true);
   const pal = page.locator('.tabs .pal');
   const note = page.locator('.pal-note.show');
   const waving = () => pal.evaluate(el => el.getAnimations({ subtree: true })
@@ -109,6 +132,7 @@ async function run(browser) {
   await tab('album');
   assert.equal(await note.count(), 0);
   assert.ok(!(await page.locator('.tabs').ariaSnapshot()).includes(nextLine.slice(0, 10)));
+  await closeSettings('album', true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await tab('catalog');
   await album.tap();
@@ -119,6 +143,8 @@ async function run(browser) {
   await pal.click();
   assert.equal(await note.count(), 1);
   assert.equal(await waving(), false);
+  await closeSettings('today', false);
+  assert.equal(await note.count(), 0);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.waitForFunction(() => document.querySelector('.pal-arm-r').getAnimations().length > 0);
   assert.deepEqual(errors, []);
