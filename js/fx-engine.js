@@ -76,7 +76,7 @@ const twinkle = () => sprite((g, s) => { // four-point glint
 });
 
 let SPR = null;
-function sprites() {
+export function sprites() {
   if (SPR) return SPR;
   SPR = {
     bands: ['#ff4d6d', '#ffb703', '#4cc9f0', '#5ee38f', '#b388ff', '#ff8fd0'].map(band),
@@ -90,7 +90,7 @@ function sprites() {
   return SPR;
 }
 const glowOf = (color) => (sprites().glow[color] ||= glow(color));
-const starOf = (color) => (sprites().star[color] ||= star(color));
+export const starOf = (color) => (sprites().star[color] ||= star(color));
 
 // ---------- the engine ----------
 // Workers have requestAnimationFrame in Chrome and Firefox; elsewhere fall back to a 60 fps timer.

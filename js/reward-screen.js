@@ -16,9 +16,9 @@ const pullsFor = (tier) => (tier === 3 ? 4 : 3);
 
 // Chest colours (the same as --tc / --tc2 in styles.css) and how big the show gets:
 // each tier a clear step up: a gentle wooden show, then rare, epic, and legendary at full force.
-const TIER_COLORS = [['#f2c14e', '#ff9f1c'], ['#5aa9e6', '#4cc9f0'], ['#b388ff', '#ff5fa2'], ['#ffd60a', '#ff5fa2']];
+export const TIER_COLORS = [['#f2c14e', '#ff9f1c'], ['#5aa9e6', '#4cc9f0'], ['#b388ff', '#ff5fa2'], ['#ffd60a', '#ff5fa2']];
 const POWER = [0.7, 1.7, 2.4, 3]; // wooden subtle ... legendary the full show
-const RAINBOW = ['#ff5fa2', '#ffd60a', '#4cc9f0', '#5ee38f', '#b388ff'];
+export const RAINBOW = ['#ff5fa2', '#ffd60a', '#4cc9f0', '#5ee38f', '#b388ff'];
 
 export function playReward(root, rw, { stats, onHome, onAgain }) {
   numFmt = null;

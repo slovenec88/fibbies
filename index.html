@@ -18,6 +18,7 @@
   <link rel="preload" href="fonts/atkinson-hyperlegible-next-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="friends.css">
 </head>
 <body>
   <div id="app">
@@ -38,6 +39,7 @@
       </div>
       <div class="progress-card" id="progress-card"></div>
       <div class="quick-starts" id="quick-starts"></div>
+      <section id="mine"></section>
       <section class="collection" id="collection" aria-label="Fibbie friends" data-i18n-aria="fibbieFriends"></section>
 
       <h2 class="sec-title" id="stretching-title" data-i18n="stretchingTitle">Stretching</h2>
@@ -103,6 +105,7 @@
   </div>
 
   <!-- Exercise preview -->
+  <dialog id="sheet-home" class="sheet" aria-labelledby="home-sheet-title"></dialog>
   <dialog class="sheet move-preview" id="sheet-move" aria-labelledby="move-preview-title" aria-describedby="move-preview-guide" data-hue>
     <div class="sheet-handle" aria-hidden="true"></div>
     <h2 class="sheet-title" id="move-preview-title"></h2>
@@ -207,7 +210,7 @@
   </dialog>
 
   <!-- Fibbie details and merging -->
-  <dialog class="sheet fib-sheet" id="sheet-fib">
+  <dialog class="sheet fib-sheet" id="sheet-fib" aria-labelledby="friend-name">
     <div class="sheet-handle" aria-hidden="true"></div>
     <div id="fib-body"></div>
     <button class="btn text ripple sheet-done" id="fib-close" data-i18n="done">Done</button>
@@ -225,9 +228,9 @@
   </dialog>
 
   <!-- Fibbie album -->
-  <dialog class="sheet album-sheet" id="sheet-album">
+  <dialog class="sheet album-sheet" id="sheet-album" aria-labelledby="album-title">
     <div class="sheet-handle" aria-hidden="true"></div>
-    <h2 class="sheet-title" data-i18n="albumTitle">Fibbie album</h2>
+    <h2 class="sheet-title" id="album-title" data-i18n="fibbieFriends">Fibbie friends</h2>
     <div id="album-body"></div>
     <button class="btn text ripple sheet-done" id="album-close" data-i18n="done">Done</button>
   </dialog>

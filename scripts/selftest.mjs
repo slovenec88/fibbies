@@ -43,6 +43,15 @@ await test('every routine exercise has a guide and play button in every supporte
 });
 
 // ---- storage ----
+await test('favorites survive a backup before the first workout and malformed lists are rejected', () => {
+  reset({ 'limber.favorites': '["top5-before"]' });
+  const saved = S.readBackupCode(S.makeBackupCode());
+  reset({});
+  S.replaceProgress(saved.data);
+  assert.deepEqual(S.readJSON('limber.favorites', []), ['top5-before']);
+  assert.throws(() => S.replaceProgress({ 'limber.favorites': '[null]' }), /Invalid progress/);
+  assert.deepEqual(S.snapshotProgress(), saved.data);
+});
 await test('unreadable data is rescued, not dropped', () => {
   reset({ 'limber.profile': '{"xp": 1' });
   assert.equal(S.readJSON('limber.profile', 'fallback'), 'fallback');
@@ -221,7 +230,16 @@ await test('regularity counts active days once and never stacks with a daily str
 
 // ---- chests come with today's bonus ----
 {
-  const { computeReward } = await import(new URL('rewards.js', root));
+  const { computeReward, todaysChests } = await import(new URL('rewards.js', root));
+  await test('daily chests: long sessions upgrade, repeats count, partial and past sessions stay separate', () => {
+    const row = (cat, secs = 300, ratio = 1, day = 'today') => ({ day, cat, secs, ratio });
+    const rows = [row('before', 1200, 1, 'yesterday'), row('before', 20, .1),
+      row('after', 1081), row('after', 1080), row('before'), row('quick')];
+    assert.deepEqual(todaysChests(rows, 'today'), [0, 1, 0, 1]);
+    rows.push(row('strength'), row('evening'), row('evening', 1081), row('quick', 1400));
+    assert.deepEqual(todaysChests(rows, 'today'), [0, 1, 1, 4]);
+    assert.deepEqual(todaysChests([row('before', 1081, .4), row('before')], 'today'), [1, 0, 0, 1]);
+  });
   const prof = () => ({ xp: 0, fibers: 0, chests: 5, fibs: [], dex: {} });
   const run = (cat, prior) => computeReward({ routine: { cat, items: [] }, holdSecs: 300, ratio: 1, skips: 0, scale: 1, priorToday: new Set(prior), firstToday: !prior.length, streak: 1, profile: prof() }, () => 0.99);
   await test('chests: the 1st new kind today opens a wooden chest, then rare, epic, legendary', async () => {
@@ -231,6 +249,8 @@ await test('regularity counts active days once and never stacks with a daily str
   await test('chests: more than 18 minutes always opens a legendary chest', async () => {
     const long = (cat, prior, secs) => computeReward({ routine: { cat, items: [] }, holdSecs: 300, ratio: 1, secs, skips: 0, scale: 1, priorToday: new Set(prior), firstToday: false, streak: 1, profile: prof() }, () => 0.99);
     const all = ['before', 'after', 'evening', 'strength'];
+    assert.equal(long('strength', all, 18 * 60).chest, false);
+    assert.equal(long('strength', all, 18 * 60 + 1).chest, true);
     for (const r of [long('before', [], 18 * 60 + 1), long('quick', [], 1200), long('strength', all, 1500)]) assert.deepEqual([r.chest, r.tier, r.ranAway], [true, 3, false]);
     assert.deepEqual([long('before', [], 18 * 60).tier, long('quick', [], 18 * 60).chest], [0, false]);
   });
@@ -253,6 +273,139 @@ await test('regularity counts active days once and never stacks with a daily str
     assert.equal(roll('before', [], 0, 2), true);
   });
 }
+
+// ---- Collections, chest history and repeat drops ----
+{
+  const { countOf, dropFibbie, keyOf, mergeFibbies, migrateProfile, recentCatches } = await import(new URL('fibbies.js', root));
+  const { applyReward, computeReward } = await import(new URL('rewards.js', root));
+  const empty = () => migrateProfile({ xp: 0, fibers: 0, chests: 0 });
+  const catchOne = (p, sp, ranAway = false) => applyReward(p, { total: 1, chest: true, fibbie: { sp }, ranAway });
+
+  await test('habitats: all forms, mixed wild catches, backups and original seeds', async () => {
+    const { FIBBIES, fibbie, rng } = await import(new URL('fibbies.js', root));
+    const { habitatSVG } = await import(new URL('habitats.js', root));
+    const { critterSVG } = await import(new URL('critter.js', root));
+    const p = empty(), random = rng(73), drops = new Set();
+    for (let i = 0; i < 800; i++) drops.add(dropFibbie(i % 4, p, random));
+    const mixed = [...drops].filter(id => id.startsWith('w_'));
+    for (const habitat of ['reef', 'jungle']) {
+      const newcomers = FIBBIES.filter(f => f.habitat === habitat && f.id !== 'zenny' && f.id !== 'bendy');
+      assert.equal(newcomers.length, 5);
+      for (const f of newcomers) {
+        assert.ok(drops.has(f.id));
+        assert.ok(mixed.some(id => fibbie(id).genome.head === f.head));
+      }
+    }
+    assert.equal(fibbie('g_hvoj').name, 'Psoawee');
+    assert.equal(fibbie('g_hvoj').habitat, 'glade');
+    assert.deepEqual(fibbie('g8').genome, fibbie('g_8').genome);
+    for (const sp of [...FIBBIES.map(f => f.id), ...mixed.slice(0, 20)]) {
+      catchOne(p, sp);
+      const { habitat } = fibbie(sp);
+      assert.doesNotMatch(habitatSVG(habitat), /undefined|NaN/);
+      for (let stage = 1; stage <= 4; stage++) {
+        const f = fibbie(sp, stage);
+        assert.equal(f.habitat, habitat);
+        assert.doesNotMatch(critterSVG(f), /undefined|NaN/);
+      }
+    }
+    reset({ 'limber.profile': JSON.stringify(p) });
+    assert.deepEqual(S.readBackupCode(S.makeBackupCode()).data, S.snapshotProgress());
+  });
+
+  await test('chests: a species with only evolved copies stays eligible through all four stages', () => {
+    for (const sp of ['hippy', 'g_8', 'shelly', 'kivi', 'w_8']) {
+      const p = empty();
+      catchOne(p, sp);
+      for (let i = 1; i < 8; i++) {
+        const reward = computeReward({ routine: { cat: 'strength' }, holdSecs: 1200, ratio: 1, secs: 1200,
+          skips: 0, scale: 1, priorToday: new Set(), firstToday: false, streak: 1, profile: p }, () => 0.2);
+        assert.equal(reward.fibbie.key, keyOf(sp, 1));
+        assert.equal(reward.isNew, false);
+        applyReward(p, reward);
+        for (let stage = 1; stage <= 3; stage++) mergeFibbies(p, keyOf(sp, stage));
+      }
+      assert.equal(countOf(p, keyOf(sp, 4)), 1);
+      assert.equal(p.fibs.length, 1);
+    }
+  });
+
+  await test('chests: repeat drops still respect tier, pair preference and the new species branch', () => {
+    const p = empty();
+    for (const sp of ['goldie', 'goldie', 'hippy', 'hippy']) catchOne(p, sp);
+    mergeFibbies(p, 'goldie@1');
+    mergeFibbies(p, 'hippy@1');
+    catchOne(p, 'quaddy');
+    assert.equal(dropFibbie(0, p, () => 0.1), 'hippy');
+    assert.equal(dropFibbie(3, p, () => 0.1), 'goldie');
+    assert.equal(dropFibbie(0, p, () => 0.4), 'quaddy');
+    const rolls = [0.5, 0, 0, 0];
+    assert.ok(!p.dex[keyOf(dropFibbie(0, p, () => rolls.shift()), 1)]);
+  });
+
+  await test('recent catches: grow to four, keep duplicates, ignore escapes, no-chest sessions and merges', () => {
+    const p = empty();
+    const keys = () => recentCatches(p).map(f => f.k);
+    assert.deepEqual(keys(), []);
+    catchOne(p, 'hippy');
+    assert.deepEqual(keys(), ['hippy@1']);
+    for (const sp of ['quaddy', 'achi', 'hippy', 'hippy']) catchOne(p, sp);
+    const expected = ['hippy@1', 'hippy@1', 'achi@1', 'quaddy@1'];
+    assert.deepEqual(keys(), expected);
+    catchOne(p, 'zenny', true);
+    applyReward(p, { total: 1, chest: false });
+    mergeFibbies(p, 'hippy@1');
+    assert.deepEqual(keys(), expected);
+    reset({ 'limber.profile': JSON.stringify(p) });
+    const backup = S.readBackupCode(S.makeBackupCode());
+    reset({});
+    S.replaceProgress(backup.data);
+    assert.deepEqual(recentCatches(S.readJSON('limber.profile')), recentCatches(p));
+  });
+
+  await test('recent catches: preserve old saves before the first merge and reject damaged backup entries', () => {
+    const p = migrateProfile({ xp: 23, fibbies: { quaddy: { count: 2 } } });
+    p.fibs.push({ k: 'g_8@1', at: 35 }, { k: 'hippy@2', at: 50 }, { k: 'calfy@1', at: 30 });
+    mergeFibbies(p, 'quaddy@1');
+    assert.deepEqual(recentCatches(p), [
+      { k: 'g_8@1', at: 35 }, { k: 'calfy@1', at: 30 }, { k: 'quaddy@1', at: 0 }, { k: 'quaddy@1', at: 0 },
+    ]);
+    for (const catches of [[null], [{ k: 'hippy@2', at: 20 }], [{ k: 'g_8@1', at: -1 }], [...p.catches, p.catches[0]]]) {
+      assert.throws(() => S.replaceProgress({ 'limber.profile': JSON.stringify({ ...p, catches }) }), /Invalid progress/);
+    }
+  });
+}
+
+await test('each locale supplies its own catch and evolution copy without English fallbacks', async () => {
+  const { FIBBIES, MAX_STAGE, fibbie } = await import(new URL('fibbies.js', root));
+  const { LANGS, setLang } = await import(new URL('i18n.js', root));
+  const { localizeContent } = await import(new URL('localize.js', root));
+  setLang('en');
+  localizeContent('en');
+  const english = FIBBIES.map(({ id }) =>
+    Array.from({ length: MAX_STAGE }, (_, i) => fibbie(id, i + 1).blurb));
+  try {
+    for (const { id } of LANGS) {
+      if (id === 'en') continue;
+      const { CONTENT, UI } = await import(new URL(`lang/${id}.js`, root));
+      setLang(id);
+      localizeContent(id);
+      FIBBIES.forEach(({ id: sp }, index) => {
+        const lines = [CONTENT.fibbies[sp]?.[1], ...(UI.evoBlurbs?.[sp] ?? [])];
+        assert.equal(lines.length, MAX_STAGE, id + ' ' + sp);
+        lines.forEach((line, i) => {
+          const label = `${id} ${sp} stage ${i + 1}`;
+          assert.ok(line?.trim(), label);
+          assert.notEqual(line, english[index][i], label);
+          assert.equal(fibbie(sp, i + 1).blurb, line, label);
+        });
+      });
+    }
+  } finally {
+    setLang('en');
+    localizeContent('en');
+  }
+});
 
 await test('each classic and generated trait has a distinct story at every stage in every language', async () => {
   const { FIBBIES, MAX_STAGE, fibbie } = await import(new URL('fibbies.js', root));

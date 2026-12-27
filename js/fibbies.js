@@ -19,26 +19,38 @@ export function rng(seed) {
 const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
 const hashStr = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 
-// ---------- The 16 original Fibbies (hand-designed genomes) ----------
+// ---------- The original Fibbies (hand-designed genomes) ----------
 const CLASSIC = { shape: 'bean', eyes: 'round', mouth: 'w', cheeks: true, pattern: 'none', head: 'none', arms: 'up' };
 export const FIBBIES = [
-  { id: 'quaddy', name: 'Quaddy', rarity: 0, hue: 150, acc: 'headband', blurb: 'Never skips quad day.' },
-  { id: 'hammy', name: 'Hammy', rarity: 0, hue: 25, acc: 'ears', blurb: 'A hamstring with hamster energy.' },
-  { id: 'calfy', name: 'Calfy', rarity: 0, hue: 60, acc: 'wristbands', blurb: 'Bouncy, springy, a little dramatic.' },
-  { id: 'glutey', name: 'Glutey', rarity: 0, hue: 0, acc: 'bow', blurb: 'Powers every step, asks for nothing.' },
-  { id: 'achi', name: 'Achi', rarity: 0, hue: 230, acc: 'wings', blurb: 'Tiny wings, mighty tendon.' },
-  { id: 'hippy', name: 'Hippy', rarity: 1, hue: 300, acc: 'flowers', blurb: 'Hip flexor, flower child.' },
-  { id: 'sprinty', name: 'Sprinty', rarity: 1, hue: 20, acc: 'bolt', blurb: 'Fast-twitch and proud of it.' },
-  { id: 'zenny', name: 'Zenny', rarity: 1, hue: 185, acc: 'leaf', blurb: 'Breathes in for four, out for eight.', eyes: 'sleepy' },
-  { id: 'snoozy', name: 'Snoozy', rarity: 1, hue: 265, acc: 'nightcap', blurb: 'Best friends with Legs Up the Wall.', eyes: 'sleepy' },
-  { id: 'bendy', name: 'Bendy', rarity: 2, hue: 95, acc: 'tall', blurb: 'Stretched so much it got taller.', shape: 'tall' },
-  { id: 'medalia', name: 'Medalia', rarity: 2, hue: 340, acc: 'medal', blurb: 'Won a medal once. Mentions it often.' },
-  { id: 'goldie', name: 'Golden Fibbie', rarity: 3, hue: 85, acc: 'crown', blurb: 'The legend. Stretches in pure gold.' },
+  { id: 'quaddy', habitat: 'glade', name: 'Quaddy', rarity: 0, hue: 150, acc: 'headband', blurb: 'Never skips quad day.' },
+  { id: 'hammy', habitat: 'glade', name: 'Hammy', rarity: 0, hue: 25, acc: 'ears', blurb: 'A hamstring with hamster energy.' },
+  { id: 'calfy', habitat: 'alps', name: 'Calfy', rarity: 0, hue: 60, acc: 'wristbands', blurb: 'Bouncy, springy, a little dramatic.' },
+  { id: 'glutey', habitat: 'savanna', name: 'Glutey', rarity: 0, hue: 0, acc: 'bow', blurb: 'Powers every step, asks for nothing.' },
+  { id: 'achi', habitat: 'alps', name: 'Achi', rarity: 0, hue: 230, acc: 'wings', blurb: 'Tiny wings, mighty tendon.' },
+  { id: 'hippy', habitat: 'glade', name: 'Hippy', rarity: 1, hue: 300, acc: 'flowers', blurb: 'Hip flexor, flower child.' },
+  { id: 'sprinty', habitat: 'savanna', name: 'Sprinty', rarity: 1, hue: 20, acc: 'bolt', blurb: 'Fast-twitch and proud of it.' },
+  { id: 'zenny', habitat: 'jungle', name: 'Zenny', rarity: 1, hue: 185, acc: 'leaf', blurb: 'Breathes in for four, out for eight.', eyes: 'sleepy' },
+  { id: 'snoozy', habitat: 'moon', name: 'Snoozy', rarity: 1, hue: 265, acc: 'nightcap', blurb: 'Best friends with Legs Up the Wall.', eyes: 'sleepy' },
+  { id: 'bendy', habitat: 'jungle', name: 'Bendy', rarity: 2, hue: 95, acc: 'tall', blurb: 'Stretched so much it got taller.', shape: 'tall' },
+  { id: 'medalia', habitat: 'alps', name: 'Medalia', rarity: 2, hue: 340, acc: 'medal', blurb: 'Won a medal once. Mentions it often.' },
+  { id: 'goldie', habitat: 'savanna', name: 'Golden Fibbie', rarity: 3, hue: 85, acc: 'crown', blurb: 'The legend. Stretches in pure gold.' },
   // Christmas
-  { id: 'jingly', name: 'Jingly', rarity: 0, hue: 150, acc: 'elfhat', head: 'pointy', blurb: 'Jingles a little with every stretch.' },
-  { id: 'flurry', name: 'Flurry', rarity: 1, hue: 230, acc: 'snowman', body: '#f4f8ff', dark: '#b8c6dc', blurb: 'Stays cool through every cooldown.' },
-  { id: 'prancy', name: 'Prancy', rarity: 2, hue: 55, acc: 'rosynose', head: 'antlers', body: 'oklch(0.76 0.08 60)', dark: 'oklch(0.58 0.09 55)', blurb: 'Prances through every warm-up.' },
-  { id: 'santy', name: 'Santy', rarity: 3, hue: 20, acc: 'santa', blurb: 'Checks the stretch list twice.' },
+  { id: 'jingly', habitat: 'snow', name: 'Jingly', rarity: 0, hue: 150, acc: 'elfhat', head: 'pointy', blurb: 'Jingles a little with every stretch.' },
+  { id: 'flurry', habitat: 'snow', name: 'Flurry', rarity: 1, hue: 230, acc: 'snowman', body: '#f4f8ff', dark: '#b8c6dc', blurb: 'Stays cool through every cooldown.' },
+  { id: 'prancy', habitat: 'snow', name: 'Prancy', rarity: 2, hue: 55, acc: 'rosynose', head: 'antlers', body: 'oklch(0.76 0.08 60)', dark: 'oklch(0.58 0.09 55)', blurb: 'Prances through every warm-up.' },
+  { id: 'santy', habitat: 'snow', name: 'Santy', rarity: 3, hue: 20, acc: 'santa', blurb: 'Checks the stretch list twice.' },
+  // Coral reef
+  { id: 'shelly', habitat: 'reef', name: 'Shelly', rarity: 0, hue: 165, head: 'shell', shape: 'round', arms: 'out', pattern: 'belly', mouth: 'smile', blurb: 'Shelly grows a garden on her shell.' },
+  { id: 'finlo', habitat: 'reef', name: 'Finlo', rarity: 0, hue: 232, head: 'fin', shape: 'wide', eyes: 'wink', mouth: 'fang', pattern: 'stripes', blurb: 'Races the waves to shore.' },
+  { id: 'octi', habitat: 'reef', name: 'Octi', rarity: 1, hue: 310, head: 'octopus', eyes: 'big', arms: 'wave', pattern: 'spots', mouth: 'open', blurb: 'Stretches two arms at a time. Six to go.' },
+  { id: 'coralie', habitat: 'reef', name: 'Coralie', rarity: 2, hue: 20, head: 'coral', arms: 'out', shape: 'pear', eyes: 'sparkle', pattern: 'freckles', blurb: 'Hums the little corals to sleep.' },
+  { id: 'lumi', habitat: 'reef', name: 'Lumi', rarity: 3, hue: 260, head: 'lantern', shape: 'round', eyes: 'big', mouth: 'smile', pattern: 'heart', blurb: 'Keeps a little light on in the deep.' },
+  // Jungle
+  { id: 'moki', habitat: 'jungle', name: 'Moki', rarity: 0, hue: 57, head: 'monkey', arms: 'wave', eyes: 'wink', mouth: 'tongue', pattern: 'belly', blurb: 'Every vine is a pull-up bar.' },
+  { id: 'kivi', habitat: 'jungle', name: 'Kivi', rarity: 0, hue: 124, head: 'frog', shape: 'wide', mouth: 'smile', pattern: 'spots', arms: 'out', blurb: 'Hops from leaf to leaf.' },
+  { id: 'tigris', habitat: 'jungle', name: 'Tigris', rarity: 1, hue: 65, head: 'tiger', shape: 'round', mouth: 'cat', pattern: 'stripes', blurb: 'Hears a rustle. Time to pounce!' },
+  { id: 'piko', habitat: 'jungle', name: 'Piko', rarity: 2, hue: 28, head: 'plumes', eyes: 'sparkle', pattern: 'belly', acc: 'wings', mouth: 'open', blurb: 'Two whistles mean it’s time to warm up.' },
+  { id: 'chroma', habitat: 'jungle', name: 'Chroma', rarity: 3, hue: 177, head: 'chameleon', eyes: 'big', arms: 'wave', pattern: 'patch', blurb: 'Borrows colors from orchids.' },
 ];
 const classicById = (id) => FIBBIES.find((f) => f.id === id);
 
@@ -67,6 +79,21 @@ export function rarityOf(seed) {
   return x < 0.55 ? 0 : x < 0.83 ? 1 : x < 0.96 ? 2 : 3;
 }
 
+// Keep the original g_ sequence intact, including favourite moves and appearance.
+// Wild habitat mixes use their own key space and a fixed trait order.
+const WILD_TRAITS = ['shell', 'fin', 'octopus', 'coral', 'lantern', 'monkey', 'frog', 'tiger', 'plumes', 'chameleon'];
+
+function wildHabitat(g) {
+  if (g.head === 'bunny') return 'glade';
+  if (g.acc === 'scarf') return 'snow';
+  if (g.head === 'horns' || g.acc === 'bolt') return 'alps';
+  if (g.head === 'sprout' || g.head === 'tuft') return 'jungle';
+  if (g.eyes === 'sleepy' || g.head.startsWith('antenna')) return 'moon';
+  if (g.shape === 'drop' || (g.hue >= 185 && g.hue < 230)) return 'reef';
+  if (g.pattern === 'stripes' || g.pattern === 'spots') return 'savanna';
+  return 'glade';
+}
+
 function genomeFromSeed(seed) {
   const r = rng(seed);
   const hue = Math.floor(r() * 360);
@@ -88,21 +115,32 @@ function genomeFromSeed(seed) {
   };
 }
 
-/** Species info. sp is a classic id ('quaddy') or 'g' + base-36 seed. */
+/** Species info. sp is a classic id ('quaddy') or a base-36 seed (g_, legacy g, w_). */
 export function speciesOf(sp) {
   const c = classicById(sp);
   if (c) {
     const r = rng(hashStr(sp));
     return {
-      sp, classic: true, rarity: c.rarity,
+      sp, classic: true, rarity: c.rarity, habitat: c.habitat,
       genome: {
-        ...CLASSIC, hue: c.hue, hue2: (c.hue + 180) % 360, acc: c.acc, eyes: c.eyes || 'round', shape: c.shape || 'bean', wings: pick(r, WINGS), name: c.name,
+        ...CLASSIC, hue: c.hue, hue2: (c.hue + 180) % 360, acc: c.acc || 'none',
+        arms: c.arms || CLASSIC.arms, mouth: c.mouth || CLASSIC.mouth, pattern: c.pattern || CLASSIC.pattern,
+        eyes: c.eyes || 'round', shape: c.shape || 'bean', wings: pick(r, WINGS), name: c.name,
         ...(c.head && { head: c.head }), ...(c.body && { body: c.body, dark: c.dark }),
       },
     };
   }
-  const seed = parseInt(sp.replace(/^g_?/, ''), 36) >>> 0;
-  return { sp, classic: false, rarity: rarityOf(seed), genome: genomeFromSeed(seed) };
+  const mixed = sp.startsWith('w_');
+  const seed = parseInt(sp.replace(/^(?:g_?|w_)/, ''), 36) >>> 0;
+  const genome = genomeFromSeed(seed);
+  let habitat = wildHabitat(genome);
+  if (mixed) {
+    const trait = seed % WILD_TRAITS.length;
+    genome.head = WILD_TRAITS[trait];
+    habitat = trait < 5 ? 'reef' : 'jungle';
+    if (['headband', 'bow'].includes(genome.acc) || (genome.head === 'frog' && genome.acc === 'glasses')) genome.acc = 'none';
+  }
+  return { sp, classic: false, rarity: rarityOf(seed), genome, habitat };
 }
 export const seedToSp = (seed) => `g_${(seed >>> 0).toString(36)}`;
 export const keyOf = (sp, stage) => `${sp}@${stage}`;
@@ -132,7 +170,7 @@ export function fibbie(sp, stage = 1) {
     quirk: evolved ?? t('quirks')[g.quirk],
   });
   return {
-    key: keyOf(sp, stage), sp, stage, name, blurb, genome: g, classic: s.classic,
+    key: keyOf(sp, stage), sp, stage, name, blurb, genome: g, classic: s.classic, habitat: s.habitat,
     rarity: s.rarity, // species rarity (for drops and the rarity chip)
     glow: Math.min(3, s.rarity + stage - 1), // visual sparkle level
   };
@@ -140,6 +178,15 @@ export function fibbie(sp, stage = 1) {
 
 // ---------- Collection ----------
 // profile.fibs: [{ u: uid, k: 'sp@stage', at }]. profile.dex: { 'sp@stage': firstSeenMs }.
+// Inventory changes on a merge. Keep the four latest successful catches separately.
+export const CATCH_LIMIT = 4;
+export function recentCatches(p) {
+  if (Array.isArray(p.catches)) return p.catches.slice(0, CATCH_LIMIT);
+  // Old saves only have timestamps for surviving copies. Prefer later entries on a tie.
+  return p.fibs.filter(f => parseKey(f.k).stage === 1).reverse()
+    .sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, CATCH_LIMIT)
+    .map(({ k, at }) => ({ k, at: at || 0 }));
+}
 
 export function migrateProfile(p) {
   // Old saves (and any old cached app version that ran once) keep { id: { count } } in p.fibbies.
@@ -189,9 +236,11 @@ function better(p, key) {
 }
 
 export function addFibbie(p, key) {
-  p.fibs.push({ u: uid(), k: key, at: Date.now() });
+  const at = Date.now();
+  if (parseKey(key).stage === 1) p.catches = [{ k: key, at }, ...recentCatches(p)].slice(0, CATCH_LIMIT);
+  p.fibs.push({ u: uid(), k: key, at });
   const isNew = !p.dex[key];
-  if (isNew) p.dex[key] = Date.now();
+  if (isNew) p.dex[key] = at;
   if (better(p, key)) p.buddy = key;
   return isNew;
 }
@@ -200,6 +249,7 @@ export function addFibbie(p, key) {
 export function mergeFibbies(p, key) {
   const { sp, stage } = parseKey(key);
   if (stage >= MAX_STAGE || countOf(p, key) < 2) return null;
+  if (!Array.isArray(p.catches)) p.catches = recentCatches(p);
   let removed = 0;
   p.fibs = p.fibs.filter((f) => !(f.k === key && removed < 2 && ++removed));
   const next = keyOf(sp, stage + 1);
@@ -217,7 +267,8 @@ export function dropFibbie(tier, p, rand = Math.random) {
   const counts = new Map();
   for (const f of p.fibs) {
     const { sp, stage } = parseKey(f.k);
-    if (stage === 1) counts.set(sp, (counts.get(sp) || 0) + 1);
+    // Evolved species still need fresh base copies. Only base copies affect pair weighting.
+    counts.set(sp, (counts.get(sp) || 0) + (stage === 1 ? 1 : 0));
   }
   const singles = [...counts].filter(([sp]) => speciesOf(sp).rarity <= Math.max(1, tier));
   if (p.chests > 0 && singles.length && rand() < 0.5) {
@@ -235,9 +286,11 @@ export function dropFibbie(tier, p, rand = Math.random) {
   // The originals are still out there to find.
   const classics = FIBBIES.filter((f) => f.rarity === want && !p.dex[keyOf(f.id, 1)]);
   if (classics.length && rand() < 0.35) return pick(rand, classics).id;
+  const mixed = rand() < 0.35;
+  const wildKey = seed => mixed ? 'w_' + seed.toString(36) : seedToSp(seed);
   for (let i = 0; i < 2000; i++) {
     const seed = Math.floor(rand() * 4294967296) >>> 0;
-    if (rarityOf(seed) === want && !p.dex[keyOf(seedToSp(seed), 1)]) return seedToSp(seed);
+    if (rarityOf(seed) === want && !p.dex[keyOf(wildKey(seed), 1)]) return wildKey(seed);
   }
-  return seedToSp(Math.floor(rand() * 4294967296));
+  return wildKey(Math.floor(rand() * 4294967296));
 }

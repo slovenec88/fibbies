@@ -216,9 +216,9 @@ h1, h2, h3, p { margin: 0; }
 :is(.col-item, .al-cell) .critter { transition: scale .15s ease-out; }
 :is(.icon-btn, .btn, .fab-ext, .qs, .move-row, .play-btn):active .ms,
 :is(button.col-item, button.al-cell):active .critter { scale: .88; }
-:is(.icon-btn.big, .fab-ext, .qs-play, .mr-thumb) { transition: border-radius .2s cubic-bezier(.2,0,0,1); }
+:is(.icon-btn.big, .fab-ext, .qs .quick-play, .mr-thumb) { transition: border-radius .2s cubic-bezier(.2,0,0,1); }
 .icon-btn.big:active, .fab-ext:active { border-radius: 32px; }
-.qs:active .qs-play, .move-row:active .mr-thumb { border-radius: 50%; }
+.qs:active .quick-play, .move-row:active .mr-thumb { border-radius: 50%; }
 
 /* ========= Chips ========= */
 .chips {
@@ -737,19 +737,8 @@ html:has(dialog[open]) { overflow: hidden; }
 
 
 /* ========= Home: progress, quests, collection ========= */
-.progress-card { background: var(--surface-container-low); border-radius: 28px; padding: 14px; margin: 8px 0 12px; }
-.pc-top { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; }
-.pc-head { display: flex; align-items: center; justify-content: space-between; height: 32px; margin: -4px -8px 2px 0; }
-.pc-head b { font-size: 17px; font-weight: 700; }
-.pc-line { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 8px; flex-wrap: wrap; }
-.pc-line b { font-size: 17px; font-weight: 700; }
-.pc-line small { color: var(--on-surface-variant); font-size: 12px; font-weight: 600; }
 .pc-bar { height: 10px; border-radius: 5px; background: var(--surface-container-highest); overflow: hidden; margin-top: 6px; }
 .pc-bar i { display: block; height: 100%; border-radius: 5px; background: var(--primary); }
-.pc-head b { margin-right: auto; }
-.pc-streak { display: inline-flex; align-items: center; gap: 2px; height: 26px; padding: 0 9px 0 6px; margin-right: 4px; border-radius: 13px;
-  font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; background: var(--tertiary-container); color: var(--on-tertiary-container); }
-.pc-streak .ms { font-size: 18px; }
 /* Your Fibbie (js/pal.js): the logo come alive. It sways and breathes like the knot did, waves its arms,
    blinks, smiles, and stretches when tapped. Parts move around their own boxes (fill-box). */
 .pal-wrap { position: relative; justify-self: center; width: 64px; height: 64px; }
@@ -792,104 +781,141 @@ html:has(dialog[open]) { overflow: hidden; }
 .pal-note.show { opacity: 1; transform: translateY(-50%); }
 .pal-note b { display: block; font-size: 14px; font-weight: 700; line-height: 1.3; }
 .pal-note small { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 600; opacity: .75; }
-/* Today's bonus: one tile per kind of routine, lighting up through the day (no words, no numbers) */
-.quests { position: relative; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
-.quest {
-  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 16px;
-  background: var(--surface-container); color: var(--on-surface-variant); font-size: 11.5px; font-weight: 600; text-align: center; line-height: 1.2;
-  min-width: 0; overflow-wrap: anywhere; font-family: inherit; border: 0; cursor: pointer; position: relative; overflow: hidden;
-}
-.quest .ms { font-size: 22px; }
-.quest.done { background: var(--primary); color: var(--on-primary); position: relative; overflow: hidden; isolation: isolate; }
-/* The day builds up. Only transform and opacity move (graphics chip, no repaints).
-   2nd: a cool gradient, a soft glow and a shine that already sweeps by every few seconds. */
-.quest.lv2 { background: linear-gradient(140deg, var(--primary) 10%, var(--tertiary)); color: var(--on-primary);
-  box-shadow: 0 0 0 1px color-mix(in oklch, var(--tertiary) 55%, transparent) inset, 0 2px 10px color-mix(in oklch, var(--tertiary) 35%, transparent); }
-/* 3rd and 4th: gold, the same in light and dark, so it reads as a prize on any background */
-.quest.lv3, .quest.lv4 { background: linear-gradient(140deg, #ffe7a0 0%, #ffc940 50%, #ffa14a 100%); color: #3a2400;
-  box-shadow: 0 0 0 1px rgba(255,190,70,.7) inset, 0 2px 12px rgba(255,170,40,.4); }
-/* 4th: deeper, hotter gold with a pink edge and a glow that pulses out around it */
-.quest.lv4 { background: linear-gradient(140deg, #fff1b8 0%, #ffc531 40%, #ff8a3d 75%, #ff5fa2 100%); color: #3a1800;
-  overflow: visible; box-shadow: 0 0 0 1.5px rgba(255,220,120,.95) inset; }
-.quest.lv4 > span:not(.ripple-wave) { position: relative; z-index: 1; }
-.quest.lv4 .ripple-wave { display: none; } /* its aura spills out of the tile, so a ripple would too */
-.quest.lv2::after, .quest.lv3::after { /* the shine */
-  content: ''; position: absolute; inset: -20% auto -20% 0; width: 45%; z-index: -1; pointer-events: none;
-  background: linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent);
-  transform: translateX(-130%); animation: q-shine 3.8s ease-in-out .6s infinite;
-}
-.quest.lv3::after { animation-duration: 2.8s; background: linear-gradient(100deg, transparent, rgba(255,250,220,.75), transparent); }
-@keyframes q-shine { 0% { transform: translateX(-130%); } 40%, 100% { transform: translateX(330%); } }
-.quest.lv3::before { /* breathing halo */
-  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
-  background: radial-gradient(120% 90% at 50% 35%, rgba(255,240,180,.55), transparent 70%);
-  animation: q-halo 2.6s ease-in-out infinite;
-}
-@keyframes q-halo { 0%, 100% { opacity: .25; } 50% { opacity: .9; } }
-.quest.lv4::before { /* the warm aura spilling out around the tile */
-  content: ''; position: absolute; inset: -6px; z-index: -1; pointer-events: none; border-radius: 22px;
-  background: radial-gradient(closest-side, rgba(255,200,80,.75), rgba(255,95,162,.35) 70%, transparent);
-  filter: blur(6px); animation: q-aura 1.8s ease-in-out infinite;
-}
-@keyframes q-aura { 0%, 100% { opacity: .35; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
-.quest.lv4::after { /* its own shine, clipped to the tile */
-  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
-  background: linear-gradient(100deg, transparent 30%, rgba(255,255,240,.8) 50%, transparent 70%) no-repeat;
-  background-size: 250% 100%; animation: q-shine4 2.2s ease-in-out infinite;
-}
-@keyframes q-shine4 { 0% { background-position: 150% 0; } 55%, 100% { background-position: -60% 0; } }
-.q-spark {
-  position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fff8d6; pointer-events: none; z-index: 2;
-  box-shadow: 0 0 6px 1px rgba(255,236,160,.9); opacity: 0; animation: q-twinkle 2.8s ease-in-out infinite;
-}
-.q-spark:nth-of-type(1) { left: 16%; top: 22%; }
-.q-spark:nth-of-type(2) { right: 14%; top: 34%; animation-delay: .9s; }
-.q-spark:nth-of-type(3) { left: 58%; bottom: 14%; animation-delay: 1.8s; }
-.q-spark:nth-of-type(4) { left: 8%; bottom: 30%; animation-delay: .45s; }
-.q-spark:nth-of-type(5) { right: 30%; top: 8%; animation-delay: 1.35s; }
-.quest.lv4 .q-spark { animation-duration: 2s; }
-@keyframes q-twinkle { 0%, 100% { opacity: 0; transform: scale(.3); } 45% { opacity: 1; transform: scale(1); } 60% { opacity: 0; transform: scale(.5); } }
-/* sparks thrown out when a tile lights up */
-.bonus-spark {
-  position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; pointer-events: none; z-index: 3;
-  background: var(--tertiary); opacity: 0; animation: bonus-spark .9s ease-out both;
-}
-.bonus-spark.gold { background: #ffd34d; box-shadow: 0 0 6px rgba(255,200,60,.9); }
-@keyframes bonus-spark {
-  0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(1); }
-  100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d, 34px)) scale(.3); }
-}
-
-/* Quick starts: one tap starts the Top routine of each kind */
 .quick-starts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
-.qs { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; min-height: 104px; padding: 12px 12px 10px 14px;
-  border-radius: 24px; text-align: left; background: var(--primary-container); color: var(--on-primary-container); }
-.qs-text { position: relative; z-index: 1; }
-.qs-text b { display: block; font-size: 16px; font-weight: 650; line-height: 1.15; overflow-wrap: anywhere; }
-.qs-text small { display: block; margin-top: 2px; font-size: 13px; opacity: .8; }
-.qs-play { position: relative; z-index: 1; margin-top: auto; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center;
-  background: var(--primary); color: var(--on-primary); }
-.qs-play .ms { font-size: 22px; }
-.qs-fig { position: absolute; right: -4px; bottom: -6px; width: 48%; max-width: 100px; opacity: .95; }
-.qs-fig .fig { display: block; width: 100%; height: auto; }
+.home-head,.home-title,.score,.home-head #stats,.home-link,.repeat,.copy>b,.mine-row,.mine-link,.heart { display: flex; align-items: center }
+.home-head { gap: 10px; min-height: 72px; margin-bottom: 10px }
+.home-head .pal-wrap { flex: none }
+.home-head strong { font-size: 25px; letter-spacing: -1px; font-weight: 650 }
+.home-head #stats { margin-left: auto; font-size: 14px; font-weight: 600; gap: 3px }
+#stats .ms { color: #e06a26; font-size: 20px }
+.lvtag { margin-left: 7px; color: var(--on-surface-variant) }
+#prize { position: relative; display: flex; width: 100%; isolation: isolate; border-radius: 28px; align-items: center; text-align: left; background: #b8f1db; color: #123e31; min-height: 132px }
+.copy { display: grid; gap: 3px; width: 55%; z-index: 2; padding: 16px 0 16px 18px; font-size: 14px; line-height: 1.28 }
+.copy strong { font-size: 22px; letter-spacing: -.6px; line-height: 1.1 }
+.copy>b { font-weight: 600; gap: 2px; margin-top: 8px; color: #075b46; font-size: 14px }
+.copy .ms,.home-link .ms { font-size: 18px }
+.world { position: absolute; right: 2%; top: 0; width: min(46%, 194px); height: 100%; isolation: isolate }
+.world .box,.world .pet { position: absolute; width: 55%; bottom: 16%; right: 2%; transform-origin: bottom }
+.world svg { width: 100%; display: block; overflow: visible }
+.world .pet { left: -2%; bottom: 12%; animation: bob 3s ease-in-out infinite; width: 55%; z-index: 1 }
+.land { position: absolute; inset: 0; overflow: hidden }
+.land:before,.land:after { content: ''; position: absolute; right: -12%; bottom: -59%; width: 86%; height: 99%; background: #83dfbe; transform: rotate(-9deg); border-radius: 50% }
+.land:after { right: -16%; width: 62%; bottom: -67%; transform: rotate(12deg); background: #5fcfa9 }
+.world:before { content: ''; position: absolute; bottom: 15%; left: 10%; width: 80%; height: 9%; background: #07574127; border-radius: 50%; filter: blur(2px) }
+.world .box { animation: tiltBox 5s ease-in-out infinite }
+@keyframes tiltBox { 0%,74%,100% { transform: none }
+81% { transform: rotate(5deg) }
+88% { transform: rotate(-4deg) }
+ }
+#prize:active .chest-lid,.allDone .chest-lid { transform: translate(-3px,-20px) rotate(-12deg) }
+.allDone .chest-glow { opacity: 1 }
+.tw { display: block; position: absolute; width: var(--w); height: var(--w); background: #fff; clip-path: polygon(50% 0,62% 36%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,36% 36%); animation: glint 3.2s ease-in-out infinite; pointer-events: none }
+@keyframes glint { 0%,90%,100% { opacity: .12; transform: rotate(0) scale(.5) }
+40% { opacity: 1; transform: rotate(75deg) scale(1.15) }
+ }
+.home-title { justify-content: space-between; margin: 16px 3px 8px; min-height: 32px }
+.home-title h2 { font-size: 21px; font-weight: 620; letter-spacing: -.45px }
+.home-link,.score { color: var(--primary); font-size: 14px; gap: 3px; font-weight: 600 }
+.score { font-variant-numeric: tabular-nums }
+.mission { position: relative; text-align: left; border-radius: 24px; min-height: 112px; padding: 12px 14px; isolation: isolate; color: var(--ink); background: var(--base); display: flex; flex-direction: column; transition: transform .18s, border-radius .22s }
+.mission.qs:active { transform: scale(.97); border-radius: 18px }
+.c0 { --base: #ffceb1; --ink: #58210b; --deep: #ab410e }
+.c1 { --base: #f3e5a5; --ink: #453107; --deep: #795d07 }
+.c2 { --base: #aff1d5; --ink: #063d2c; --deep: #006448 }
+.c3 { --base: #dfd7ff; --ink: #342663; --deep: #5c47ab }
+.mission-title,.mission small,.quick-play,.tick { position: relative; z-index: 2 }
+.mission-title { font-size: 16px; line-height: 1.2; font-weight: 650; letter-spacing: -.15px }
+.mission small { font-size: 14px; margin-top: 2px; font-weight: 550 }
+.quick-play,.tick { display: grid; place-items: center }
+.quick-play { background: var(--deep); color: #fff; border-radius: 14px; width: 34px; height: 34px; margin-top: auto; font-size: 23px }
+.quick-fig { position: absolute; right: 3%; bottom: -3px; width: 48%; max-width: 96px; color: var(--deep) }
+.quick-fig svg { width: 100%; display: block; --primary: var(--deep) }
+.tick { position: absolute; top: 9px; right: 10px; border-radius: 50%; color: var(--deep); background: white; font-size: 25px; width: 24px; height: 24px }
+.mine-row { gap: 8px; margin-bottom: 6px; background: var(--surface-container-low); border-radius: 20px; padding: 8px 10px 8px 8px }
+.mine-link { gap: 10px; text-align: left; flex: 1; min-width: 0; font-size: 15px; line-height: 1.18 }
+.mine-link b { font-weight: 600 }
+.mine-link small { display: block; margin-top: 4px; color: var(--on-surface-variant); font-size: 13px }
+.mine-fig { width: 50px; height: 50px; padding: 4px; border-radius: 15px; background: var(--primary-container); flex: none }
+.mine-fig svg { width: 100% }
+.heart { width: 44px; height: 44px; justify-content: center }
+.repeat { gap: 4px; background: var(--primary); color: var(--on-primary); border-radius: 30px; font-weight: 600; font-size: 13px; padding: 12px }
+.repeat .ms { font-size: 18px }
+#pickFav { padding: 10px 5px }
+.daily-chests { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; list-style: none; padding: 0; margin: 18px 0 22px }
+.daily-chests li { position: relative; display: flex; flex-direction: column; align-items: center; padding: 14px 2px 10px; text-align: center; font-size: clamp(12px,3vw,14px); font-weight: 600; line-height: 1.15; border-radius: 18px; overflow-wrap: anywhere }
+.daily-chests li > span:not(.ms) { text-wrap: balance }
+.daily-art { position: relative; width: min(100%,92px); margin-bottom: 5px }
+.daily-art svg { display: block; position: relative; width: 100%; overflow: visible }
+.daily-art canvas { position: absolute; width: 130%; left: -15%; bottom: -7%; pointer-events: none }
+@media (prefers-reduced-motion: reduce) { .daily-art canvas { display: none } }
+.daily-chests [aria-current] { background: var(--primary-container); color: var(--on-primary-container) }
+.daily-chests .earned .chest-lid { transform: translate(-2px,-18px) rotate(-12deg) }
+.daily-chests .earned .chest-glow { opacity: 1 }
+.daily-chests .ms { position: absolute; right: 0; top: -5px; background: var(--on-primary); border-radius: 50%; color: var(--primary); font-size: 23px }
+.daily-chests b { position: absolute; right: 1px; top: -4px; background: var(--primary); color: var(--on-primary); border-radius: 16px; padding: 4px 7px; font-size: 13px }
+.daily-bonus { display: flex; justify-content: space-between; align-items: center; font-size: 18px; gap: 8px }
+.daily-bonus b { color: var(--primary); font-size: 22px }
+.daily-extra { color: var(--on-surface-variant); border-top: 1px solid var(--outline-variant); padding-top: 14px }
+@media (prefers-reduced-motion:no-preference) {
+  .daily-chests .earned .chest-lid { animation: lid-hop 4.8s ease-in-out infinite }
+  .daily-chests .earned:nth-child(2) .chest-lid { animation-delay: .36s }
+  .daily-chests .earned:nth-child(3) .chest-lid { animation-delay: .72s }
+  .daily-chests .earned:nth-child(4) .chest-lid { animation-delay: 1.08s }
+  @keyframes lid-hop {
+    9% { transform: translate(-2px,-14px) rotate(-10deg) }
+    16% { transform: translate(-3px,-25px) rotate(-15deg) }
+    24%,100% { transform: translate(-2px,-18px) rotate(-12deg) }
+  }
+  .daily-chests li { animation: chest-in .32s cubic-bezier(.2,.8,.2,1) both }
+  .daily-chests li:nth-child(2) { animation-delay: 50ms }
+  .daily-chests li:nth-child(3) { animation-delay: 100ms }
+  .daily-chests li:nth-child(4) { animation-delay: 150ms }
+  @keyframes chest-in { from { opacity: 0; transform: translateY(9px) scale(.93) } }
+}
+@media(min-width: 520px) { .world { right: 6% } }
+@media(max-width: 355px) { .home-head { gap: 5px }
+.home-head :is(.pal,.pal-wrap) { width: 54px; height: 54px }
+.home-head strong { font-size: 21px }
+.lvtag { font-size: 12px }
+.mission { padding: 12px 10px; min-height: 106px }
+.mission-title { font-size: 14px }
+.copy strong { font-size: 19px }
+.copy { font-size: 13px; padding-left: 13px }
+.tick { right: 7px }
+.repeat { padding: 10px 8px }
+#sheet-home { padding-inline: 16px }
+.daily-chests { margin-inline: -6px; gap: 2px }
+.daily-chests li { padding-inline: 0 }
+ }
+@media(prefers-color-scheme: dark) { #prize { background: #154c40; color: #e3fff3 }
+.land { opacity: .4 }
+.copy>b { color: #98f8cf }
+.mission { filter: brightness(.88) }
+ }
+
+.quick-fig svg { --fig-near: var(--deep); --fig-far: color-mix(in srgb,var(--deep) 56%,var(--base)) }
+.mission { overflow: hidden; align-items: flex-start }
+.mission canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.mission[data-rank="0"],.mission[data-rank="0"]:active { transition: none; animation: none; transform: none; border-radius: 24px }
+.mission .tick { color: #006448; box-shadow: 0 1px 5px #204b3420 }
+.mission-title { max-width: calc(100% - 25px); overflow-wrap: anywhere }
+.quick-fig { pointer-events: none }
+#sheet-home p { margin-block: 12px }
+.heart[aria-pressed=true] { color: #d54773 }
+.heart .ms { transition: transform .18s ease-out }
+.heart[aria-pressed=true] .ms { transform: scale(1.13) }
+.home-head #stats { min-height: 44px }
+.home-link { min-height: 40px }
+.copy,.mine-link { overflow-wrap: anywhere }
+#pin-detail { margin-inline-start: auto }
+.favorite-error { color: var(--error) }
+@media (prefers-reduced-motion: reduce) { .world,.world *, .heart .ms, .mission,.mission * { animation: none!important; transition: none!important }
+ }
+
 .collection { margin: 26px 0 0; }
 .col-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 4px 8px; }
 .col-head h2 { font-size: 18px; font-weight: 600; }
 .col-head small { color: var(--on-surface-variant); font-weight: 700; }
-.col-row { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; }
-.col-item { flex: none; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 700; color: var(--on-surface-variant); }
-.col-item .critter { width: 68px; height: 68px; }
-.col-item.owned .critter { animation: bob 2.4s ease-in-out infinite; }
-/* Now and then one Fibbie friend (picked by js/app.js, never two at once) rolls a flat 360 with a little hop. */
-/* The roll lives on its own wrapper (kept on its own layer), so it never touches the bobbing. */
-.col-spin { display: grid; will-change: transform; } /* grid: no inline gap under the critter */
-.col-spin.twirl { animation: col-twirl .8s ease-in-out; }
-@keyframes col-twirl {
-  0% { rotate: 0turn; translate: 0 0; }
-  50% { translate: 0 -5px; }
-  100% { rotate: 1turn; translate: 0 0; }
-}
-.col-item .lv { font-size: 10px; padding: 1px 6px; border-radius: 6px; background: var(--secondary-container); color: var(--on-secondary-container); }
 
 @media (max-height: 720px) {
   .rw-chest { width: min(42vw, 160px); margin-top: 26px; }
@@ -1041,23 +1067,12 @@ html.native, html.native body { overscroll-behavior: none; }
 /* ---------- Procedural Fibbies: collection, stars, details sheet, merging ---------- */
 .stars { color: #f4a100; font-size: 12px; letter-spacing: 1px; line-height: 1; white-space: nowrap; }
 .stars i { font-style: normal; opacity: .22; }
-.col-item { position: relative; }
-.col-name { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.col-count { position: absolute; top: 0; right: 2px; z-index: 1; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 8px; background: var(--primary); color: var(--on-primary); }
-.col-item.can-merge .critter { border-radius: 50%; animation: bob 2.4s ease-in-out infinite; }
-/* Ready to merge: a tonal circle with a primary ring behind the Fibbie (no neon glow) */
-.col-item.can-merge .critter { background: var(--primary-container); box-shadow: 0 0 0 2px var(--primary); }
 .col-empty { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; color: var(--on-surface-variant); font-size: 13px; line-height: 1.4; }
 .col-empty .critter { width: 56px; height: 56px; flex: none; }
 .critter.sil { filter: brightness(0) opacity(.3); }
 @media (prefers-color-scheme: dark) { .critter.sil { filter: brightness(0) invert(1) opacity(.3); } }
 
 .fib-sheet #fib-body { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.fs-stage { position: relative; width: 100%; height: 190px; display: grid; place-items: center; border-radius: 28px; overflow: hidden;
-  background: radial-gradient(circle at 50% 60%, var(--primary-container), transparent 70%); }
-.fs-stage[data-glow="2"] { background: radial-gradient(circle at 50% 60%, #b388ff66, transparent 70%); }
-.fs-stage[data-glow="3"] { background: radial-gradient(circle at 50% 60%, #ffd60a77, transparent 70%); }
-.fs-critter .critter { width: 170px; height: 170px; display: block; animation: bob 2s ease-in-out infinite; }
 .fs-critter.born .critter { animation: born .8s cubic-bezier(.3,1.7,.5,1) both, bob 2s ease-in-out .8s infinite; }
 /* Now and then the Fibbie in the sheet crouches, leaps with a 360 flip and lands with a squash.
    It runs on the wrapper, so the critter's own bobbing is never restarted. */
@@ -1082,11 +1097,6 @@ html.native, html.native body { overscroll-behavior: none; }
 .rar-chip[data-r="2"] { background: #9b6bf2; color: #fff; }
 .rar-chip[data-r="3"] { background: #ffd60a; color: #2b2233; }
 .fs-blurb { color: var(--on-surface-variant); margin-top: 10px; font-size: 14px; line-height: 1.45; max-width: 34ch; }
-.fs-evo { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; padding: 8px 16px; border-radius: 20px; background: var(--surface-container-high); }
-.fs-evo > .ms { color: var(--on-surface-variant); }
-.fs-mini { display: flex; flex-direction: column; align-items: center; font-size: 12px; font-weight: 700; }
-.fs-mini .critter { width: 64px; height: 64px; }
-.fs-owned { margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--on-surface-variant); }
 .fs-merge { width: 100%; height: 52px; margin-top: 12px; }
 .fs-max { margin-top: 12px; display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #f4a100; }
 .fib-sheet .sheet-done { margin-top: 8px; }
@@ -1127,18 +1137,6 @@ html.native, html.native body { overscroll-behavior: none; }
   color: var(--primary); background: none; position: relative; overflow: hidden; }
 .col-album .ms { font-size: 18px; }
 .col-head { align-items: center; }
-.al-hint { color: var(--on-surface-variant); font-size: 14px; line-height: 1.45; }
-.al-sub { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--primary); }
-.al-head { font-size: 15px; font-weight: 700; margin: 20px 0 10px; }
-.al-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
-.al-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 10px; border-radius: 18px; min-width: 0;
-  background: var(--surface-container); font-size: 11px; font-weight: 700; color: var(--on-surface-variant); position: relative; overflow: hidden; }
-.al-cell .critter { width: 64px; height: 64px; }
-.al-cell.unknown { background: var(--surface-container-high); }
-.al-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.al-pips { display: flex; gap: 3px; }
-.al-pips i { width: 7px; height: 7px; border-radius: 50%; background: var(--outline-variant, var(--outline)); opacity: .45; }
-.al-pips i.on { background: #f4a100; opacity: 1; }
 .al-empty { display: flex; align-items: center; gap: 12px; margin-top: 12px; color: var(--on-surface-variant); font-size: 13px; line-height: 1.4; }
 .al-empty .critter { width: 48px; height: 48px; flex: none; }
 
@@ -1388,7 +1386,7 @@ a.m3-item { text-decoration: none; }
 .settings-sheet .app-version { margin: 16px 0 4px; text-align: center; font-size: 12px; color: var(--on-surface-variant); }
 
 /* ---------- Headings (same Atkinson face as the body) ---------- */
-.detail-hero h1, .col-head h2, .qs-text b, .sheet-title, .dialog h2, .fs-name,
+.detail-hero h1, .col-head h2, .sheet-title, .dialog h2, .fs-name,
 .rw-nochest h1, .rw-banner, .mx-kicker, .mx-name, .al-head, .move-name, .rw-card-text b, .rw-level.levelup::after {
   font-family: var(--font-display);
 }

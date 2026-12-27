@@ -85,6 +85,29 @@ export function todaysCats(log, day) {
 const RUN_AWAY = [0.35, 0.25, 0.12, 0];
 /** More than this many seconds of real work opens a legendary chest. */
 export const LONG_SECS = 18 * 60;
+// A long session upgrades the day's chest, it does not award a second one.
+function chestFor(cat, secs, prior) {
+  const long = secs > LONG_SECS;
+  return {
+    chest: long || (!prior.has(cat) && QUESTS.some(q => q.cat === cat)),
+    tier: long ? 3 : Math.min(3, QUESTS.filter(q => prior.has(q.cat)).length),
+  };
+}
+
+// Replay the same rules for existing saves without generating new random drops.
+export function todaysChests(history, day) {
+  const prior = new Set(), totals = TIERS.map(() => 0);
+  for (const h of history) {
+    if (h.day !== day) continue;
+    const complete = counts(h);
+    if (!complete && !(h.secs > LONG_SECS)) continue;
+    const { chest, tier } = chestFor(h.cat, h.secs, prior);
+    if (chest) totals[tier]++;
+    if (complete) prior.add(h.cat);
+  }
+  return totals;
+}
+
 const round2 = (x) => Math.round(x * 100) / 100;
 
 /**
@@ -122,14 +145,7 @@ export function computeReward(o, rand = Math.random) {
     steps.push(total);
   }
 
-  // Chests come with today's bonus: the first new kind of routine today opens a wooden chest, the
-  // next one a rare, then epic, then legendary. A kind already done today, or a routine that is
-  // no kind at all (Quick), still earns fibers and XP but no chest; after all four, none until tomorrow.
-  // A session of more than 18 minutes always opens a legendary chest, whatever else happened today.
-  const isKind = QUESTS.some((q) => q.cat === routine.cat);
-  const long = secs > LONG_SECS;
-  const chest = long || (isKind && !priorToday.has(routine.cat));
-  const tier = long ? 3 : Math.min(3, QUESTS.filter((q) => priorToday.has(q.cat)).length);
+  const { chest, tier } = chestFor(routine.cat, secs, priorToday);
   const fib = chest ? fibbie(dropFibbie(tier, profile, rand), 1) : null;
   // Shy Fibbies run off: most often from a wooden chest, less from rare and epic, never from a
   // legendary. Someone's first two Fibbies always stay, and none run off twice in a row.

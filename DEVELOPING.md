@@ -12,6 +12,12 @@ Then open http://localhost:5173. ES modules need an HTTP server, so opening `ind
 
 `gallery.html` is a dev page that renders every pose for checking the figures.
 
+## Writing for every language
+
+Write every player-facing line as a native speaker of the target locale would say it. Keep the meaning, the character’s personality and the joke. Adapt the rhythm, idioms and wordplay to each language. Read the line aloud and rewrite anything that sounds translated. Use the regional varieties in `LANGS`, including Brazilian Portuguese and Spanish from Spain.
+
+For each new Fibbie, give all four forms distinct, short descriptions in every supported language. Let the story grow with each evolution. Check the first catch and all forms in the album on a narrow phone. Run `node scripts/selftest.mjs` to catch missing entries and English fallbacks. The test checks coverage. Editorial review still matters.
+
 ## Motion in every UI change
 
 Every new or changed control should respond to touch and show where the action took effect. Use the settings sheet as the reference for subtle Material You motion across Fibbies.
@@ -46,6 +52,8 @@ This runs `scripts/selftest.mjs`. The test needs no dependencies. It covers the 
 - restore.
 
 For browser regressions, run `node scripts/progress-ui.cjs` with `playwright-core` installed and `CHROMIUM_PATH` pointing to Chromium. The script runs in a fresh browser context with local files. It checks backup validation, two open tabs, the session length notice and retries after failed writes.
+
+With the same setup, run `node scripts/challenge-ui.cjs` for the dashboard, favorites and history, `node scripts/friends-ui.cjs` for catches and the album, and `node scripts/power-ui.cjs` for the interactive rewards and merging.
 
 ## Where things live
 

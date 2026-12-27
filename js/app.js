@@ -1,10 +1,13 @@
+import { habitatSVG } from './habitats.js';
+import { addCard, resetCards, drawCards, celebrateCard, lightChests } from './challenge.js';
 import { STRETCHES, CATEGORIES, FOCUS, ROUTINES, routineSeconds, buildTimeline, sideLabel, holdSecs, routineScale } from './data.js';
 import { Figure } from './figure.js';
 import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
 import { wakeLock } from './wakelock.js';
 import { Session } from './session.js';
-import { loadProfile, saveProfile, computeReward, regularDays, applyReward, todaysCats, counts, levelProgress, fmtBig, QUESTS, dailyBonus, LONG_SECS } from './rewards.js';
-import { fibbie, groups, parseKey, keyOf, countOf, mergeFibbies, discovered, MAX_STAGE, FIBBIES } from './fibbies.js';
+import { loadProfile, saveProfile, computeReward, regularDays, applyReward, todaysChests, todaysCats, counts, levelProgress, fmtBig, QUESTS, dailyBonus, LONG_SECS, TIERS } from './rewards.js';
+import { collectionHTML, formsHTML, albumHTML } from './friends-ui.js';
+import { fibbie, parseKey, countOf, mergeFibbies, MAX_STAGE } from './fibbies.js';
 import { FLEX_TESTS, WEEK_DAYS, loadFlex, saveFlex, scoreOf, levelOf, cleanAnswer, imbalances, daysSinceLast, fmtDay, flexChartSVG, chartPoints } from './flex.js';
 import { critterSVG, chestSVG, esc, stars } from './critter.js';
 import { playReward } from './reward-screen.js';
@@ -100,6 +103,7 @@ let lastFrame = performance.now();
 function frame(ts) {
   const dt = Math.min(0.1, (ts - lastFrame) / 1000);
   lastFrame = ts;
+  if (currentView === 'home') drawCards(ts);
   for (const a of animated) {
     if (!a.fig.svg.isConnected) { animated.delete(a); continue; }
     if (a.paused?.() || a.fig.svg.closest('.view:not(.active)')) continue;
@@ -247,62 +251,151 @@ function daysThisWeek() {
   return n;
 }
 
-// One tap to start: the Top routine of each kind (the same kinds as today's bonus tiles).
-function renderQuickStarts() {
-  const box = $('#quick-starts');
-  box.innerHTML = '';
-  for (const q of QUESTS) {
-    const r = ROUTINES.find((x) => x.cat === q.cat && x.top);
-    if (!r) continue;
-    const b = document.createElement('button');
-    b.className = 'qs ripple';
-    b.dataset.hue = '';
-    b.style.setProperty('--h', r.hue);
-    b.dataset.play = r.id;
-    b.setAttribute('aria-label', `${t('start')}: ${r.title}, ${minutes(r)} min`);
-    b.innerHTML = `
-      <span class="qs-text"><b>${esc(catOf(r.cat).label)}</b><small>${minutes(r)} min</small></span>
-      <span class="qs-play" aria-hidden="true"><span class="ms filled">play_arrow</span></span>
-      <span class="qs-fig" aria-hidden="true"></span>`;
-    b.querySelector('.qs-fig').appendChild(staticFig(heroStretch(r), 0.55));
-    box.appendChild(b);
-  }
+const todayOrder = () => [...todaysCats(log, dayKey())].filter((c) => QUESTS.some((q) => q.cat === c));
+const homeSheet = $('#sheet-home');
+homeSheet.addEventListener('close', () => { if (!homeSheet.open) homeSheet.replaceChildren(); });
+function showHomeSheet(title, content) {
+  homeSheet.innerHTML = `<div class="sheet-handle"></div><h2 id="home-sheet-title" class="sheet-title">${esc(title)}</h2>
+    ${content}<button class="btn tonal sheet-done">${t('close')}</button>`;
+  $('.sheet-done', homeSheet).onclick = () => homeSheet.close();
+  homeSheet.showModal();
+  homeSheet.scrollTop = 0;
 }
+
+const chestHint = (complete) => t(complete ? 'extraChest' : 'longChest', { n: LONG_SECS / 60 });
 
 function renderProgress() {
-  const p = loadProfile();
-  const lp = levelProgress(p.xp);
-  const done = todaysCats(log, dayKey());
-  const order = [...done].filter((c) => QUESTS.some((q) => q.cat === c)); // in the order they were done today
+  const p = loadProfile(),
+    lp = levelProgress(p.xp),
+    order = todayOrder(),
+    n = order.length;
   const st = streak();
-  const streakPill = st ? `<span class="pc-streak" role="img" aria-label="${esc(`${t('days', { n: st })}, ${t('thisWeek', { n: daysThisWeek() })}`)}"><span aria-hidden="true" class="ms filled">local_fire_department</span>${st}</span>` : '';
+  const tier = Math.min(n, TIERS.length - 1);
+  const title = n === 4 ? t('challengeDone') : TIERS[tier].label;
+  const bonus = `${t('todayBonus')} ×${fmtX(dailyBonus(new Set(order)))}`;
   $('#progress-card').innerHTML = `
-    <div class="pc-top">
-      ${palHTML(lp)}
-      <div class="pc-main">
-        <div class="pc-head"><b>${t('level', { n: lp.level })}</b>${streakPill}
-          <button class="icon-btn ripple" id="btn-settings" aria-label="${esc(t('settings'))}"><span aria-hidden="true" class="ms">tune</span></button></div>
-        <div class="pc-line"><small>${t('fibersStretched', { x: fmtBig(p.fibers) })}</small></div>
-        <div class="pc-bar"><i style="width:${(lp.frac * 100).toFixed(1)}%"></i></div>
-        <div class="pc-line" style="margin-top:4px"><small>${fmtBig(lp.into)} / ${fmtBig(lp.need)} XP</small></div>
-      </div>
+    <div class="home-head">${palHTML(lp)}<strong>Fibbies</strong>
+      <button id="stats" aria-label="${esc(t('statStreak') + ' ' + st + ', ' + t('level', { n: lp.level }))}" aria-haspopup="dialog"><span class="ms filled" aria-hidden="true">local_fire_department</span>${st}<span class="lvtag">${t('level', { n: lp.level })}</span></button>
+      <button id="btn-settings" class="icon-btn ripple" aria-label="${esc(t('settings'))}"><span class="ms" aria-hidden="true">tune</span></button>
     </div>
-    <div class="quests" style="--n:${QUESTS.length}" role="group" aria-label="${esc(`${t('todayBonus')} ×${fmtX(dailyBonus(done))}${order.length ? `: ${order.map((c) => catOf(c).label).join(', ')}` : ''}`)}">
-      ${QUESTS.map((q) => questTile(q, celebrating(done, q.cat) ? 0 : order.indexOf(q.cat) + 1)).join('')}
-    </div>`;
-  palContext(order.length);
-  celebrateBonus(done);
+    <button id="prize" class="ripple${n === 4 ? ' allDone' : ''}" aria-haspopup="dialog">
+      <span class="land"></span><span class="copy"><strong>${esc(title)}</strong>
+        <span>${n === 4 ? chestHint(true) : t(n === 3 ? 'oneMoreKind' : n ? 'nextKind' : 'firstKind')}</span>
+        <b>${t('rewardsView')} <span class="ms" aria-hidden="true">chevron_right</span></b></span>
+      <span class="world" aria-hidden="true"><span class="pet">${critterSVG(fibbie('hippy'))}</span>
+        <span class="box">${chestSVG(tier).replaceAll('chest-glow-g', 'bonusGlow')}</span>
+        ${[80, 58, 43, 92, 68, 34, 8].map((x, i) => `<i class="tw" style="left:${x}%;top:${[10, 63, 18, 53, 27, 84, 66][i]}%;animation-delay:-${i * 0.47}s;--w:${i % 3 ? 8 : 13}px"></i>`).join('')}
+      </span>
+    </button>
+    <div class="home-title"><h2>${t('challenge')}</h2><span class="score">${n} / 4</span></div>`;
+  $('#prize').onclick = () => {
+    const totals = todaysChests(log, dayKey());
+    const chests = TIERS.map((item, i) => {
+      const count = totals[i];
+      const status = i === 3 ? `<b>${count}×</b>`
+        : `<span class="ms filled" role="img" aria-label="${esc(t('doneToday'))}">check_circle</span>`;
+      return `<li class="${count ? 'earned' : ''}" ${i === n ? 'aria-current="step"' : ''}>
+        <div class="daily-art">${chestSVG(i).replaceAll('chest-glow-g', 'todayGlow' + i)}</div>
+        <span>${esc(item.label)}</span>
+        ${count ? status : ''}
+      </li>`;
+    }).join('');
+    showHomeSheet(t('todayChests'), `
+      <ol class="daily-chests">${chests}</ol>
+      <div class="daily-bonus"><strong>${t('todayBonus')}</strong><b>×${fmtX(dailyBonus(new Set(order)))}</b></div>
+      <p>${t(n === 4 ? 'fullBonus' : 'rewardRules')}</p>
+      <p class="daily-extra">${chestHint(false)}</p>`);
+    lightChests(homeSheet);
+  };
+  palContext(n);
+  $('#stats').onclick = () =>
+    showHomeSheet(
+      t('level', { n: lp.level }),
+      `
+    <p>${t('days', { n: st })} · ${t('thisWeek', { n: daysThisWeek() })}</p>
+    <p>${t('fibersStretched', { x: fmtBig(p.fibers) })}</p>
+    <div class="pc-bar"><i style="width:${lp.frac * 100}%"></i></div>
+    <p>${fmtBig(lp.into)} / ${fmtBig(lp.need)} XP</p><p>${bonus}</p>`,
+    );
+  celebrateBonus(new Set(order));
 }
 
-/** A bonus tile. `lv` = its place in today's order (0 = not done yet). The day builds up: the 1st
- *  lights up plainly, the 2nd already shines, the 3rd turns gold, the 4th gets the full show. */
-function questTile(q, lv) {
-  const sparks = lv >= 3 ? '<i class="q-spark" aria-hidden="true"></i>'.repeat(lv === 4 ? 5 : 3) : '';
-  return `<button class="quest ripple${lv ? ` done lv${lv}` : ''}" data-cat="${q.cat}" data-lv="${lv}" aria-label="${esc(lv ? `${catOf(q.cat).label}, ${t('doneToday')}` : catOf(q.cat).label)}"><span aria-hidden="true" class="ms ${lv ? 'filled' : ''}">${lv ? 'check_circle' : q.icon}</span><span aria-hidden="true">${esc(t(`q.${q.cat}`))}</span>${sparks}</button>`;
+function renderQuickStarts() {
+  const box = $('#quick-starts'),
+    order = todayOrder();
+  resetCards();
+  box.replaceChildren();
+  QUESTS.forEach((q, i) => {
+    const r = ROUTINES.find((r) => r.cat === q.cat && r.top);
+    if (!r) return;
+    const secs = routineSeconds(r, settings.scale),
+      rank = order.indexOf(q.cat) + 1;
+    const b = document.createElement('button');
+    b.className = 'mission c' + i + (rank ? ' qs ripple' : '');
+    b.dataset.cat = q.cat;
+    b.dataset.rank = rank;
+    b.dataset.play = r.id;
+    b.setAttribute(
+      'aria-label',
+      `${rank ? t('doneToday') + ', ' + t('again') : t('start')}: ${r.title}, ${fmtTime(secs)}`,
+    );
+    b.innerHTML = `<span class="mission-title">${esc(catOf(r.cat).label)}</span>
+      <small>${fmtTime(secs)}</small>
+      <span class="quick-play ms filled" aria-hidden="true">${rank ? 'replay' : 'play_arrow'}</span>
+      <span class="quick-fig" aria-hidden="true"></span>
+      ${rank ? '<span class="tick ms filled" aria-hidden="true">check_circle</span>' : ''}`;
+    $('.quick-fig', b).appendChild(staticFig(heroStretch(r), 0.57));
+    box.appendChild(b);
+    if (rank) addCard(b, i, rank);
+  });
+  renderMine();
 }
 
-// The daily bonus grows with each kind of routine done today. When it has grown since the home
-// screen was last seen, the number counts up and the new tile lights up: a small, happy moment.
+const readPins = () => {
+  const pins = readJSON('limber.favorites', []);
+  return new Set(Array.isArray(pins) ? pins.filter(routineById) : []);
+};
+function favoriteButton(r, pins, detail = false) {
+  const pinned = pins.has(r.id);
+  return `<button ${detail ? 'id="pin-detail"' : ''} class="heart" data-fav="${r.id}" aria-pressed="${pinned}" aria-label="${esc(t('favorites') + ' · ' + r.title)}"><span aria-hidden="true" class="ms ${pinned ? 'filled' : ''}">favorite</span></button>`;
+}
+function mineRow(r, pins, date = '', repeat = false, recordedSecs = null) {
+  const action = repeat
+    ? `<button class="repeat" data-play="${r.id}"><span class="ms" aria-hidden="true">replay</span>${t('again')}</button>`
+    : favoriteButton(r, pins);
+  return `<div class="mine-row" data-hue style="--h:${r.hue}">
+    <button class="mine-link" data-open="${r.id}"><span class="mine-fig" aria-hidden="true">${staticFig(heroStretch(r), 0.58).outerHTML}</span>
+    <span><b>${esc(r.title)}</b><small>${esc(date || catOf(r.cat).label)} · ${fmtTime(recordedSecs ?? routineSeconds(r, settings.scale))}</small></span></button>${action}</div>`;
+}
+function renderMine() {
+  const pins = readPins();
+  const recent = log
+    .slice()
+    .reverse()
+    .find((h) => counts(h) && routineById(h.id));
+  const rows = [...pins]
+    .filter((id) => id !== recent?.id)
+    .map((id) => mineRow(routineById(id), pins));
+  $('#mine').innerHTML = `<div class="home-title"><h2>${t('myWorkouts')}</h2>
+    ${log.some((h) => counts(h) && routineById(h.id)) ? `<button id="past" class="home-link">${t('historyTitle')}<span class="ms" aria-hidden="true">chevron_right</span></button>` : ''}</div>
+    ${recent ? mineRow(routineById(recent.id), pins, fmtDay(recent.day), true) : ''}${rows.join('')}
+    <button id="pickFav" class="home-link"><span class="ms" aria-hidden="true">favorite</span>${t('favorites')}</button>`;
+  $('#pickFav').onclick = () => showHomeSheet(t('favorites'),
+    ROUTINES.map((r) => mineRow(r, pins)).join(''));
+  if ($('#past')) $('#past').onclick = () => {
+    const history = log.slice().reverse().filter((h) => counts(h) && routineById(h.id));
+    showHomeSheet(t('historyTitle'), `<button class="btn tonal" id="more-history">${t('moreHistory')}</button>`);
+    const more = $('#more-history');
+    more.onclick = () => {
+      const current = readPins();
+      more.insertAdjacentHTML('beforebegin', history.splice(0, 50)
+        .map((h) => mineRow(routineById(h.id), current, fmtDay(h.day), false, h.secs)).join(''));
+      if (!history.length) more.remove();
+    };
+    more.onclick();
+  };
+}
+
 let xFmt = null;
 const fmtX = (x) => (xFmt ||= new Intl.NumberFormat(numLocale(), { maximumFractionDigits: 2 })).format(x);
 onLangChange(() => { xFmt = null; });
@@ -313,8 +406,6 @@ function bonusSeen() {
   return new Set(v && v.day === dayKey() && Array.isArray(v.cats) ? v.cats : []);
 }
 const freshCats = (done, seen) => [...done].filter((c) => !seen.has(c) && QUESTS.some((q) => q.cat === c));
-/** True while a tile done since the home screen was last seen waits to light up in front of you. */
-const celebrating = (done, cat) => freshCats(done, bonusSeen()).includes(cat);
 let bonusTimer = 0;
 function celebrateBonus(done) {
   clearTimeout(bonusTimer); // the card was redrawn: only the latest one celebrates
@@ -327,66 +418,28 @@ function celebrateBonus(done) {
     const fresh = freshCats(done, seen);
     if (!fresh.length) return;
     writeJSON(BONUS_SEEN, { day, cats: [...done] });
-    const order = [...done].filter((c) => QUESTS.some((q) => q.cat === c));
-    const box = $('.quests');
-    if (!box) return;
-    for (const c of fresh) {
-      const old = box.querySelector(`.quest[data-cat="${c}"]`);
-      if (!old) continue;
-      const lv = order.indexOf(c) + 1;
-      const tmp = document.createElement('div');
-      tmp.innerHTML = questTile(QUESTS.find((q) => q.cat === c), lv);
-      const tile = tmp.firstElementChild;
-      old.replaceWith(tile);
-      // It pops in a little bigger the higher it is, and throws out a ring of sparks.
-      tile.animate([{ transform: 'scale(.82)', filter: 'brightness(1.8)' }, { transform: `scale(${1.04 + lv * 0.03})`, filter: 'brightness(1.25)', offset: 0.45 }, { transform: 'scale(1)', filter: 'none' }], { duration: 650 + lv * 80, easing: 'ease-out' });
-      const cx = tile.offsetLeft + tile.offsetWidth / 2, cy = tile.offsetTop + tile.offsetHeight / 2;
-      const n = 4 + lv * 3;
-      for (let i = 0; i < n; i++) {
-        const sp = document.createElement('i');
-        sp.className = `bonus-spark${lv >= 3 ? ' gold' : ''}`;
-        sp.style.left = `${cx}px`; sp.style.top = `${cy}px`;
-        sp.style.setProperty('--a', `${(360 / n) * i + Math.random() * 20}deg`);
-        sp.style.setProperty('--d', `${30 + lv * 9 + Math.random() * 10}px`);
-        sp.style.animationDelay = `${120 + i * 18}ms`;
-        box.appendChild(sp);
-        setTimeout(() => sp.remove(), 1600);
-      }
-    }
+    for (const cat of fresh) celebrateCard(document.querySelector(`.mission[data-cat="${cat}"]`));
     haptics.buzz(20);
   }, 450);
 }
 
+// Save the arrival for the first time the catch actually scrolls into view.
+const arrival = new IntersectionObserver(([entry]) => {
+  if (entry.intersectionRatio < 0.4) return;
+  entry.target.classList.remove('waiting');
+  arrival.unobserve(entry.target);
+}, { threshold: 0.4 });
 function renderCollection() {
-  const p = loadProfile();
-  const gs = groups(p);
-  const items = gs.map((g) => `
-    <button class="col-item owned${g.canMerge ? ' can-merge' : ''}" data-fib="${esc(g.key)}">
-      ${g.count > 1 ? `<span class="col-count">×${g.count}</span>` : ''}
-      <span class="col-spin">${critterSVG(g.fib)}</span><span class="col-name">${esc(g.fib.name)}</span>${stars(g.fib.stage)}
-    </button>`).join('');
-  $('#collection').innerHTML = `
-    <div class="col-head"><h2>${t('fibbieFriends')}</h2>
-      <button class="col-album ripple" id="btn-album"><span aria-hidden="true" class="ms">auto_stories</span>${t('discovered', { n: discovered(p) })}<span aria-hidden="true" class="ms">chevron_right</span></button></div>
-    ${gs.length ? `<div class="col-row">${items}</div>` : `<div class="col-empty">${critterSVG(null, { locked: true })}<span>${t('moreToFind')}</span></div>`}`;
+  const box = $('#collection');
+  const previous = box.querySelector('.friends-feature')?.dataset.caught ?? (box.childElementCount ? '0' : null);
+  arrival.disconnect();
+  box.innerHTML = collectionHTML(loadProfile(), previous);
+  const incoming = box.querySelector('.new-catch');
+  if (incoming && !reducedMotion.matches) {
+    incoming.classList.add('waiting');
+    arrival.observe(incoming);
+  }
 }
-
-// Every 25-50 s, one Fibbie friend on the home screen rolls a 360: just one at a time, only while
-// the home screen is in view. Merge-ready ones keep their ring still.
-(function twirlSomeone() {
-  setTimeout(() => {
-    if (currentView === 'home' && !document.hidden) {
-      // The roll is on a wrapper, so the critter's own bobbing is never restarted (that made it jump).
-      const all = [...document.querySelectorAll('.col-item.owned:not(.can-merge) .col-spin')];
-      const c = all[Math.floor(Math.random() * all.length)];
-      if (c) {
-        c.classList.add('twirl');
-        c.addEventListener('animationend', (e) => { if (e.animationName === 'col-twirl') c.classList.remove('twirl'); }, { once: true }); // bob never ends, so this is the roll
-      }
-    }
-    twirlSomeone();
-  }, 25000 + Math.random() * 25000);
-})();
 
 // ---------- Fibbie sheet: details + merging ----------
 const fibSheet = $('#sheet-fib');
@@ -395,7 +448,7 @@ let merging = false;
 function openFib(key) {
   fibKey = key;
   renderFib();
-  if (!fibSheet.open) { fibSheet.showModal(); hopLater(1200 + Math.random() * 1300); }
+  if (!fibSheet.open) { fibSheet.showModal(); fibSheet.scrollTop = 0; hopLater(1200 + Math.random() * 1300); }
 }
 function renderFib(born = false) {
   const p = loadProfile();
@@ -404,18 +457,31 @@ function renderFib(born = false) {
   const n = countOf(p, fibKey);
   const next = stage < MAX_STAGE ? fibbie(sp, stage + 1) : null;
   const knowNext = next && p.dex[next.key];
+  const ready = next && n >= 2;
+  fibSheet.dataset.habitat = f.habitat;
+  $('#fib-close').classList.toggle('filled', !ready);
+  $('#fib-close').classList.toggle('text', !!ready);
+  const copy = index => `<div class="fs-mini${n < index ? ' missing' : ''}">${critterSVG(f)}</div>`;
   $('#fib-body').innerHTML = `
-    <div class="fs-stage" data-glow="${f.glow}"><div class="fs-critter${born ? ' born' : ''}">${critterSVG(f)}</div><div class="fs-fx" aria-hidden="true"></div></div>
-    <h2 class="fs-name">${esc(f.name)}</h2>
+    <div class="fs-stage">${habitatSVG(f.habitat)}
+      <div class="fs-critter${born ? ' born' : ''}">${critterSVG(f)}</div>
+      <div class="fs-fx" aria-hidden="true"></div>
+    </div>
+    <h2 class="fs-name" id="friend-name">${esc(f.name)}</h2>
     <div class="fs-chips"><span class="rar-chip" data-r="${f.rarity}">${t('rarity')[f.rarity]}</span>${stars(stage)}</div>
     <p class="fs-blurb">${esc(f.blurb)}</p>
     ${next ? `<div class="fs-evo">
-      <div class="fs-mini">${critterSVG(f)}<b>×2</b></div><span aria-hidden="true" class="ms">arrow_forward</span>
-      <div class="fs-mini">${critterSVG(next, { className: knowNext ? '' : 'sil' })}<b>${knowNext ? esc(next.name) : '?'}</b></div>
-    </div>` : ''}
-    <div class="fs-owned">${t('owned', { n })}</div>
-    ${next ? `<button class="btn filled ripple fs-merge" id="fs-merge" ${n >= 2 ? '' : 'disabled'}><span aria-hidden="true" class="ms filled">auto_awesome</span>${n >= 2 ? t('merge') : t('needOne')}</button>`
-    : `<div class="fs-max"><span aria-hidden="true" class="ms filled">workspace_premium</span>${t('maxEvo')}</div>`}`;
+      <div class="fs-pair" aria-hidden="true">${copy(1)}<b>+</b>${copy(2)}
+        <span class="ms">arrow_forward</span>
+        <div class="fs-mini result">${critterSVG(next, { className: knowNext ? '' : 'sil' })}${knowNext ? '' : '<b>?</b>'}</div>
+      </div>
+      <div class="fs-status"><strong>${t('nextForm', { n: stage + 1 })} · ${Math.min(n, 2)}/2</strong>
+        ${ready ? (knowNext ? esc(next.name) : t('friendsPair')) : n ? t('needOne') : t('friendsMerged')}
+      </div>
+    </div>` : `<div class="fs-max"><span aria-hidden="true" class="ms filled">workspace_premium</span>${t('maxEvo')}</div>`}
+    <div class="fs-progress"><b>${t('stageN', { n: stage })}</b><span class="fs-owned">${t('owned', { n })}</span></div>
+    ${formsHTML(p, sp, stage)}
+    ${ready ? `<button class="btn filled ripple fs-merge" id="fs-merge"><span aria-hidden="true" class="ms filled">auto_awesome</span>${t('merge')}</button>` : ''}`;
   const mb = $('#fs-merge');
   if (mb) mb.onclick = doMerge;
 }
@@ -468,6 +534,7 @@ $('#fib-close').onclick = () => { if (!merging) fibSheet.close(); };
 let hopTimer = 0;
 function hopLater(ms) {
   clearTimeout(hopTimer);
+  if (reducedMotion.matches) return;
   hopTimer = setTimeout(() => {
     if (!fibSheet.open) return;
     const c = $('#fib-body .fs-critter');
@@ -484,52 +551,34 @@ fibSheet.addEventListener('cancel', (e) => { if (merging) e.preventDefault(); })
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-fib]');
-  if (b) openFib(b.dataset.fib);
+  if (!b || merging) return;
+  const browsing = fibSheet.open;
+  openFib(b.dataset.fib);
+  if (browsing) $('.fs-forms [aria-pressed=true]')?.focus({ preventScroll: true });
 });
 
 // ---------- Fibbie album ----------
-// Every species you have discovered, plus shadows of the 12 originals still out there.
 const albumSheet = $('#sheet-album');
-function albumCell(sp, stages) {
-  const best = stages.length ? Math.max(...stages) : 0;
-  const f = fibbie(sp, best || 1);
-  const pips = Array.from({ length: MAX_STAGE }, (_, i) => `<i class="${stages.includes(i + 1) ? 'on' : ''}"></i>`).join('');
-  return best
-    ? `<button class="al-cell ripple" data-fib="${esc(keyOf(sp, best))}">${critterSVG(f)}<span class="al-name">${esc(f.name)}</span><span class="al-pips" aria-label="${esc(t('stageN', { n: best }))}">${pips}</span></button>`
-    : `<div class="al-cell unknown">${critterSVG(f, { className: 'sil' })}<span class="al-name">???</span><span class="al-pips">${pips}</span></div>`;
-}
+let albumFilter = 'all';
 function renderAlbum() {
-  const p = loadProfile();
-  const found = new Map(); // sp -> { stages, first }
-  for (const [k, at] of Object.entries(p.dex || {})) {
-    const { sp, stage } = parseKey(k);
-    const e = found.get(sp) || { stages: [], first: Infinity };
-    e.stages.push(stage);
-    e.first = Math.min(e.first, Number(at) || 0);
-    found.set(sp, e);
-  }
-  const classicIds = new Set(FIBBIES.map((f) => f.id));
-  const originals = FIBBIES.map((f) => albumCell(f.id, found.get(f.id)?.stages || []));
-  const nOrig = FIBBIES.filter((f) => found.has(f.id)).length;
-  const wild = [...found].filter(([sp]) => !classicIds.has(sp)).sort((a, b) => a[1].first - b[1].first);
-  $('#album-body').innerHTML = `
-    <p class="al-hint">${t('albumHint')}</p>
-    <div class="al-sub">${t('albumEvos', { n: Object.keys(p.dex || {}).length })}</div>
-    <h3 class="al-head">${t('albumOriginals', { n: nOrig, of: FIBBIES.length })}</h3>
-    <div class="al-grid">${originals.join('')}</div>
-    <h3 class="al-head">${t('albumWild', { n: wild.length })}</h3>
-    ${wild.length ? `<div class="al-grid">${wild.map(([sp, e]) => albumCell(sp, e.stages)).join('')}</div>` : ''}
-    <div class="al-empty">${critterSVG(null, { locked: true })}<span>${t('albumWildEmpty')}</span></div>`;
+  $('#album-body').innerHTML = albumHTML(loadProfile(), albumFilter);
 }
 function openAlbum() {
+  albumFilter = 'all';
   renderAlbum();
   albumSheet.showModal();
   albumSheet.scrollTop = 0;
 }
+$('#album-body').onclick = (e) => {
+  const control = e.target.closest('[data-friends-filter]');
+  if (!control || control.getAttribute('aria-pressed') === 'true') return;
+  albumFilter = control.dataset.friendsFilter;
+  renderAlbum();
+  $('[data-friends-filter][aria-pressed=true]').focus({ preventScroll: true });
+  albumSheet.scrollTop = 0;
+};
 $('#album-close').onclick = () => albumSheet.close();
 document.addEventListener('click', (e) => { if (e.target.closest('#btn-album')) openAlbum(); });
-// Merging inside the details sheet changes what the album shows.
-fibSheet.addEventListener('close', () => { if (albumSheet.open) renderAlbum(); });
 
 // ---------- Weekly flexibility check ----------
 const flexSheet = $('#sheet-flex');
@@ -757,7 +806,6 @@ $('#chips-strength').addEventListener('click', (e) => {
   if (c) setFocus(c.dataset.focus === activeFocus ? null : c.dataset.focus);
 });
 let palTaps = 0; // each tap on your Fibbie plays the next note
-// A bonus tile takes you down to that kind of routine, already filtered.
 $('#progress-card').addEventListener('click', (e) => {
   const k = e.target.closest('.pal');
   if (k) {
@@ -768,18 +816,29 @@ $('#progress-card').addEventListener('click', (e) => {
     palTap(k.parentElement, kinds);
     return;
   }
-  const q = e.target.closest('.quest[data-cat]');
-  if (!q) return;
-  const strength = q.dataset.cat === 'strength';
-  if (strength) setFocus('all'); else setCat(q.dataset.cat);
-  const chips = strength ? $('#strength-title') : $('#stretching-title');
-  chips.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const row = strength ? $('#chips-strength') : $('#chips');
-  const chip = row.querySelector('[aria-selected="true"]');
-  if (chip) row.scrollLeft = chip.offsetLeft - 16;
 });
-
 document.addEventListener('click', (e) => {
+  const fav = e.target.closest('[data-fav]');
+  if (fav) {
+    const pins = readPins(), id = fav.dataset.fav;
+    if (pins.has(id)) pins.delete(id); else pins.add(id);
+    if (!writeJSON('limber.favorites', [...pins])) {
+      const owner = fav.closest('.mine-row, .detail-top');
+      const error = $('.favorite-error') || document.createElement('p');
+      error.className = 'favorite-error';
+      error.setAttribute('role', 'alert');
+      error.textContent = t('saveFailed');
+      owner.after(error);
+      return;
+    }
+    $('.favorite-error')?.remove();
+    for (const b of document.querySelectorAll(`[data-fav="${id}"]`)) {
+      b.setAttribute('aria-pressed', pins.has(id));
+      b.firstElementChild.classList.toggle('filled', pins.has(id));
+    }
+    renderMine();
+    return;
+  }
   const pl = e.target.closest('[data-play]');
   if (pl) { startRoutine(pl.dataset.play); return; }
   const o = e.target.closest('[data-open]');
@@ -803,6 +862,7 @@ function renderDetail(r, override = null) {
   v.innerHTML = `
     <div class="detail-top">
       <button class="icon-btn ripple" id="dt-back" aria-label="${t('back')}"><span aria-hidden="true" class="ms">arrow_back</span></button>
+      ${favoriteButton(r, readPins(), true)}
       <button class="icon-btn ripple" id="dt-settings" aria-label="${t('settings')}"><span aria-hidden="true" class="ms">tune</span></button>
     </div>
     <div class="detail-hero">
@@ -1192,7 +1252,7 @@ function renderDone() {
     const left = rw.kindsLeft.map((c) => catOf(c).label).join(', ');
     rewardPlayer = playKnot(v, rw, {
       onHome: () => replace('#/'), onAgain: again,
-      note: left ? t('noChestNext', { kinds: left }) : t('noChestToday'),
+      note: left ? t('noChestNext', { kinds: left }) : t('challengeDone') + ' ' + chestHint(true),
     });
     return;
   }
@@ -1373,6 +1433,7 @@ window.addEventListener('hashchange', () => {
 });
 
 function route() {
+  if (homeSheet.open) homeSheet.close();
   if (movePreview.open) movePreview.close();
   const hash = location.hash || '#/';
   const [, view, id] = hash.split('/');
@@ -1493,7 +1554,7 @@ function dragToClose(dlg, canClose = () => true) {
     cancel();
   });
 }
-for (const s of [sheet, langSheet, flexSheet, albumSheet, movePreview]) dragToClose(s);
+for (const s of [homeSheet, sheet, langSheet, flexSheet, albumSheet, movePreview]) dragToClose(s);
 dragToClose(fibSheet, () => !merging);
 
 // ---------- Safety note ----------
@@ -1528,6 +1589,12 @@ document.querySelectorAll('dialog').forEach((d) => {
 });
 
 // ---------- Keeping data safe ----------
+function refreshDashboard() {
+  if (session || currentView !== 'home') return;
+  const dialog = document.querySelector('dialog[open]');
+  if (dialog) dialog.addEventListener('close', refreshDashboard, { once: true });
+  else renderHome();
+}
 // Another open copy of the app (a browser tab next to the installed app) changed the saved data.
 window.addEventListener('storage', (e) => {
   if (e.storageArea !== localStorage) return;
@@ -1540,7 +1607,7 @@ window.addEventListener('storage', (e) => {
     else if (currentView === 'detail') refreshDetail();
     setSoundIcon();
   }
-  if (!session && currentView === 'home' && !document.querySelector('dialog[open]')) renderHome();
+  if (e.key === null || e.key.startsWith('limber.')) refreshDashboard();
 });
 const saveDialog = $('#dlg-save');
 function retrySave(retry, cancel) {

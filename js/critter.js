@@ -56,6 +56,10 @@ function face(g, fy, W, pupil) {
     case 'three': eyes = eye(43, fy + 1, 0.72, pupil) + eye(60, fy - 4, 0.8, pupil) + eye(77, fy + 1, 0.72, pupil); break;
     default: eyes = eye(47, fy, 1, pupil) + eye(73, fy, 1, pupil);
   }
+  if (g.head === 'frog' && g.eyes === 'round') {
+    eyes = eye(39, fy - 22, 1.1, pupil) + eye(81, fy - 22, 1.1, pupil)
+      + `<path d="M56 ${fy}v1M64 ${fy}v1" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`;
+  }
   const my = fy + 12;
   let mouth;
   const w = `<path d="M53.5 ${my} q3.25 4.2 6.5 0 q3.25 4.2 6.5 0" stroke="${INK}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -139,6 +143,36 @@ function lowerAccessory(acc) {
 function headBehind(g, W, yT, body, dark) {
   const ex = W * 0.3;
   switch (g.head) {
+    case 'shell':
+      return `<ellipse cx="60" cy="72" rx="${W / 2 + 11}" ry="34" fill="#22755f" stroke="#ffcd71" stroke-width="4"/>
+        <path d="M11 70L31 57M109 70L89 57M15 87L37 78M105 87L83 78" stroke="#87c27a" stroke-width="3"/>`;
+    case 'fin':
+      return `<path d="M43 ${yT + 8}q6 -25 35 -30q-11 13 0 34Z" fill="${dark}"/>
+        <path d="M30 80Q-1 48 2 63L9 81L1 97Q9 103 34 91Z" fill="${dark}"/>`;
+    case 'octopus':
+      return [-1, 1].map(side => `<g transform="translate(60 0) scale(${side} 1)">
+        <path d="M22 80Q61 110 57 81M22 93Q52 127 54 103M16 95Q30 122 39 111" stroke="${dark}" stroke-width="10" stroke-linecap="round" fill="none"/>
+        <path d="M39 92l8 3M41 109l6 1" stroke="#ffc7ec" stroke-dasharray="1 6" stroke-width="3" stroke-linecap="round"/></g>`).join('');
+    case 'coral':
+      return [-1, 1].map(side => `<g transform="translate(60 ${yT}) scale(${side} 1)">
+        <path d="M11 13Q26 -1 23 -21M23 -5Q40 -4 39 -16M23 -11Q11 -12 12 -23" stroke="#f36479" stroke-width="7" stroke-linecap="round" fill="none"/>
+        <circle cx="23" cy="-21" r="4" fill="#ffca81"/><circle cx="39" cy="-16" r="4" fill="#ffe1a6"/></g>`).join('');
+    case 'lantern':
+      return `<g transform="translate(60 ${yT})"><path d="M0 4Q6 -39 31 -15" fill="none" stroke="${dark}" stroke-width="4"/>
+        <circle cx="31" cy="-15" r="15" fill="#fcda7855"/><circle cx="31" cy="-15" r="9" fill="#ffda5a"/>
+        <circle cx="28" cy="-18" r="3" fill="#fff"/></g>`;
+    case 'monkey':
+      return `<path d="M83 100C137 110 127 55 107 69Q96 84 111 82" stroke="${dark}" stroke-width="8" fill="none" stroke-linecap="round"/>`
+        + [60 - ex - 12, 60 + ex + 12].map(x => `<circle cx="${x}" cy="${yT + 13}" r="16" fill="${dark}"/><circle cx="${x}" cy="${yT + 13}" r="10" fill="#ffd7ae"/>`).join('');
+    case 'frog':
+      return [39, 81].map(x => `<circle cx="${x}" cy="${yT + 6}" r="17" fill="${body}"/>`).join('');
+    case 'tiger':
+      return [32, 88].map(x => `<circle cx="${x}" cy="${yT + 5}" r="14" fill="#573127"/><circle cx="${x}" cy="${yT + 5}" r="9" fill="#ffbb82"/>`).join('');
+    case 'plumes':
+      return ['#35baa8','#ffd354','#ed5b5f'].map((c, i) => `<ellipse cx="60" cy="${yT - 7}" rx="7" ry="19" fill="${c}" transform="rotate(${i * 34 - 46} 60 ${yT + 6})"/>`).join('');
+    case 'chameleon':
+      return `<path d="M81 93C132 135 137 57 104 73Q90 90 111 90" fill="none" stroke="${dark}" stroke-width="10" stroke-linecap="round"/>
+        <path d="M34 ${yT + 12}l4 -19 11 5 10 -16 11 15 13 -7 4 25Z" fill="#f69776"/>`;
     case 'pointy':
       return [-1, 1].map((s) => `<path d="M${60 + s * (ex - 11)} ${yT + 10} L${60 + s * (ex + 5)} ${yT - 15} L${60 + s * (ex + 12)} ${yT + 12}Z" fill="${body}" stroke="${dark}" stroke-width="2" stroke-linejoin="round"/>
         <path d="M${60 + s * (ex - 4)} ${yT + 6} L${60 + s * (ex + 5)} ${yT - 8} L${60 + s * (ex + 8)} ${yT + 7}Z" fill="#ffb3c6"/>`).join('');
@@ -162,6 +196,8 @@ function headBehind(g, W, yT, body, dark) {
 }
 function headFront(g, yT) {
   switch (g.head) {
+    case 'tiger':
+      return `<g transform="translate(60 ${yT})" fill="#573127"><path d="M-5 0L0 16L5 0ZM-18 3L-9 13L-11 1ZM18 3L9 13L11 1Z"/></g>`;
     case 'ears':
       return [-1, 1].map((s) => `<circle cx="${60 + s * 23}" cy="${yT + 4}" r="10" fill="oklch(0.72 0.13 ${g.hue})"/><circle cx="${60 + s * 23}" cy="${yT + 5}" r="5.4" fill="#ffb3c6"/>`).join('');
     case 'sprout':
