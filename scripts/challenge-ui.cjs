@@ -21,6 +21,8 @@ async function run(browser) {
   const page = await context.newPage();
   const click = (selector) => page.locator(selector).click();
   const stored = (key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+  const beforeReset = await page.evaluate(() => new Date(2026, 11, 26, 1, 59).getTime());
+  await page.clock.setFixedTime(new Date(beforeReset));
   await page.goto(origin);
   await click('#dlg-safety-ok');
   const cards = page.locator('.mission');
@@ -31,6 +33,7 @@ async function run(browser) {
       .first()
       .evaluate((c) => c.toDataURL());
   assert.deepEqual(await ranks(), [0, 0, 0, 0]);
+  assert.match(await page.getAttribute('#stats', 'aria-label'), /^0 dni zapored, Stopnja /);
   const movingLids = () => page.locator('.daily-art .chest-lid').evaluateAll(lids =>
     lids.filter(lid => lid.getAnimations().some(a => a.animationName === 'lid-hop')).length);
   for (const width of [390, 720]) {
@@ -169,15 +172,24 @@ async function run(browser) {
   await other.evaluate(() => localStorage.setItem('limber.favorites', '[]'));
   await click('#album-close');
   await page.waitForSelector('#mine [data-open="' + id + '"]', { state: 'detached' });
+  await click('#pickFav');
   await other.evaluate(id => localStorage.setItem('limber.favorites', JSON.stringify([id])), id);
-  await other.close();
+  await page.waitForSelector('#sheet-home [data-fav="' + id + '"][aria-pressed=true] .filled');
+  await click('#sheet-home .sheet-done');
   await click('#mine [data-open="' + id + '"]');
   await page.waitForSelector('#pin-detail[aria-pressed=true]');
+  const launch = await page.locator('#dt-start').elementHandle();
+  await other.evaluate(() => localStorage.setItem('limber.favorites', '[]'));
+  await page.waitForSelector('#pin-detail[aria-pressed=false] .ms:not(.filled)');
+  await other.evaluate(id => localStorage.setItem('limber.favorites', JSON.stringify([id])), id);
+  await page.waitForSelector('#pin-detail[aria-pressed=true] .filled');
+  assert.ok(await launch.evaluate(el => el.isConnected));
+  await other.close();
   await click('#pin-detail');
   assert.deepEqual(await stored('limber.favorites'), []);
   await click('#dt-back');
   await page.waitForSelector('#stats');
-  assert.ok(await page.getAttribute('#stats', 'aria-label'));
+  assert.match(await page.getAttribute('#stats', 'aria-label'), /^1 dan zapored, Stopnja /);
   await page.evaluate(() => {
     const row = JSON.parse(localStorage.getItem('limber.history')).at(-1);
     localStorage.setItem('limber.history', JSON.stringify(Array(51).fill(row)));
@@ -208,6 +220,19 @@ async function run(browser) {
   assert.equal(await page.locator('[data-min]').count(), 0);
   assert.equal(await cards.count(), 4);
   assert.equal((await stored('limber.settings')).scale, 1.25);
+  // Leave the completed dashboard visible across 2 AM. The first tap must use the new day.
+  assert.equal(await page.innerText('#progress-card .score'), '4 / 4');
+  await page.clock.setFixedTime(new Date(beforeReset + 120000));
+  await click('#prize');
+  assert.equal(await page.innerText('.daily-bonus b'), '×1');
+  assert.equal(await page.locator('.daily-chests .earned').count(), 0);
+  assert.equal(await page.getAttribute('.daily-chests li:first-child', 'aria-current'), 'step');
+  assert.equal(await page.innerText('#progress-card .score'), '0 / 4');
+  assert.deepEqual(await ranks(), [0, 0, 0, 0]);
+  await click('#sheet-home .sheet-done');
+  await click('#stats');
+  assert.match(await page.innerText('#sheet-home'), /×1/);
+  await click('#sheet-home .sheet-done');
   const picked = await cards.first().getAttribute('data-play');
   await cards.first().click();
   await page.waitForSelector('#pl-play');

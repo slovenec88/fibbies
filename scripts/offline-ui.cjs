@@ -1,0 +1,80 @@
+// Run with Playwright Core and CHROMIUM_PATH. The app skips SW installation on 127.0.0.1.
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const http = require('node:http');
+const path = require('node:path');
+const { chromium } = require('playwright-core');
+const sl = require('../voice/sl/index.json');
+const host = '127.0.0.2';
+const types = {
+  html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json',
+  ogg: 'audio/ogg', webmanifest: 'application/manifest+json', woff2: 'font/woff2', svg: 'image/svg+xml', png: 'image/png',
+};
+
+// Hold the worker until the first spoken cue is requested, as on a slow first install.
+let release;
+const firstCue = new Promise(resolve => { release = resolve; });
+const server = http.createServer(async (req, res) => {
+  const file = req.url === '/' ? 'index.html' : req.url.slice(1);
+  try {
+    if (!/^(index\.html|sw\.js|styles\.css|friends\.css|manifest\.webmanifest|(?:js|icons|fonts|voice\/sl)\/[\w./-]+)$/.test(file)
+        || file.includes('..')) return res.writeHead(404).end();
+    if (file === 'sw.js') await firstCue;
+    if (file === 'voice/sl/' + sl.Vdih) release();
+    const body = await fs.readFile(path.join(__dirname, '..', file));
+    res.writeHead(200, { 'Content-Type': types[path.extname(file).slice(1)], 'Cache-Control': 'no-store' }).end(body);
+  } catch { res.writeHead(404).end(); }
+});
+
+async function run(browser) {
+  await new Promise((ok, fail) => server.once('error', fail).listen(0, host, ok));
+  const origin = 'http://' + host + ':' + server.address().port;
+  const page = await browser.newPage({ locale: 'sl' });
+  await page.context().route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
+  await page.addInitScript(() => localStorage.setItem('fibbies.safety-seen', '1'));
+  await page.goto(origin);
+  await page.click('#zen-hub');
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const ready = await page.evaluate(async count => {
+    const cache = await caches.open('fibbies-voice');
+    for (let i = 0; i < 120; i++) {
+      if ((await cache.keys()).filter(r => r.url.endsWith('.ogg')).length === count) return true;
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    return false;
+  }, new Set(Object.values(sl)).size);
+  assert.ok(ready, 'the first voice request should warm the cache after installation');
+
+  server.close();
+  server.closeAllConnections();
+  await page.context().setOffline(true);
+  const served = new Set();
+  page.on('response', r => {
+    if (r.ok() && r.fromServiceWorker()) served.add(new URL(r.url()).pathname);
+  });
+  await page.reload();
+  await page.waitForSelector('#zen-hub');
+  const decoded = await page.evaluate(async () => {
+    const { hasClips, clipFor, prepareCue } = await import('./js/voice-clips.js');
+    if (!await hasClips()) return [];
+    const ctx = new AudioContext();
+    const durations = [];
+    for (const word of ['Vdih', 'Izdih']) durations.push((await prepareCue(ctx, clipFor(word))).buffer.duration);
+    await ctx.close();
+    return durations;
+  });
+  for (const url of ['/', '/js/breathing.js', '/js/level-meter.js', '/js/habitats.js',
+    '/voice/sl/index.json', '/voice/sl/' + sl.Vdih, '/voice/sl/' + sl.Izdih]) assert.ok(served.has(url), url);
+  assert.ok(decoded.length === 2 && decoded.every(d => d > 0));
+  console.log('Offline after one visit: app, breathing, habitats, inline progress and both Slovenian cues passed');
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  try { await run(browser); }
+  finally {
+    release();
+    if (server.listening) server.close();
+    await browser.close();
+  }
+})();

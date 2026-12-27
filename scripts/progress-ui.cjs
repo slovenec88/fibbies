@@ -143,7 +143,7 @@ async function run(browser) {
   const compact = await context.newPage();
   await compact.setViewportSize({ width: 320, height: 568 });
   await compact.goto(origin + '/?compact#/r/upper-warmup');
-  await compact.click('#dt-start');
+  await compact.press('#dt-start', 'Enter');
   await compact.click('#pl-play');
   for (let i = 0; i < 3; i++) await compact.click('#pl-next');
   await other.click('#lang-open');
@@ -176,7 +176,7 @@ async function run(browser) {
   await click('#dt-settings');
   await click('#set-close');
   await page.waitForSelector('.lengths [data-v="0.8"][aria-pressed=true]');
-  await click('#dt-start');
+  await page.press('#dt-start', 'Enter');
   await click('#pl-play');
   await click('#pl-next');
   assert.match(await page.innerText('#pl-badge'), /4:08/); // 4:16 minus the skipped preparation

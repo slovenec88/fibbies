@@ -2,7 +2,7 @@
 import { native } from './native.js';
 import { speechLang, onLangChange } from './i18n.js';
 import { bestVoice, PACE } from './voice-pick.js';
-import { clipFor, playClip, stopClips, hasClips, afterClips } from './voice-clips.js';
+import { clipFor, prepareCue, playClip, stopClips, hasClips, afterClips } from './voice-clips.js';
 let ctx = null;
 let music = null;
 let master = null;
@@ -177,12 +177,6 @@ export const fx = {
   },
   /** One star lighting up (pitch rises with n). */
   star(n = 1) { if (this.on) { bell(988 * Math.pow(1.26, n - 1), 0, 0.5, 0.14, 'triangle'); bell(1976 * Math.pow(1.26, n - 1), 0.02, 0.4, 0.06); } },
-  levelUp() {
-    if (!this.on) return;
-    [523, 659, 784, 1047].forEach((f, i) => bell(f, i * 0.09, 0.4, 0.18, 'triangle'));
-    bell(1568, 0.38, 1.2, 0.2);
-    bell(2093, 0.38, 1.2, 0.12);
-  },
 };
 
 document.addEventListener('visibilitychange', () => {
@@ -232,6 +226,23 @@ function primeVoice() {
 
 export const voiceGuide = {
   enabled: true,
+  // Timed cues must be ready as a set. Never queue a late instruction or switch
+  // voices halfway through an exercise if a recording is unavailable.
+  async prepareCues(texts) {
+    const lang = speechLang();
+    if (!this.enabled || !ctx || !(await hasClips()) || speechLang() !== lang) return;
+    const files = texts.map(clipFor);
+    if (!files.every(Boolean)) return;
+    try {
+      const clips = await Promise.all(files.map(file => prepareCue(ctx, file)));
+      return i => {
+        if (!this.enabled || speechLang() !== lang || ctx.state !== 'running') return;
+        this.stopDevice();
+        playClip(ctx, master, clips[i], true);
+        return true;
+      };
+    } catch { /* The visual guide still works offline without cached clips. */ }
+  },
   /**
    * Speaks `text`: the recorded neural voice when this line was recorded, otherwise the device voice.
    * `alt`: a name-free version of a line with a name in it (Fibbie names can't be recorded), used

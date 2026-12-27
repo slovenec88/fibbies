@@ -1,7 +1,7 @@
 import { bindPull, quiet } from './pull.js';
-import { levelShow } from './level-show.js';
+import { levelMeter } from './level-meter.js';
 // The end-of-session payoff: chest drop, open, count-up, multipliers, loot, XP.
-import { TIERS, levelProgress, fmtBig } from './rewards.js';
+import { TIERS } from './rewards.js';
 import { critterSVG, chestSVG, esc, stars } from './critter.js';
 import { fx, voiceGuide, haptics } from './audio.js';
 import { t, getLang, numLocale } from './i18n.js';
@@ -49,17 +49,10 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
         <div class="rw-count">
           <div class="rw-label">${t('fibersLabel')}</div>
           <div class="rw-big-wrap"><div class="rw-big">0</div></div>
+          <div class="rw-level"></div>
           <div class="rw-mults"></div>
         </div>
         <div class="rw-loot"></div>
-        <div class="rw-level">
-          <div class="rw-lv-row">
-            <span class="rw-lv" id="rw-lv">${t('lv', { n: rw.levelBefore })}</span>
-            <div class="rw-bar"><i id="rw-fill"></i></div>
-            <span class="rw-lv next" id="rw-lv-next">${t('lv', { n: rw.levelBefore + 1 })}</span>
-          </div>
-          <div class="rw-xp" id="rw-xp"></div>
-        </div>
         <div class="rw-stats">${stats.map(([v, l]) => `<span><b>${esc(v)}</b>${esc(l)}</span>`).join('')}</div>
         <div class="rw-actions">
           <button class="rw-btn primary ripple" id="rw-home"><span aria-hidden="true" class="ms filled">check</span>${t('collect')}</button>
@@ -70,7 +63,7 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
 
   const $ = (s) => root.querySelector(s);
   const wrap = $('.reward');
-  wrap.style.setProperty('--levelup-text', JSON.stringify(t('levelUp')));
+  const updateLevel = levelMeter($('.rw-level'), rw);
   const big = $('.rw-big');
   const bigWrap = big.parentElement;
   const inner = $('.rw-inner');
@@ -96,7 +89,7 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
   wrap.dataset.power = ['0', '2', '3', '3'][rw.tier]; // light, rays and glow: wooden gentle, rare bright, epic and legendary full
   $('#rw-home').onclick = () => { stop(); onHome(); };
   // Pulls never cut the show short; only this small Skip button does.
-  let releasePull = null, celebration;
+  let releasePull = null;
   let skipped = false;
   $('#rw-skip').onclick = () => {
     fast = true;
@@ -110,7 +103,6 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
     // A wait already running (the burst playing out, say) ends now instead of finishing its time.
     for (const [id, res] of waits) { clearTimeout(id); timers.delete(id); res(); }
     waits.clear();
-    celebration?.close();
     releasePull?.();
   };
   // Start with the chest in the middle of the screen; it moves up once it opens.
@@ -146,7 +138,6 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
     musicWanted = false;
     document.removeEventListener('visibilitychange', onVis);
     removeEventListener('resize', onResize);
-    celebration?.close();
     releasePull?.();
     fx.musicStop();
     clearInterval(ambient);
@@ -243,7 +234,10 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
   let gliding = false;
   const chestPos = () => (gliding ? centerOf($('.rw-chest'), 0.45) : (chestAt ||= centerOf($('.rw-chest'), 0.45)));
 
-  function setBig(v) { big.textContent = fmt(v); }
+  function setBig(v) {
+    big.textContent = fmt(v);
+    updateLevel(v, fast);
+  }
   function countTo(from, to, ms) {
     chestAt = null; // re-measure once per count, not on every particle
     return new Promise((res) => {
@@ -621,13 +615,6 @@ $('.chest-base').animate([{transform:'scale(1.13,.83)'},{transform:'scale(.95,1.
       voiceGuide.say(t('say.ranAway', { name: f.name }), { interrupt: false, alt: t('say.ranAwayAny') });
     }
 
-    // 7. XP bar (can cross several levels)
-    await sleep(700);
-    if (!alive) return;
-    wrap.classList.add('show-level');
-    await animateXP();
-    if (!alive) return;
-
     await sleep(200);
     if (!alive) return;
     wrap.classList.add('done');
@@ -636,61 +623,6 @@ $('.chest-base').animate([{transform:'scale(1.13,.83)'},{transform:'scale(.95,1.
     ambient = setInterval(() => { if (alive && !document.hidden) { vfx.embers(1); if (P >= 2.2) vfx.twinkles(1, 0.6); } }, 450);
     const act = $('.rw-actions');
     if (act.getBoundingClientRect().bottom > innerHeight) act.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }
-
-  async function animateXP() {
-    const fill = $('#rw-fill');
-    let xp = rw.xpBefore;
-    const end = rw.xpAfter;
-    const show = (v) => {
-      const p = levelProgress(v);
-      fill.style.transform = `scaleX(${Math.min(1, p.frac)})`;
-      $('#rw-lv').textContent = t('lv', { n: p.level });
-      $('#rw-lv-next').textContent = t('lv', { n: p.level + 1 });
-      $('#rw-xp').textContent = `${fmtBig(p.into)} / ${fmtBig(p.need)} XP`;
-    };
-    show(xp);
-    let guard = 0;
-    while (xp < end && alive && guard++ < 50) {
-      const p = levelProgress(xp);
-      const levelEnd = xp - p.into + p.need;
-      const target = Math.min(end, levelEnd);
-      const up=target===levelEnd;
-      await tween(xp,target,fast?0:700,value=>show(up?Math.min(value,levelEnd-1):value));
-      if(!alive)return;
-      xp=target;
-      if(up&&!fast){
-        fill.style.transform='scaleX(1)';
-        $('#rw-xp').textContent=fmtBig(p.need)+' / '+fmtBig(p.need)+' XP';
-        const l=centerOf($('#rw-lv-next'));
-        vfx.burst(l.x,l.y,14+P*6,['star','spark','band'],.6);
-        await sleep(250);
-        if(!alive)return;
-        if(!fast){
-          celebration=levelShow(p.level,levelProgress(end).level);
-          await celebration.finished;
-          if(!alive)return;
-          xp=end;
-          $('.rw-level').classList.add('levelup');
-          voiceGuide.say(t('say.levelUp',{n:levelProgress(xp).level}),{interrupt:false,alt:t('say.levelUpAny')});
-        }
-      }
-    }
-    show(end);
-  }
-
-  function tween(from, to, ms, cb) {
-    return new Promise((res) => {
-      if (ms <= 0) { cb(to); res(); return; }
-      let t0 = null;
-      const step = (now) => {
-        if (t0 === null) t0 = now;
-        const p = Math.max(0, Math.min(1, (now - t0) / ms));
-        cb(from + (to - from) * (1 - Math.pow(1 - p, 2)));
-        if (p >= 1 || fast || !alive) { cb(to); res(); } else requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    });
   }
 
   run();

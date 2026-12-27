@@ -6,6 +6,7 @@
 //   an empty value, so the next save never destroys the only copy.
 // - Failed writes (storage full, private mode) are reported once, so progress is never lost silently.
 
+import { ROUTINES } from './data.js';
 import { CATCH_LIMIT, FIBBIES, parseKey, keyOf } from './fibbies.js';
 
 const PREFIX = 'limber.';
@@ -152,7 +153,9 @@ function progressState(data) {
       && (!('secs' in e) || count(e.secs)) && (!('cat' in e) || typeof e.cat === 'string'))) return 'invalid';
     if (!Array.isArray(flex) || !flex.every(validFlex)) return 'invalid';
     if ('limber.profile' in data) return validProfile(JSON.parse(data['limber.profile'])) ? 'valid' : 'invalid';
-    return history.length + flex.length + favorites.length > 0 ? 'valid' : 'empty';
+    if (history.length || flex.length) return 'valid';
+    // Older backups may contain retired routines. At least one favorite must still be usable here.
+    return ROUTINES.some(r => favorites.includes(r.id)) ? 'valid' : 'empty';
   } catch { return 'invalid'; }
 }
 

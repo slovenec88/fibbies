@@ -52,6 +52,18 @@ await test('favorites survive a backup before the first workout and malformed li
   assert.throws(() => S.replaceProgress({ 'limber.favorites': '[null]' }), /Invalid progress/);
   assert.deepEqual(S.snapshotProgress(), saved.data);
 });
+await test('unknown favorites alone cannot replace progress, but old IDs do not block usable backups', () => {
+  const saved = { 'limber.profile': profile(2500000) };
+  reset(saved);
+  const data = { 'limber.favorites': '["no-such-id"]' };
+  assert.equal(S.readBackupCode('FIBBIES1:' + btoa(JSON.stringify({ v: 1, data }))), null);
+  assert.throws(() => S.replaceProgress(data), /Invalid progress/);
+  assert.deepEqual(S.snapshotProgress(), saved);
+  S.replaceProgress({ ...data, ...saved });
+  assert.deepEqual(S.snapshotProgress(), { ...data, ...saved });
+  S.replaceProgress({ 'limber.favorites': '["no-such-id","top5-before"]' });
+  assert.deepEqual(S.readJSON('limber.favorites', []), ['no-such-id', 'top5-before']);
+});
 await test('unreadable data is rescued, not dropped', () => {
   reset({ 'limber.profile': '{"xp": 1' });
   assert.equal(S.readJSON('limber.profile', 'fallback'), 'fallback');

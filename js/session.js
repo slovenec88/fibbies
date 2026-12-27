@@ -115,7 +115,7 @@ export class Session {
       const m = st.move;
       const cue = m.stretch.cues[0];
       setTimeout(() => {
-        if (this.step === st && !this.paused) voiceGuide.say(cue, { interrupt: false });
+        if (this.step === st && !this.paused && !this.finished) voiceGuide.say(cue, { interrupt: false });
       }, 450);
     }
   }
@@ -199,7 +199,7 @@ export class Session {
     clearInterval(this.timer);
     sfx.complete();
     haptics.buzz([80, 80, 80, 80, 200]);
-    voiceGuide.say(t('say.done'));
+    voiceGuide.stop();
     this.onDone?.(this);
   }
 }

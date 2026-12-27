@@ -1,11 +1,14 @@
 import { habitatSVG } from './habitats.js';
 import { addCard, resetCards, drawCards, celebrateCard, lightChests } from './challenge.js';
 import { STRETCHES, CATEGORIES, FOCUS, ROUTINES, routineSeconds, buildTimeline, sideLabel, holdSecs, routineScale } from './data.js';
+import { environment, setLandscape } from './landscape.js';
+import { launchControl } from './launch.js';
+import { setupBreathing, openBreathing, breathCues, canWindDown, windDownSeconds } from './breathing.js';
 import { Figure } from './figure.js';
 import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
 import { wakeLock } from './wakelock.js';
 import { Session } from './session.js';
-import { loadProfile, saveProfile, computeReward, regularDays, applyReward, todaysChests, todaysCats, counts, levelProgress, fmtBig, QUESTS, dailyBonus, LONG_SECS, TIERS } from './rewards.js';
+import { loadProfile, saveProfile, computeReward, regularDays, applyReward, todaysChests, todaysCats, counts, levelProgress, fmtBig, xpLabel, QUESTS, dailyBonus, LONG_SECS, TIERS } from './rewards.js';
 import { collectionHTML, formsHTML, albumHTML } from './friends-ui.js';
 import { fibbie, parseKey, countOf, mergeFibbies, MAX_STAGE } from './fibbies.js';
 import { FLEX_TESTS, WEEK_DAYS, loadFlex, saveFlex, scoreOf, levelOf, cleanAnswer, imbalances, daysSinceLast, fmtDay, flexChartSVG, chartPoints } from './flex.js';
@@ -23,6 +26,7 @@ import { APP_VERSION } from './version.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 setupInstallPrompt();
+setupBreathing();
 
 // ---------- Storage ----------
 // All reads and writes go through js/storage.js (unreadable data is rescued, failed writes reported).
@@ -251,7 +255,7 @@ function daysThisWeek() {
   return n;
 }
 
-const todayOrder = () => [...todaysCats(log, dayKey())].filter((c) => QUESTS.some((q) => q.cat === c));
+const todayOrder = (day = dayKey()) => [...todaysCats(log, day)].filter((c) => QUESTS.some((q) => q.cat === c));
 const homeSheet = $('#sheet-home');
 homeSheet.addEventListener('close', () => { if (!homeSheet.open) homeSheet.replaceChildren(); });
 function showHomeSheet(title, content) {
@@ -272,10 +276,9 @@ function renderProgress() {
   const st = streak();
   const tier = Math.min(n, TIERS.length - 1);
   const title = n === 4 ? t('challengeDone') : TIERS[tier].label;
-  const bonus = `${t('todayBonus')} ×${fmtX(dailyBonus(new Set(order)))}`;
   $('#progress-card').innerHTML = `
     <div class="home-head">${palHTML(lp)}<strong>Fibbies</strong>
-      <button id="stats" aria-label="${esc(t('statStreak') + ' ' + st + ', ' + t('level', { n: lp.level }))}" aria-haspopup="dialog"><span class="ms filled" aria-hidden="true">local_fire_department</span>${st}<span class="lvtag">${t('level', { n: lp.level })}</span></button>
+      <button id="stats" aria-label="${esc(st + ' ' + t('statStreak', { n: st }) + ', ' + t('level', { n: lp.level }))}" aria-haspopup="dialog"><span class="ms filled" aria-hidden="true">local_fire_department</span>${st}<span class="lvtag">${t('level', { n: lp.level })}</span></button>
       <button id="btn-settings" class="icon-btn ripple" aria-label="${esc(t('settings'))}"><span class="ms" aria-hidden="true">tune</span></button>
     </div>
     <button id="prize" class="ripple${n === 4 ? ' allDone' : ''}" aria-haspopup="dialog">
@@ -289,12 +292,16 @@ function renderProgress() {
     </button>
     <div class="home-title"><h2>${t('challenge')}</h2><span class="score">${n} / 4</span></div>`;
   $('#prize').onclick = () => {
-    const totals = todaysChests(log, dayKey());
+    // Home can stay visible across 2 AM without a visibilitychange.
+    refreshIfNewDay();
+    const day = dayKey();
+    const done = new Set(todayOrder(day));
+    const totals = todaysChests(log, day);
     const chests = TIERS.map((item, i) => {
       const count = totals[i];
       const status = i === 3 ? `<b>${count}×</b>`
         : `<span class="ms filled" role="img" aria-label="${esc(t('doneToday'))}">check_circle</span>`;
-      return `<li class="${count ? 'earned' : ''}" ${i === n ? 'aria-current="step"' : ''}>
+      return `<li class="${count ? 'earned' : ''}" ${i === done.size ? 'aria-current="step"' : ''}>
         <div class="daily-art">${chestSVG(i).replaceAll('chest-glow-g', 'todayGlow' + i)}</div>
         <span>${esc(item.label)}</span>
         ${count ? status : ''}
@@ -302,21 +309,24 @@ function renderProgress() {
     }).join('');
     showHomeSheet(t('todayChests'), `
       <ol class="daily-chests">${chests}</ol>
-      <div class="daily-bonus"><strong>${t('todayBonus')}</strong><b>×${fmtX(dailyBonus(new Set(order)))}</b></div>
-      <p>${t(n === 4 ? 'fullBonus' : 'rewardRules')}</p>
+      <div class="daily-bonus"><strong>${t('todayBonus')}</strong><b>×${fmtX(dailyBonus(done))}</b></div>
+      <p>${t(done.size === 4 ? 'fullBonus' : 'rewardRules')}</p>
       <p class="daily-extra">${chestHint(false)}</p>`);
     lightChests(homeSheet);
   };
   palContext(n);
-  $('#stats').onclick = () =>
+  $('#stats').onclick = () => {
+    refreshIfNewDay();
+    const bonus = `${t('todayBonus')} ×${fmtX(dailyBonus(todaysCats(log, dayKey())))}`;
     showHomeSheet(
       t('level', { n: lp.level }),
       `
-    <p>${t('days', { n: st })} · ${t('thisWeek', { n: daysThisWeek() })}</p>
+    <p>${t('days', { n: streak() })} · ${t('thisWeek', { n: daysThisWeek() })}</p>
     <p>${t('fibersStretched', { x: fmtBig(p.fibers) })}</p>
     <div class="pc-bar"><i style="width:${lp.frac * 100}%"></i></div>
-    <p>${fmtBig(lp.into)} / ${fmtBig(lp.need)} XP</p><p>${bonus}</p>`,
+    <p>${xpLabel(lp)}</p><p>${bonus}</p>`,
     );
+  };
   celebrateBonus(new Set(order));
 }
 
@@ -355,6 +365,13 @@ const readPins = () => {
   const pins = readJSON('limber.favorites', []);
   return new Set(Array.isArray(pins) ? pins.filter(routineById) : []);
 };
+function syncFavoriteButtons(pins) {
+  for (const button of document.querySelectorAll('[data-fav]')) {
+    const pinned = pins.has(button.dataset.fav);
+    button.setAttribute('aria-pressed', pinned);
+    button.firstElementChild.classList.toggle('filled', pinned);
+  }
+}
 function favoriteButton(r, pins, detail = false) {
   const pinned = pins.has(r.id);
   return `<button ${detail ? 'id="pin-detail"' : ''} class="heart" data-fav="${r.id}" aria-pressed="${pinned}" aria-label="${esc(t('favorites') + ' · ' + r.title)}"><span aria-hidden="true" class="ms ${pinned ? 'filled' : ''}">favorite</span></button>`;
@@ -832,10 +849,7 @@ document.addEventListener('click', (e) => {
       return;
     }
     $('.favorite-error')?.remove();
-    for (const b of document.querySelectorAll(`[data-fav="${id}"]`)) {
-      b.setAttribute('aria-pressed', pins.has(id));
-      b.firstElementChild.classList.toggle('filled', pins.has(id));
-    }
+    syncFavoriteButtons(pins);
     renderMine();
     return;
   }
@@ -847,7 +861,9 @@ document.addEventListener('click', (e) => {
 
 // ---------- Detail ----------
 let refreshDetail;
-function renderDetail(r, override = null) {
+let stopLaunch;
+function renderDetail(r, override = null, windDown = false) {
+  stopLaunch?.();
   const v = $('#view-detail');
   let scale = override ?? settings.scale;
   const { moves } = buildTimeline(r, scale);
@@ -873,17 +889,25 @@ function renderDetail(r, override = null) {
         <span class="stat-pill"><span aria-hidden="true" class="ms">format_list_bulleted</span>${movesText(r)}</span>
         ${moves.some((m) => m.side) ? `<span class="stat-pill"><span aria-hidden="true" class="ms">swap_horiz</span>${t('bothSides')}</span>` : ''}
       </div>
-      <div class="detail-fig"></div>
+      <div class="zen-backdrop"><div class="detail-fig"></div></div>
     </div>
     <h3 id="dt-length">${t('thisLength')}</h3>
     <div class="lengths" role="group" aria-labelledby="dt-length">
       ${lengths.map(([value, label]) => `<button class="ripple" data-v="${value}">${esc(label)}<b>${fmtTime(routineSeconds(r, value))}</b></button>`).join('')}
     </div>
+    ${canWindDown(r) ? `<label class="zen-choice">
+      <span class="ms" aria-hidden="true">spa</span>
+      <span><b>${t('threeBreaths')}</b><small>${t('afterLast')} · +${windDownSeconds}${t('sec')}</small></span>
+      <input type="checkbox" class="switch" id="zen-check" ${windDown ? 'checked' : ''}>
+    </label>` : ''}
     <div class="detail-tip"><span aria-hidden="true" class="ms">volume_up</span><span>${t('soundTip')}</span></div>
     <div class="move-list"><h3>${t('whatYoullDo')}</h3></div>
     <div class="start-bar">
-      <button class="fab-ext ripple" id="dt-start"><span aria-hidden="true" class="ms filled">play_arrow</span><span id="dt-time" aria-live="polite"></span></button>
+      <button class="workout-launch" id="dt-start" aria-describedby="dt-time"><span id="dt-time" aria-live="polite"></span></button>
     </div>`;
+  setLandscape(v.querySelector('.zen-backdrop'), environment(r), v.querySelector('.detail-hero'));
+  const ending = v.querySelector('#zen-check');
+  if (ending) ending.onchange = () => { windDown = ending.checked; };
   const df = new Figure(firstStretch(r));
   v.querySelector('.detail-fig').appendChild(df.svg);
   animate(df, { paused: () => movePreview.open });
@@ -902,7 +926,7 @@ function renderDetail(r, override = null) {
       <span class="ms mr-more" aria-hidden="true">chevron_right</span>`;
     row.querySelector('.mr-thumb').appendChild(staticFig(s, 0.5));
     times.push({ el: row.querySelector('.mr-time span'), s, secs });
-    row.onclick = () => openMovePreview(id, r.hue);
+    row.onclick = () => openMovePreview(id, r);
     ml.appendChild(row);
   };
   if (r.blocks) {
@@ -919,13 +943,13 @@ function renderDetail(r, override = null) {
   } else r.items.forEach(addRow);
   $('#dt-back').onclick = () => back();
   $('#dt-settings').onclick = openSettings;
-  refreshDetail = () => renderDetail(r, override);
+  refreshDetail = () => renderDetail(r, override, windDown);
   function setLength(value, animateChange = false) {
     scale = value;
     if (animateChange) override = value;
     const selected = routineScale(r, scale);
     v.querySelectorAll('.lengths button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === String(selected)));
-    $('#dt-time').textContent = `${t('start')} · ${fmtTime(routineSeconds(r, scale))}`;
+    $('#dt-time').textContent = fmtTime(routineSeconds(r, scale));
     for (const { el, s, secs } of times) {
       el.textContent = holdSecs(s, secs, routineScale(r, scale), r.cat === 'strength') + t('sec');
     }
@@ -940,20 +964,21 @@ function renderDetail(r, override = null) {
     if (!b || b.getAttribute('aria-pressed') === 'true') return;
     setLength(b.dataset.v === 'flex' ? 'flex' : Number(b.dataset.v), true);
   };
-  $('#dt-start').onclick = () => startRoutine(r.id, scale);
+  stopLaunch = launchControl($('#dt-start'), () => startRoutine(r.id, scale, false, windDown));
 }
 
 const movePreview = $('#sheet-move');
 const movePreviewFig = $('#move-preview-fig');
 const movePreviewClose = $('#move-preview-close');
 let movePreviewAnimation;
-function openMovePreview(id, hue) {
+function openMovePreview(id, r) {
   const stretch = STRETCHES[id];
-  movePreview.style.setProperty('--h', hue);
+  movePreview.style.setProperty('--h', r.hue);
   $('#move-preview-title').textContent = stretch.name;
   $('#move-preview-guide').textContent = exerciseGuide(id);
   const figure = new Figure(stretch);
   movePreviewFig.replaceChildren(figure.svg);
+  setLandscape(movePreviewFig, environment(r));
   animated.delete(movePreviewAnimation);
   movePreviewAnimation = animate(figure, { paused: () => !movePreview.open });
   movePreview.scrollTop = 0;
@@ -974,18 +999,19 @@ let stageAnim = null;
 let nextFig = null;
 const RING = 2 * Math.PI * 52;
 
-function startRoutine(id, scale = settings.scale, repeat = false) {
+function startRoutine(id, scale = settings.scale, repeat = false, windDown = false) {
   unlockAudio();
   wakeLock.on();
-  pendingStart = { id, scale };
+  pendingStart = { id, scale, windDown };
   (repeat ? replace : go)(`#/play/${id}`);
 }
 let pendingStart = null;
 let defaultAtStart;
 
-function openPlayer(r, scale) {
+function openPlayer(r, scale, windDown) {
   session?.destroy();
   const pl = $('#player');
+  setLandscape($('#pl-stage'), environment(r), pl);
   $('#pl-routine').textContent = r.title;
   pl.dataset.hue = '';
   pl.style.setProperty('--h', r.hue);
@@ -996,6 +1022,7 @@ function openPlayer(r, scale) {
     onTick: renderTick,
     onDone: finish,
   });
+  session.windDown = windDown && canWindDown(r);
   // segments: one per hold
   $('#pl-segments').innerHTML = session.moves.map(() => '<div class="seg"><i></i></div>').join('');
   if (!stageFig) {
@@ -1211,15 +1238,23 @@ function finish(s, at = Date.now()) {
     wakeLock.off();
     return retrySave(() => finish(s, at), leavePlayer);
   }
-  lastResult = { routine: s.routine, scale: s.scale, secs, moves: moveCount(s.routine), reward, shown: false };
+  // The completion line lasts longer than the delay before the first inhale.
+  const cues = s.windDown && reward ? breathCues() : null;
+  if (!cues) voiceGuide.say(t('say.done'));
+  lastResult = { routine: s.routine, scale: s.scale, windDown: s.windDown, secs, moves: moveCount(s.routine), reward, shown: false };
   wakeLock.off();
   clearTimeout(doneTimer);
   doneTimer = setTimeout(() => {
     doneTimer = null;
     if (currentView !== 'player' || session !== s) return;
-    session = null;
-    allowLeave = true;
-    replace(`#/done/${s.routine.id}`);
+    const showReward = () => {
+      if (session !== s || currentView !== 'player') return;
+      session = null;
+      allowLeave = true;
+      replace(`#/done/${s.routine.id}`);
+    };
+    if (cues) openBreathing(environment(s.routine), showReward, cues);
+    else showReward();
   }, 900);
 }
 
@@ -1229,7 +1264,7 @@ function renderDone() {
   if (!res || res.shown) { replace('#/'); return; }
   res.shown = true;
   const r = res.routine;
-  const again = () => startRoutine(r.id, settings.scale === defaultAtStart ? res.scale : settings.scale, true);
+  const again = () => startRoutine(r.id, settings.scale === defaultAtStart ? res.scale : settings.scale, true, res.windDown);
   rewardPlayer?.stop();
   if (!res.reward) {
     v.innerHTML = `
@@ -1437,6 +1472,9 @@ function route() {
   if (movePreview.open) movePreview.close();
   const hash = location.hash || '#/';
   const [, view, id] = hash.split('/');
+  stopLaunch?.();
+  stopLaunch = null;
+  if ($('#breathe').open) $('#breathe').close();
 
   // Back must not detach a pending save from its player and reward screen.
   if (currentView === 'player' && session?.finished && saveDialog.open) {
@@ -1459,10 +1497,10 @@ function route() {
   } else if (view === 'play' && routineById(id)) {
     if (pendingStart?.id === id || (session && session.routine.id === id && !session.finished)) {
       if (pendingStart?.id === id) {
-        const { scale } = pendingStart;
+        const { scale, windDown } = pendingStart;
         pendingStart = null;
         show('player');
-        openPlayer(routineById(id), scale);
+        openPlayer(routineById(id), scale, windDown);
       } else show('player');
     } else {
       // reload on player URL: go to the routine page instead (needs a tap to start audio)
@@ -1599,6 +1637,7 @@ function refreshDashboard() {
 window.addEventListener('storage', (e) => {
   if (e.storageArea !== localStorage) return;
   if (e.key === null || e.key === 'limber.history') log = readLog();
+  if (e.key === null || e.key === 'limber.favorites') syncFavoriteButtons(readPins());
   if (e.key === null || e.key === 'limber.settings') {
     Object.assign(settings, defaults, readSettings());
     applySettings();

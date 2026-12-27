@@ -59,6 +59,14 @@ export function fmtBig(n) {
   return n.toLocaleString('en-US');
 }
 
+// Close to a threshold the compact labels can both round to the same value.
+export function xpLabel({ into, need }) {
+  const part = fmtBig(into);
+  const target = fmtBig(need);
+  if (part !== target) return `${part} / ${target} XP`;
+  return `${into.toLocaleString(numLocale())} / ${need.toLocaleString(numLocale())} XP`;
+}
+
 // ---------- Quests ----------
 export const QUESTS = [
   { cat: 'before', icon: 'bolt' },

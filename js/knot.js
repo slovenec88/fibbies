@@ -1,5 +1,5 @@
 import { bindPull, center, quiet } from './pull.js';
-import { levelShow } from './level-show.js';
+import { levelMeter } from './level-meter.js';
 import { createFx } from './fx-canvas.js';
 import { fx, haptics } from './audio.js';
 import { t, numLocale } from './i18n.js';
@@ -39,7 +39,7 @@ export function playKnot(view, reward, { onHome, onAgain, note }) {
   view.innerHTML = `<div class="reward kp">
     <div class="kp-rays"></div>
     <button class="kp-close" aria-label="${esc(t('close'))}"><span class="ms">close</span></button>
-    <div class="kp-score">${esc(t('fibersLabel'))}<strong class="kp-num">+0</strong></div>
+    <div class="kp-score">${esc(t('fibersLabel'))}<strong class="kp-num">+0</strong><div class="rw-level"></div></div>
     <button class="kp-pad rw-earned">
       <svg class="kp-ties" viewBox="-200 -60 400 120"><path/><path/><path/><path/></svg>
       <span class="rw-knot">${KNOT_SVG}</span>
@@ -57,6 +57,7 @@ export function playKnot(view, reward, { onHome, onAgain, note }) {
     pad = $('.kp-pad'),
     ball = $('.rw-knot'),
     num = $('.kp-num');
+  const updateLevel = levelMeter($('.rw-level'), reward);
   $('.kp-close').onclick = $('#rw-home').onclick = onHome;
   $('#rw-again').onclick = onAgain;
   const colors = ['#ff8999', '#ffab68', '#ffdb56'];
@@ -65,7 +66,6 @@ export function playKnot(view, reward, { onHome, onAgain, note }) {
     timers = [];
   let hits = 0,
     unbind,
-    show,
     alive = true;
   const later = (ms, fn) => timers.push(setTimeout(fn, ms));
   function prepare() {
@@ -160,7 +160,9 @@ export function playKnot(view, reward, { onHome, onAgain, note }) {
         if (!alive) return;
         e.remove();
         landed++;
-        num.textContent = '+' + fmt.format(Math.round((reward.total * landed) / fibers.length));
+        const earned = Math.round((reward.total * landed) / fibers.length);
+        num.textContent = '+' + fmt.format(earned);
+        updateLevel(earned);
         if (landed % 3 === 0) {
           fx.count(landed / fibers.length);
           v.burst(x, y, 5, ['spark', 'star'], 0.45);
@@ -170,6 +172,7 @@ export function playKnot(view, reward, { onHome, onAgain, note }) {
     });
   }
   function finish() {
+    updateLevel(reward.total);
     num.textContent = '+' + reward.total.toLocaleString(numLocale());
     if (!quiet()) {
       v.rockets(4);
@@ -180,11 +183,6 @@ export function playKnot(view, reward, { onHome, onAgain, note }) {
     root.classList.add('paid');
     $('.kp-guide').textContent = note;
     $('#rw-home').focus({ preventScroll: true });
-    if (reward.levelAfter > reward.levelBefore) {
-      later(850, () => {
-        show = levelShow(reward.levelBefore, reward.levelAfter);
-      });
-    }
   }
   prepare();
   return {
@@ -192,7 +190,6 @@ export function playKnot(view, reward, { onHome, onAgain, note }) {
       alive = false;
       unbind();
       timers.forEach(clearTimeout);
-      show?.close();
       v.stop();
     },
   };

@@ -11,13 +11,10 @@ const INK = '#2b2233';
 
 // The same drawing as icons/icon.svg: big and low in its tile, the body running off the bottom edge.
 // Arms, eyes and mouth are their own groups so they can move.
-export const ART = `<defs><radialGradient id="pal-bg" cx="50%" cy="42%" r="72%"><stop offset="0" stop-color="#2fbf98"/><stop offset="1" stop-color="#00594a"/></radialGradient>
-  <clipPath id="pal-clip"><rect width="120" height="120" rx="26"/></clipPath></defs>
-  <g clip-path="url(#pal-clip)"><rect width="120" height="120" fill="url(#pal-bg)"/>
-  <g transform="translate(-7.2 -6) scale(1.12)"><g class="pal-body">
+export const palBody = (height) => `<g class="pal-body">
     <g class="pal-arm pal-arm-l"><path d="M36 64 Q22 48 18 36" stroke="#3fa65a" stroke-width="9" fill="none" stroke-linecap="round"/><circle cx="18" cy="36" r="6.5" fill="#93df9f"/></g>
     <g class="pal-arm pal-arm-r"><path d="M84 64 Q98 48 102 36" stroke="#3fa65a" stroke-width="9" fill="none" stroke-linecap="round"/><circle cx="102" cy="36" r="6.5" fill="#93df9f"/></g>
-    <rect x="26" y="34" width="68" height="110" rx="34" fill="#93df9f"/>
+    <rect x="26" y="34" width="68" height="${height}" rx="34" fill="#93df9f"/>
     <ellipse cx="60" cy="82" rx="23" ry="19" fill="#fff" opacity=".28"/>
     <g class="pal-eyes"><ellipse cx="47" cy="64" rx="9" ry="10.5" fill="#fff"/><ellipse cx="73" cy="64" rx="9" ry="10.5" fill="#fff"/>
       <circle cx="48" cy="66" r="6.4" fill="${INK}"/><circle cx="74" cy="66" r="6.4" fill="${INK}"/>
@@ -28,7 +25,12 @@ export const ART = `<defs><radialGradient id="pal-bg" cx="50%" cy="42%" r="72%">
     <path class="pal-grin" d="M51 75 q9 11 18 0 z" fill="${INK}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
     <rect x="27" y="42" width="66" height="9" rx="4.5" fill="#ff5d73"/>
     <path d="M92 46 l12 -6 l-2 10 z M92 47 l13 4 l-8 7 z" fill="#ff5d73"/>
-  </g></g></g>`;
+  </g>`;
+
+const ART = `<defs><radialGradient id="pal-bg" cx="50%" cy="42%" r="72%"><stop offset="0" stop-color="#2fbf98"/><stop offset="1" stop-color="#00594a"/></radialGradient>
+  <clipPath id="pal-clip"><rect width="120" height="120" rx="26"/></clipPath></defs>
+  <g clip-path="url(#pal-clip)"><rect width="120" height="120" fill="url(#pal-bg)"/>
+  <g transform="translate(-7.2 -6) scale(1.12)">${palBody(110)}</g></g>`;
 
 /** Your Fibbie on the home card. */
 export function palHTML(lp) {

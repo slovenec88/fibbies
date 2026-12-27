@@ -27,6 +27,9 @@ export function spokenLines(lang) {
   // session.js announce(): the rests between HIIT intervals (rests don't change with the length setting)
   for (const r of ROUTINES) for (const st of buildTimeline(r).steps) if (st.breather) lines.add(t('say.rest', { s: st.secs }));
   for (const k of ['say.half', 'say.done', 'say.voiceOn', 'say.newFriendAny', 'say.copyAny', 'say.levelUpAny', 'say.ranAwayAny', 'say.evolvedAny']) lines.add(t(k));
+  // Both the three closing breaths and the standalone exercise use this pair.
+  lines.add(t('inhale'));
+  lines.add(t('exhale'));
   // reward-screen.js: the chest name (English uses the short tier name)
   for (const tier of TIERS) lines.add(t('say.chest', { name: lang === 'en' ? tier.name : tier.label }));
   setLang(before);

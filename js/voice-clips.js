@@ -45,18 +45,26 @@ export function clipFor(text) {
 // longer lists are dropped from that cache.
 const warmed = new Set();
 function warm(lang, idx) {
-  if (warmed.has(lang) || !('caches' in self) || !navigator.serviceWorker?.controller) return;
+  if (warmed.has(lang) || !('caches' in self) || !navigator.serviceWorker) return;
   warmed.add(lang);
-  const files = new Set(Object.values(idx).map((f) => `voice/${lang}/${f}`));
   const idle = self.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
-  idle(async () => {
+  const schedule = () => idle(async () => {
     try {
       const cache = await caches.open('fibbies-voice');
+      // On the first visit the index loads before the worker controls this page.
+      // A newer tab may have cached an updated index. Keep its recordings, too.
+      const key = `voice/${lang}/index.json`;
+      const cached = await cache.match(key);
+      if (cached) idx = await cached.json();
+      else await cache.put(key, Response.json(idx));
+      const files = new Set(Object.values(idx).map((f) => `voice/${lang}/${f}`));
       const have = new Set((await cache.keys()).map((r) => new URL(r.url).pathname.replace(/^.*\/(voice\/[a-z]{2}\/)/, '$1')));
       for (const k of have) if (k.startsWith(`voice/${lang}/`) && k.endsWith('.ogg') && !files.has(k)) await cache.delete(k);
       for (const f of files) if (!have.has(f)) await fetch(f).catch(() => {});
     } catch { /* offline or storage full: they download when first played */ }
   });
+  if (navigator.serviceWorker.controller) schedule();
+  else navigator.serviceWorker.addEventListener('controllerchange', schedule, { once: true });
 }
 
 // ---- playback (Web Audio, so it mixes with the sound effects and needs no extra unlock) ----
@@ -74,14 +82,23 @@ async function decode(ctx, src) {
   return buf;
 }
 
+// Azure leaves different amounts of silence before each word. Leave 30 ms
+// of headroom for soft consonants so the voice follows the visual phase change.
+export async function prepareCue(ctx, file) {
+  const buffer = await decode(ctx, file);
+  const first = buffer.getChannelData(0).findIndex(sample => Math.abs(sample) > 0.0015);
+  return { buffer, offset: Math.max(0, first / buffer.sampleRate - 0.03) };
+}
+
 let epoch = 0; // bumped by stopClips(): queued lines from before are dropped
 let current = null;
 let queue = Promise.resolve();
 let pending = 0; // lines playing or waiting
 
 /**
- * Plays `src` through `ctx` -> `out`. interrupt: cut off what's playing; otherwise wait for it.
- * Resolves false if the clip couldn't be played (the caller then uses the device voice).
+ * Plays a URL or prepared cue through `ctx` -> `out`. interrupt: cut off what's playing; otherwise wait for it.
+ * Resolves false if a current clip couldn't be played (the caller then uses the device voice).
+ * A cancelled line always resolves true, even if a pending request fails.
  */
 export function playClip(ctx, out, src, interrupt) {
   if (interrupt) stopClips();
@@ -90,10 +107,13 @@ export function playClip(ctx, out, src, interrupt) {
   const job = queue.then(async () => {
     if (my !== epoch) return true;
     // The audio context sleeps in the background; if it won't wake, let the device voice speak.
-    if (ctx.state !== 'running') { try { await ctx.resume(); } catch { /* ignore */ } }
-    if (ctx.state !== 'running') return false;
+    if (ctx.state !== 'running') {
+      try { await ctx.resume(); } catch { /* check state below */ }
+      if (my !== epoch) return true;
+      if (ctx.state !== 'running') return false;
+    }
     let buf;
-    try { buf = await decode(ctx, src); } catch { return false; }
+    try { buf = typeof src === 'string' ? await decode(ctx, src) : src.buffer; } catch { return my !== epoch; }
     if (my !== epoch) return true;
     let node = null;
     await new Promise((done) => {
@@ -104,7 +124,7 @@ export function playClip(ctx, out, src, interrupt) {
       const guard = setTimeout(done, (buf.duration + 1) * 1000);
       node.onended = () => { clearTimeout(guard); done(); };
       current = node;
-      node.start();
+      node.start(0, src.offset || 0);
     }).finally(() => { if (current === node) current = null; }); // a newer line may already be playing
     return true;
   }).finally(() => { pending--; });

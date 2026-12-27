@@ -9,7 +9,7 @@ export const center = (el) => {
 
 // A captured pointer can travel beyond the target. An interrupted gesture never
 // commits. Space works on the focused control, Enter is the single-key alternative.
-export function bindPull(el, direction, hint, label, draw, commit) {
+export function bindPull(el, direction, hint, label, draw, commit, { travel, focus = true, onStart } = {}) {
   const ctrl = new AbortController();
   const on = (event, fn) => el.addEventListener(event, fn, { signal: ctrl.signal });
   let pointer = null,
@@ -54,11 +54,12 @@ export function bindPull(el, direction, hint, label, draw, commit) {
   on('pointerdown', (e) => {
     if (pointer !== null || held || e.button !== 0) return;
     e.preventDefault();
+    onStart?.();
     pointer = e.pointerId;
     el.setPointerCapture(pointer);
     start = position(e);
     sign = horizontal ? (start < center(el)[0] ? -1 : 1) : direction === 'up' ? -1 : 1;
-    distance = horizontal ? el.clientWidth * 0.16 : Math.min(innerHeight * 0.125, direction === 'up' ? 71 : 106);
+    distance = travel ?? (horizontal ? el.clientWidth * 0.16 : Math.min(innerHeight * 0.125, direction === 'up' ? 71 : 106));
     el.classList.add('dragging');
   });
   const drag = (e) => move(((position(e) - start) * sign) / distance);
@@ -81,6 +82,7 @@ export function bindPull(el, direction, hint, label, draw, commit) {
     if (e.code !== 'Space' || pointer !== null) return;
     e.preventDefault();
     if (held || e.repeat) return;
+    onStart?.();
     held = true;
     const begin = performance.now();
     const tick = (time) => {
@@ -97,12 +99,13 @@ export function bindPull(el, direction, hint, label, draw, commit) {
   });
   on('click', (e) => {
     if (e.detail === 0 && !held && pointer === null) {
+      onStart?.();
       stop();
       commit();
     }
   });
   el.setAttribute('aria-label', label);
-  el.focus({ preventScroll: true });
+  if (focus) el.focus({ preventScroll: true });
   move(0);
   return stop;
 }
