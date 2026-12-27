@@ -452,7 +452,7 @@ h1, h2, h3, p { margin: 0; }
 .up-next:empty { visibility: hidden; }
 .up-next .un-thumb { width: 38px; height: 38px; border-radius: 12px; background: var(--surface-container-high); overflow: hidden; flex: none; display: grid; place-items: center; }
 .up-next .un-thumb .fig { width: 100%; height: 100%; }
-.up-next b { color: var(--on-surface); font-weight: 600; }
+.up-next b { font-weight: 600; }
 .up-next .un-time { margin-left: auto; font-weight: 600; white-space: nowrap; }
 
 @media (max-height: 700px) {

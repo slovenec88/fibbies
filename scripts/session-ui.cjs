@@ -41,6 +41,12 @@ async function run(browser) {
   // Direct launches used to let a delayed notice cover the pause button.
   await page.goto(origin + '/#/r/runner-warmup');
   await launch();
+  for (const colorScheme of ['dark', 'light']) {
+    await page.emulateMedia({ colorScheme });
+    assert.ok(await page.locator('#pl-upnext b').evaluate(el =>
+      getComputedStyle(el).color === getComputedStyle(el.closest('#pl-upnext')).color),
+      'The next move should use the habitat foreground in ' + colorScheme + ' mode');
+  }
   await page.waitForTimeout(1400);
   assert.equal(await page.isVisible('#snackbar.show'), false);
   assert.equal(await stored('limber.levels-v2'), null);
