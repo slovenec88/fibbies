@@ -23,7 +23,7 @@ import { t, LANGS, getLang, setLang, onLangChange, translateDom, numLocale } fro
 import { readJSON, writeJSON, historySchema, favoritesSchema, saveSession, onSaveFail, requestPersistence, makeBackupCode, readBackupCode, replaceProgress, xpOf } from './storage.js';
 import { exerciseGuide, localizeContent } from './localize.js';
 import { setupInstallPrompt } from './install.js';
-import { palBody, palHTML, palTap, palContext, palWelcome } from './pal.js';
+import { setupPal, palTap, palContext, palWelcome, hidePalNote } from './pal.js';
 import { APP_VERSION } from './version.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -198,6 +198,7 @@ function show(name) {
   shownHash = target;
   const swap = () => {
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === name));
+    if (currentView === 'home' && name !== 'home') hidePalNote();
     currentView = name;
     if (name === 'home' && levelNoticePending) setTimeout(showLevelNotice, 1200);
     if (name === 'player') $('#snackbar').classList.remove('show');
@@ -316,10 +317,7 @@ const catalog = $('#catalog');
 const albumPage = $('#album');
 const tabs = [...document.querySelectorAll('[data-panel]')];
 const position = {};
-const startArt = $('[data-panel=today] .tab-art');
-startArt.innerHTML = `<svg class="nav-pal" viewBox="0 14 120 102">
-  <g fill="#3fa65a"><ellipse cx="43" cy="104" rx="11" ry="6"/><ellipse cx="77" cy="104" rx="11" ry="6"/></g>
-  ${palBody(72)}</svg>`;
+setupPal();
 const tabFigure = new Figure(STRETCHES.jumpingJacks);
 tabFigure.draw(.85,Math.PI*.75); tabFigure.fit();
 $('[data-panel=catalog] .tab-art').append(tabFigure.svg);
@@ -329,18 +327,12 @@ let jumpFrame;
 function animateTab(tab) {
   if (reducedMotion.matches) return;
   const art = $('.tab-art', tab);
-  for(const node of art.querySelectorAll('svg *'))node.getAnimations().forEach(a=>a.cancel());
   const move = (node, transforms, duration=580) => {
     node.getAnimations().forEach(a=>a.cancel());
     return node.animate(transforms.map(transform=>({transform})), {duration,easing:'ease-in-out'});
   };
   if(tab.dataset.panel==='today'){
     move($('.nav-pal',art), ['none','scale(1.16,.78)','translateY(-8px) rotate(9deg) scale(.93,1.08)','translateY(-6px) rotate(-8deg)','scale(1.09,.92)','none']);
-    for(const node of art.querySelectorAll('.pal-eyes,.pal-happy,.pal-grin,.pal-mouth')){
-      const happy=node.matches('.pal-happy,.pal-grin');
-      node.animate({opacity:happy?[0,1,1,1,0]:[1,0,0,0,1]},{duration:550});
-    }
-    move($('.pal-arm-r',art),['rotate(0)','rotate(42deg)','rotate(-15deg)','rotate(38deg)','rotate(0)']);
   } else if(tab.dataset.panel==='catalog'){
     cancelAnimationFrame(jumpFrame);
     const jump=move(tabFigure.svg,['none','translateY(1px)','translateY(-4px)','translateY(1px)','none'],670);
@@ -358,6 +350,7 @@ function animateTab(tab) {
   }
 }
 function showTab(next) {
+  hidePalNote();
   const active=$('[data-panel][aria-current]');
   if (currentView === 'home') position[active.dataset.panel] = homeScroll.scrollTop;
   catalog.hidden = $('.footnote').hidden = next !== 'catalog';
@@ -372,7 +365,19 @@ function showTab(next) {
   }
   homeScroll.scrollTop = active.dataset.panel === next ? 0 : position[next] || 0;
 }
-for(const tab of tabs)tab.onclick=()=>showTab(tab.dataset.panel);
+let palTaps = 0;
+for (const tab of tabs) tab.onclick = () => {
+  if (tab.dataset.panel !== 'today' || !tab.hasAttribute('aria-current')) {
+    showTab(tab.dataset.panel);
+    return;
+  }
+  refreshIfNewDay();
+  unlockAudio();
+  fx.knotTap(palTaps++);
+  haptics.buzz(8);
+  animateTab(tab);
+  palTap();
+};
 function team(profile) {
   const keys = [];
   for (let i = profile.fibs.length - 1; i >= 0 && keys.length < 4; i--) {
@@ -408,7 +413,7 @@ function renderProgress(p) {
   $('#progress-card').innerHTML = `
     <div class="meadow" data-place="${place}">
       ${habitatSVG(place, 'meadow')}
-      <div class="home-head">${palHTML(lp)}<strong>Fibbies</strong>
+      <div class="home-head">
         <button id="stats" aria-haspopup="dialog" aria-label="${st} ${t('statStreak',{n:st})} · ${t('level',{n:lp.level})}"><span class="ms filled" aria-hidden="true">local_fire_department</span>${st}<span class="lvtag">${t('level',{n:lp.level})}</span></button>
         <button id="btn-settings" class="icon-btn" aria-label="${t('settings')}"><span class="ms" aria-hidden="true">tune</span></button>
       </div>
@@ -448,7 +453,7 @@ function renderProgress(p) {
       ${habitatNote(dailyHabitat(day), p.escaped)}`);
     lightChests(homeSheet);
   };
-  palContext(n);
+  palContext(n, lp);
   $('#stats').onclick = () => {
     refreshIfNewDay();
     const bonus = `${t('todayBonus')} ×${fmtX(dailyBonus(todaysCats(log, dayKey())))}`;
@@ -918,18 +923,6 @@ $('#chips').addEventListener('click', (e) => {
 $('#chips-strength').addEventListener('click', (e) => {
   const c = e.target.closest('[data-focus]');
   if (c) setFocus(c.dataset.focus === activeFocus ? null : c.dataset.focus);
-});
-let palTaps = 0; // each tap on your Fibbie plays the next note
-$('#progress-card').addEventListener('click', (e) => {
-  const k = e.target.closest('.pal');
-  if (k) {
-    const kinds = [...todaysCats(log, dayKey())].filter((c) => QUESTS.some((q) => q.cat === c)).length;
-    unlockAudio();
-    fx.knotTap(palTaps++);
-    haptics.buzz(8);
-    palTap(k.parentElement, kinds);
-    return;
-  }
 });
 document.addEventListener('click', (e) => {
   const fav = e.target.closest('[data-fav]');
@@ -1758,7 +1751,7 @@ let dialogSeq = 0;
 function topDialog() {
   return [...document.querySelectorAll('dialog[open]')].sort((a, b) => (Number(a.dataset.seq) || 0) - (Number(b.dataset.seq) || 0)).pop();
 }
-const dialogWatch = new MutationObserver((ms) => ms.forEach((m) => { if (m.target.open) m.target.dataset.seq = String(++dialogSeq); }));
+const dialogWatch = new MutationObserver((ms) => ms.forEach((m) => { if (m.target.open) { hidePalNote(); m.target.dataset.seq = String(++dialogSeq); } }));
 document.querySelectorAll('dialog').forEach((d) => {
   dialogWatch.observe(d, { attributes: true, attributeFilter: ['open'] });
   d.addEventListener('close', refreshIfNewDay);

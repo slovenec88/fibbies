@@ -55,23 +55,26 @@ async function run(browser) {
   await page.waitForSelector('#view-player.active');
   assert.equal(await habitat('#player'), resumed);
 
-  for (const [lang, colorScheme] of [['de', 'light'], ['pt', 'dark']]) {
+  for (const [lang, colorScheme] of [['de', 'light'], ['pt', 'dark'], ['sl', 'dark'], ['en', 'light'], ['it', 'dark'], ['fr', 'light'], ['es', 'dark']]) {
     await page.emulateMedia({ colorScheme });
     await page.evaluate(lang => {
       localStorage.removeItem('fibbies.pal-met');
       localStorage.setItem('limber.settings', JSON.stringify({ lang, voice: false }));
     }, lang);
     await page.goto(origin + '/');
-    await page.waitForSelector('.pal');
+    await page.waitForSelector('.tabs .pal svg');
+    assert.equal(await page.locator('.home-head strong, .meadow .pal, .meadow .pal-note').count(), 0);
     await page.evaluate(() => document.fonts.ready);
     await click('.pal');
     await page.waitForSelector('.pal-note.show');
     await page.evaluate(() => Promise.all(document.querySelector('.pal-note').getAnimations().map(a => a.finished)));
     const fits = await page.evaluate(() => {
-      const area = document.querySelector('.meadow').getBoundingClientRect();
+      const nav = document.querySelector('.tabs').getBoundingClientRect();
+      const tab = document.querySelector('.pal').getBoundingClientRect();
+      const center = tab.left + tab.width / 2;
       const bubble = document.querySelector('.pal-note').getBoundingClientRect();
-      return bubble.top >= area.top && bubble.bottom <= area.bottom &&
-        bubble.left >= area.left && bubble.right <= area.right;
+      return bubble.top >= 0 && bubble.bottom <= nav.top &&
+        bubble.left >= 0 && bubble.right <= innerWidth && bubble.left < center && center < bubble.right;
     });
     assert.ok(fits, lang + ' introduction was clipped');
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'pal-' + lang + '.png') });

@@ -1,8 +1,4 @@
-// Your Fibbie on the home card, beside Level / XP: the app's own logo come alive. It sways and
-// breathes, waves its arms, blinks and smiles now and then, and sometimes says something on its own.
-// A tap gets a stretch, a soft sound (played by the caller) and a note: thanks and encouragement
-// early in the day, praise and thanks once you've done a lot.
-// (The knot that used to live here waits on the maybe-someday/knot branch.)
+// The Start tab stays alive across all three panels. Only Start gets greetings.
 import { getLang, t } from './i18n.js';
 import { fmtBig } from './rewards.js';
 import { esc } from './critter.js';
@@ -27,21 +23,8 @@ export const palBody = (height) => `<g class="pal-body">
     <path d="M92 46 l12 -6 l-2 10 z M92 47 l13 4 l-8 7 z" fill="#ff5d73"/>
   </g>`;
 
-const ART = `<defs><radialGradient id="pal-bg" cx="50%" cy="42%" r="72%"><stop offset="0" stop-color="#2fbf98"/><stop offset="1" stop-color="#00594a"/></radialGradient>
-  <clipPath id="pal-clip"><rect width="120" height="120" rx="26"/></clipPath></defs>
-  <g clip-path="url(#pal-clip)"><rect width="120" height="120" fill="url(#pal-bg)"/>
-  <g transform="translate(-7.2 -6) scale(1.12)">${palBody(110)}</g></g>`;
-
-/** Your Fibbie on the home card. */
-export function palHTML(lp) {
-  startLife();
-  return `<div class="pal-wrap">
-    <button class="pal" aria-label="${esc(toGo(lp))}"><svg viewBox="0 0 120 120" aria-hidden="true">${ART}</svg></button>
-    <span class="pal-note" role="status"></span></div>`;
-}
-
-const toGo = (lp) => t('knotToGo', { x: fmtBig(lp.need - lp.into), n: lp.level + 1 });
 const current = () => document.querySelector('.view.active .pal svg');
+const onStart = () => document.querySelector('.view.active .pal[aria-current]');
 
 /** Adds a class for a moment (a blink, a smile, a stretch), unless one is already running. */
 function moment(svg, cls, ms) {
@@ -52,12 +35,15 @@ function moment(svg, cls, ms) {
 
 // Its little life: blinks every few seconds, a smile now and then, a stretch every so often, and once
 // in a while a note on its own. Only while the home screen is in view.
-let alive = false;
+
 let kindsToday = null;
 let welcomed = false;
-function startLife() {
-  if (alive) return;
-  alive = true;
+export function setupPal() {
+  document.querySelector('.pal-note').onclick = hidePalNote;
+  const art = document.querySelector('.pal .tab-art');
+  art.innerHTML = `<svg class="nav-pal" viewBox="0 14 120 102">
+    <g fill="#3fa65a"><ellipse cx="43" cy="104" rx="11" ry="6"/><ellipse cx="77" cy="104" rx="11" ry="6"/></g>
+    ${palBody(72)}</svg>`;
   const every = (min, max, fn) => {
     const go = () => setTimeout(() => { const svg = current(); if (svg && !document.hidden) fn(svg); go(); }, min + Math.random() * (max - min));
     go();
@@ -65,21 +51,26 @@ function startLife() {
   every(2500, 6000, (svg) => { moment(svg, 'pal-blink', 180); if (Math.random() < 0.2) setTimeout(() => moment(svg, 'pal-blink', 180), 260); });
   every(9000, 16000, (svg) => moment(svg, 'pal-smile', 1800));
   every(11000, 18000, (svg) => moment(svg, 'pal-stretch', 2200));
-  every(40000, 75000, (svg) => { if (kindsToday !== null && !document.querySelector('dialog[open]')) say(svg.closest('.pal-wrap'), false); });
+  every(40000, 75000, () => { if (kindsToday !== null && !document.querySelector('dialog[open]')) say(false); });
 }
 
 /** Remembers what its notes need, so it can speak up on its own too. Call on every draw. */
-export function palContext(kinds) { kindsToday = kinds; }
+export function palContext(kinds, lp) {
+  kindsToday = kinds;
+  document.querySelector('.pal').setAttribute('aria-description',
+    t('knotToGo', { x: fmtBig(lp.need - lp.into), n: lp.level + 1 }));
+}
 
 // A note: which ones depend on how many kinds of routine you've done today: none yet (thanks +
 // encouragement), one or two (encouragement + thanks), three or four (praise + thanks). The very
 // first tap introduces it.
 let lastQuote;
 let hideT = 0;
-function say(wrap, tapped, greeting = false) {
-  if (!wrap) return;
+function say(tapped, greeting = false) {
+  const tab = onStart();
+  if (!tab) return;
   welcomed = true;
-  const svg = wrap.querySelector('svg');
+  const svg = tab.querySelector('svg');
   moment(svg, 'pal-stretch', 2200);
   moment(svg, 'pal-smile', 1800);
   let msg;
@@ -97,21 +88,24 @@ function say(wrap, tapped, greeting = false) {
   }
   lastQuote = msg;
   try { localStorage.setItem(key, msg); } catch { /* keep the in-page value */ }
-  // Just the kind words (the XP is right beside it already); a quote's teacher goes on a line of its own.
   const [text, who] = msg.split(' — ');
-  const note = wrap.querySelector('.pal-note');
+  const note = document.querySelector('.pal-note');
   note.innerHTML = `<b>${esc(text)}</b>${who ? `<small>${esc(who)}</small>` : ''}`;
-  note.classList.remove('show');
-  void note.offsetWidth;
   note.classList.add('show');
   clearTimeout(hideT);
-  hideT = setTimeout(() => note.classList.remove('show'), 4800);
+  hideT = setTimeout(hidePalNote, 4800);
 }
 
 /** A tap: it stretches, smiles and says something. */
-export function palTap(wrap, kinds) {
-  palContext(kinds);
-  say(wrap, true);
+export function palTap() {
+  say(true);
+}
+
+export function hidePalNote() {
+  clearTimeout(hideT);
+  const note = document.querySelector('.pal-note');
+  note.classList.remove('show');
+  for (const line of note.children) line.setAttribute('aria-hidden', 'true');
 }
 
 // When the app opens it greets you now and then (about 3 times in 10), not every time.
@@ -120,5 +114,5 @@ export function palWelcome() {
   if (welcomed || document.hidden || document.querySelector('dialog[open]')) return;
   welcomed = true; // decided once per launch, whether it speaks or not
   if (Math.random() >= GREET_CHANCE) return;
-  say(current()?.closest('.pal-wrap'), false, true);
+  say(false, true);
 }
