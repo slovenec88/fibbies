@@ -57,7 +57,7 @@ async function run(browser) {
     const rect = el.getBoundingClientRect();
     return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === el;
   }));
-  assert.equal(await page.locator('#view-home #set-scale, #view-home [data-i18n=holdLength]').count(), 0);
+  assert.equal(await page.locator('#home-scroll #set-scale, #home-scroll [data-i18n=holdLength]').count(), 0);
   assert.ok(await page.isVisible('#sheet-settings #set-scale'));
   assert.equal(await page.getAttribute('#set-scale [aria-checked=true]', 'data-v'), '1');
   assert.equal(await page.isChecked('#set-voice'), true);
@@ -93,8 +93,6 @@ async function run(browser) {
   assert.match(await page.innerText('#set-scale-note'), /longest/i);
   await click('#set-scale [data-v="1"]');
   await other.waitForSelector('#set-scale [data-v="1"][aria-checked=true]');
-  await click('#set-close');
-
   await click('[data-panel=catalog]');
   await click('#flex-card');
   // Exactly one question at a time. Zero is a valid answer, and both sides are required.

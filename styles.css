@@ -2956,7 +2956,7 @@ body:has(dialog[open], #app[inert]) .view :is(.life, .host, #dt-start) * {
   animation-play-state: paused;
 }
 
-/* Settings opens over the current tab. Leave room for longer translations. */
+/* Leave room for longer translations. */
 .tabs #btn-settings{min-width:max-content}
 .tabs #btn-settings [data-i18n]{white-space:nowrap}
 @media(max-width:370px){
@@ -2968,8 +2968,8 @@ body:has(dialog[open], #app[inert]) .view :is(.life, .host, #dt-start) * {
 .settings-cog{position:absolute;left:35px;top:13px;width:24px;height:24px}
 @media(prefers-reduced-motion:no-preference){
   #btn-settings:active .settings-buddy{transform:rotate(-11deg)}
-  #btn-settings.returning .settings-buddy{animation:settings-push .72s ease-in-out}
-  #btn-settings.returning .settings-cog{animation:settings-spin .64s .14s ease}
+  #btn-settings.nudging .settings-buddy{animation:settings-push .72s ease-in-out}
+  #btn-settings.nudging .settings-cog{animation:settings-spin .64s .14s ease}
   @keyframes settings-push{
     25%{transform:rotate(-11deg)}
     50%{transform:rotate(12deg) scale(1.06,.91)}
@@ -2981,3 +2981,8 @@ body:has(dialog[open], #app[inert]) .view :is(.life, .host, #dt-start) * {
     100%{transform:rotate(90deg)}
   }
 }
+
+#view-home .settings-sheet{position:static;min-height:0;background:var(--surface);--settings-inset:16px}
+#view-home .settings-head{background:var(--surface)}
+#view-home #set-close{display:none}
+#view-home .settings-content{padding-bottom:18px}

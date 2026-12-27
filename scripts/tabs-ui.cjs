@@ -53,22 +53,22 @@ async function run(browser) {
   const closeSettings = async (panel, motion) => {
     await settings.press('Enter');
     await page.waitForSelector('section#sheet-settings:visible');
-    assert.ok(await page.locator('#sheet-settings').evaluate(el =>
-      el.clientWidth === innerWidth && el.clientHeight === innerHeight && document.querySelector('#app').inert));
-    await page.locator('#set-close').focus();
+    assert.equal(await settings.getAttribute('aria-current'), 'page');
+    assert.equal(await page.locator('.tabs [aria-current]').count(), 1);
+    assert.ok(await page.isHidden('#set-close'));
+    assert.equal(await page.locator('#set-back').count(), 0);
+    const animations = await settings.evaluate(b => b.getAnimations({subtree:true})
+      .map(a => a.animationName).filter(Boolean).sort());
+    assert.deepEqual(animations, motion ? ['settings-push', 'settings-spin'] : []);
+    await check();
+    await page.locator('#set-backup-restore').focus();
     await page.locator('#set-voice').focus();
     assert.ok(await page.locator('#set-voice').evaluate(el =>
       el.getBoundingClientRect().top >= document.querySelector('.settings-head').getBoundingClientRect().bottom));
-    if (panel === 'today') await page.click('#set-back');
-    else await page.keyboard.press('Escape');
+    if (panel === 'today') await page.keyboard.press('Escape');
+    else await tab(panel);
     await page.waitForSelector('#sheet-settings', {state:'hidden'});
-    await page.waitForSelector('#btn-settings:focus');
     assert.equal(await page.locator('.tabs [aria-current]').getAttribute('data-panel'), panel);
-    if (motion) {
-      await page.waitForSelector('#btn-settings.returning');
-      assert.deepEqual(await settings.evaluate(b => b.getAnimations({subtree:true})
-        .map(a => a.animationName).filter(Boolean).sort()), ['settings-push', 'settings-spin']);
-    } else assert.equal(await settings.locator('.settings-cog').evaluate(el => el.getAnimations().length), 0);
   };
   const saved = await top();
   await closeSettings('catalog', true);

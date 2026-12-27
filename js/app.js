@@ -216,7 +216,7 @@ function show(name) {
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === name));
     if (currentView === 'home' && name !== 'home') {
       hidePalNote();
-      settingsButton.classList.remove('returning');
+      settingsButton.classList.remove('nudging');
     }
     currentView = name;
     wakeFigures();
@@ -374,6 +374,10 @@ function animateTab(tab) {
       if(progress<1&&jump.playState!=='idle')jumpFrame=requestAnimationFrame(drawJump);
     }
     jumpFrame=requestAnimationFrame(drawJump);
+  } else if (tab.dataset.panel === 'settings') {
+    tab.classList.remove('nudging');
+    void tab.offsetWidth;
+    tab.classList.add('nudging');
   } else {
     // Lean together, hold, then settle. Zenny follows Hippy a beat later.
     art.querySelectorAll('.album-buddy svg').forEach((buddy, i) => {
@@ -391,7 +395,25 @@ function animateTab(tab) {
 function showTab(next) {
   hidePalNote();
   const active=$('[data-panel][aria-current]');
-  if (currentView === 'home') position[active.dataset.panel] = homeScroll.scrollTop;
+  const fromSettings = active === settingsButton;
+  const toSettings = next === 'settings';
+  if (currentView === 'home' && !fromSettings) position[active.dataset.panel] = homeScroll.scrollTop;
+  if (fromSettings && !toSettings) {
+    settingsButton.classList.remove('nudging');
+    settingsView.hidden = true;
+    document.body.append(settingsView);
+    homeScroll.hidden = false;
+    renderHome();
+    wakeFigures();
+  }
+  if (toSettings) {
+    if (!fromSettings) {
+      previousTab = active.dataset.panel;
+      homeScroll.hidden = true;
+      homeScroll.after(settingsView);
+      prepareSettings();
+    } else $('.settings-content', settingsView).scrollTop = 0;
+  }
   catalog.hidden = $('.footnote').hidden = next !== 'catalog';
   albumPage.hidden = next !== 'album';
   $('#mine').hidden = $('#progress-card').hidden = next !== 'today';
@@ -1491,7 +1513,7 @@ const settingsView = $('#sheet-settings');
 const langSheet = $('#lang-sheet');
 reducedMotion.addEventListener('change', () => {
   if(!reducedMotion.matches)return;
-  settingsButton.classList.remove('returning');
+  settingsButton.classList.remove('nudging');
   cancelAnimationFrame(jumpFrame);
   for(const effect of $('.tabs').getAnimations({subtree:true}))effect.cancel();
   tabFigure.draw(.85,Math.PI*.75);
@@ -1561,13 +1583,16 @@ function enterSettings() {
     setPausedUI(true);
     wakeLock.off();
   }
+  $('#app').inert = true;
+  prepareSettings();
+  $('.sheet-title', settingsView).focus({preventScroll:true});
+}
+function prepareSettings() {
   settingsError.hidden = true;
   syncSettings();
   checkVoice();
-  $('#app').inert = true;
   settingsView.hidden = false;
   $('.settings-content', settingsView).scrollTop = 0;
-  $('#set-back').focus({preventScroll:true});
 }
 function syncLength() {
   const next = $('#set-scale-next');
@@ -1625,16 +1650,18 @@ function syncSeg(sel, val) {
 }
 const settingsButton = $('#btn-settings');
 $('.settings-buddy', settingsButton).innerHTML = critterSVG(fibbie('jurcek'));
-settingsButton.onclick = () => {
-  settingsButton.classList.remove('returning');
-  hidePalNote();
-  openSettings();
-};
-$('#set-close').onclick = $('#set-back').onclick = back;
+let previousTab = 'today';
+$('#set-close').onclick = back;
+function exitSettings() {
+  if (settingsButton.hasAttribute('aria-current')) {
+    showTab(previousTab);
+    $('[data-panel][aria-current]').focus({ preventScroll: true });
+  } else back();
+}
 document.addEventListener('keydown', e => {
   if (!settingsView.hidden && e.key === 'Escape' && !topDialog()) {
     e.preventDefault();
-    if (!e.repeat) back();
+    if (!e.repeat) exitSettings();
   }
 });
 function leaveSettings(returnToCaller = true) {
@@ -1651,13 +1678,7 @@ function leaveSettings(returnToCaller = true) {
     wakeLock.on();
   }
   setSoundIcon();
-  if (currentView === 'home') {
-    renderHome();
-    settingsButton.focus({ preventScroll: true });
-    // The tab bar is visible again.
-    if (!reducedMotion.matches) settingsButton.classList.add('returning');
-  }
-  else if (currentView === 'detail') {
+  if (currentView === 'detail') {
     refreshDetail();
     $('#dt-settings')?.focus({ preventScroll: true });
   } else if (currentView === 'player') $('#pl-sound').focus({preventScroll:true});
@@ -1694,6 +1715,7 @@ function back() {
   else replace('#/');
 }
 window.addEventListener('popstate', event => {
+  if (settingsButton.hasAttribute('aria-current')) showTab(previousTab);
   const sameScreen = (location.hash || '#/') === shownHash;
   if (!settingsView.hidden) {
     const nested = topDialog();
@@ -2018,7 +2040,7 @@ native.onBackButton(() => {
   // The most recently opened dialog is the one on top (DOM order says nothing about that).
   const open = topDialog();
   if (open) { if (!(open === fibSheet && merging)) open.close(); return; }
-  if (!settingsView.hidden) { back(); return; }
+  if (!settingsView.hidden) { exitSettings(); return; }
   if (currentView === 'player' && session && !session.finished) { confirmEnd(); return; }
   if (currentView === 'home') {
     if (!catalog.hidden || !albumPage.hidden) showTab('today');

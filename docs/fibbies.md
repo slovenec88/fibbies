@@ -4,17 +4,18 @@ Fibbies are tiny cartoon muscle fibers. Someone opening the app should be able t
 
 The current app is the visual reference. The names **3F** and **B6 at 40%** identify earlier approved designs. The behavior below should be understandable without those mockups.
 
-## The three tabs
+## The four tabs
 
 | Tab | What belongs here | What to preserve |
 | --- | --- | --- |
 | **Fibbies** | A living landscape, four daily suggestions, then recent and favorite workouts | One vertical scroll. Keep the scene visible without a second logo, large XP counter, chest banner or habitat link. |
 | **Workouts** · **Vadbe** | Browse stretching, strength and mindfulness · **Umirjanje** | Keep breathing here. Keep filters with the catalog. No row of minute filters above quick starts. |
 | **Album** | All discovered families and their forms, filters and available pairs | A full tab with a detail sheet for one Fibbie. Keep one collection rather than duplicating it in a journal. |
+| **Settings** · **Nastavitve** | Voice, language, length, backups and app info | Keep the bottom bar visible. Changes save immediately. |
 
 Keep the bottom bar anchored through scrolling, browser toolbar changes, resizing and Back, including Firefox on Android. Respect the bottom safe area and restore each tab’s scroll position. Use the animated mascot, moving exercise figure and Hippy and Zenny together on the Album tab. Show both first forms without frames. On selection they lean toward each other, Zenny following a beat later, then settle. Keep their labels and selected state readable without motion.
 
-- Settings is the fourth bottom button. It opens a full-screen view from any tab, workout preview or player. Back returns to the previous screen. Keep the active tab and scroll position. Jurček nudges the blue cog when Settings closes. Returning from a workout must not replay it.
+- Settings is the fourth tab. Jurček nudges the blue cog on selection. Show no back arrow or Done button in the tab. When opened from the workout preview or player, keep the full-screen layout with Done and system Back to return safely.
 - The first tab is **Fibbies** in every language. Its internal key is `today`. A tap from another tab returns to it. A tap while selected makes the mascot react and speak. Keep the bubble dismissible and prevent taps passing through it.
 - Show up to four recent, distinct owned forms. Tap for details. Drag to a prepared spot and let the friends hop into place or swap. An interrupted drag restores the arrangement. Keep names in the detail sheet. When the collection is empty, the guest Fibbie still leads to the album.
 - **Hiter začetek** offers a two-by-two grid of warm-up, strength, cool-down and relaxation. Rotate suggestions daily within their group. Show the purpose, duration and figure. A tap opens the routine preview and launch interaction. The card reflects activity across its whole group.
