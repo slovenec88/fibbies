@@ -2297,9 +2297,9 @@ html:has(dialog[open]) #home-scroll { overflow: hidden; }
 .tab-art .fig{width:34px;height:34px;--fig-near:var(--on-primary-container);--fig-far:var(--primary)}
 .tab-art .fig path,.tab-art .fig line,.tab-art .fig polyline{stroke-width:14px}
 .tab-art .fig-head{r:14px}
-.album-print{position:absolute;width:26px;height:31px;border:2px solid white;box-shadow:0 1px 3px #16283a44;border-radius:7px;background:#d8eeff;left:13px;transform:rotate(-12deg);display:grid;place-items:center}
-.album-print+.album-print{background:#ffdfbd;left:28px;transform:rotate(9deg)}
-.album-print svg{width:29px;height:29px;margin-inline:-3px}
+.album-buddy{position:absolute;top:0;left:4px;transform:rotate(9deg)}
+.album-buddy[data-species=zenny]{left:25px;transform:rotate(-9deg)}
+.album-buddy svg{display:block;width:39px;height:39px;transform-origin:50% 80%}
 @media(prefers-reduced-motion:no-preference){
  .tab-art:before{transition:transform .23s ease-out,opacity .18s}
  .tabs button:active .tab-art{scale:.93}

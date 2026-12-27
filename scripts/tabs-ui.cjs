@@ -47,7 +47,25 @@ async function run(browser) {
     await check();
   }
   const saved = await top();
-  await tab('album');
+  const album = page.locator('#btn-album');
+  const buddies = album.locator('.album-buddy');
+  assert.deepEqual(await buddies.evaluateAll(nodes => nodes.map(n => n.dataset.species)), ['hippy', 'zenny']);
+  assert.equal(await album.locator('.tab-art').getAttribute('aria-hidden'), 'true');
+  const motion = await album.evaluate(button => {
+    button.click();
+    button.click(); // A second tap should restart the hug without stacking animations.
+    return [...button.querySelectorAll('.album-buddy svg')].map(svg =>
+      svg.getAnimations().map(a => {
+        const { duration, delay } = a.effect.getTiming();
+        a.pause();
+        a.currentTime = delay + duration / 2;
+        const x = new DOMMatrix(getComputedStyle(svg).transform).m41;
+        a.finish();
+        return [duration, delay, Math.sign(x)];
+      }));
+  });
+  assert.deepEqual(motion, [[[780, 0, 1]], [[780, 105, -1]]], 'both lean inward with a stagger');
+  assert.equal(await album.getAttribute('aria-current'), 'page');
   await check();
   await tab('catalog');
   assert.ok(Math.abs((await top()) - saved) < 2, 'tab position restored');
@@ -92,6 +110,10 @@ async function run(browser) {
   assert.equal(await note.count(), 0);
   assert.ok(!(await page.locator('.tabs').ariaSnapshot()).includes(nextLine.slice(0, 10)));
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await tab('catalog');
+  await album.tap();
+  assert.equal(await album.getAttribute('aria-current'), 'page');
+  assert.equal(await buddies.locator('svg').evaluateAll(nodes => nodes.flatMap(n => n.getAnimations()).length), 0);
   await tab('today');
   assert.equal(await note.count(), 0);
   await pal.click();

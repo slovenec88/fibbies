@@ -348,8 +348,8 @@ setupPal();
 const tabFigure = new Figure(STRETCHES.jumpingJacks);
 tabFigure.draw(.85,Math.PI*.75); tabFigure.fit();
 $('[data-panel=catalog] .tab-art').append(tabFigure.svg);
-$('[data-panel=album] .tab-art').innerHTML = ['lumi','octi'].map(sp =>
-  `<span class="album-print">${critterSVG(fibbie(sp))}</span>`).join('');
+$('[data-panel=album] .tab-art').innerHTML = ['hippy','zenny'].map(sp =>
+  `<span class="album-buddy" data-species="${sp}">${critterSVG(fibbie(sp))}</span>`).join('');
 let jumpFrame;
 function animateTab(tab) {
   if (reducedMotion.matches) return;
@@ -371,9 +371,17 @@ function animateTab(tab) {
     }
     jumpFrame=requestAnimationFrame(drawJump);
   } else {
-    const [left,right]=art.querySelectorAll('.album-print');
-    move(left,['rotate(-12deg)','translate(-7px,-5px) rotate(-30deg)','translate(-5px,-3px) rotate(-22deg)','rotate(-12deg)']);
-    move(right,['rotate(9deg)','translate(4px,-3px) rotate(22deg)','translate(6px,-7px) rotate(18deg)','rotate(9deg)']);
+    // Lean together, hold, then settle. Zenny follows Hippy a beat later.
+    art.querySelectorAll('.album-buddy svg').forEach((buddy, i) => {
+      const dir = i ? -1 : 1;
+      const lean = `translateX(${2*dir}px) rotate(${8*dir}deg) scale(1.03,.96)`;
+      buddy.getAnimations().forEach(a => a.cancel());
+      buddy.animate({
+        transform: ['none', `rotate(${-9*dir}deg)`, lean, lean, `rotate(${-3*dir}deg)`, 'none'],
+        offset: [0, .18, .46, .63, .83, 1],
+        easing: 'ease-in-out',
+      }, { duration: 780, delay: i * 105 });
+    });
   }
 }
 function showTab(next) {
