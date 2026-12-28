@@ -39,22 +39,11 @@ The album opens on Originals grouped by home, with the current habitat first. Sh
 
 In the album detail, tapping a Fibbie makes it hop. Drag it within its scene and let go to see it spring back. Keep the occasional idle flip, pausing it during play and merging. A pull on the Fibbie never dismisses the sheet. Play works on every discovered form, even with no copies left, and never changes the collection. With reduced motion, allow direct dragging and return immediately.
 
-The local day changes at **02:00**. Refresh an open preview and its launch pad together. Preserve the chosen duration, closing breaths and any held gesture. A running session keeps its habitat. A replay starts a fresh session. Workout type, HIIT and the displayed suggestion never select a separate biome.
+The local day changes at **02:00**. Refresh the scenery in an open preview. Preserve the chosen duration, closing breaths and any held gesture. A running session keeps its habitat. A replay starts a fresh session. Workout type, HIIT and the displayed suggestion never select a separate biome.
 
-Use these pairings from [sprout.js](../js/sprout.js). The support should visibly carry the feet, bend under the pull and spring back from the actual release position.
+Use the routine’s primary color for the **Začni** button. Keep the play icon, label and exact duration visible. The animated mascot from the first tab peeks over the play icon. A tap on the button or mascot starts on release. Empty space beside the mascot stays available for scrolling.
 
-| Habitat | Launch surface |
-| --- | --- |
-| `glade` | Floating lily pad with ripples |
-| `reef` | Curved underwater frond |
-| `jungle` | Broad tropical leaf |
-| `moon` | Luminous mushroom cap |
-| `alps` | Flower with a flexible stem |
-| `snow` | Snow-covered evergreen branch |
-| `savanna` | Golden seed head |
-| `cave` | Floating crystal platform above the cave pool |
-
-Keep the short **Začni** label, arrow and duration. A small downward hint is enough. Support a tap on the caption, short downward drag and release, Enter, or Space and release. The current drag threshold is 5 CSS pixels over 38 pixels of travel. Full travel is optional. A cancelled gesture, lost capture or blur must never launch. Start once on release even if animation fails. Avoid exposed slingshot bands, a second confirmation or a “release now” instruction.
+Holding is optional. The mascot looks up to the right and winds up for a higher, wider jump. Play four ascending tones starting at 350 ms and ending near 900 ms. Stop there until release. A quick tap skips the charge sounds. Movement alone never triggers a tone. Enter and Space work on release too. Moving off the control, Escape, cancellation, lost capture, blur or backgrounding cancels the hold. Start exactly once, independently of audio, motion preferences or animation failures.
 
 ## What earns what
 
@@ -99,7 +88,7 @@ Honor reduced motion, keyboard controls, readable accessible names and stable to
 2. **Cross 02:00** with two trail steps earned. The next ordinary chest is epic. The new day starts with a fresh group bonus. A workout already running keeps its original habitat.
 3. **Visit a moon friend on a reef day.** Switch between discovered forms and merge a pair. The album stays in the moon forest. Returning to the dashboard still shows the reef.
 4. **Pin seven favorites** including the last workout. All seven remain reachable with the recent routine shown once. A suggestion opens the preview. The explicit play button starts directly.
-5. **Interrupt a launch.** Cancel a pull, try a short pull, then background the app during the zoom. Check for one paused workout, working controls and no leftover flight or invisible input blocker.
+5. **Interrupt a launch.** Cancel a hold by moving off the button, try a quick tap, then background the app during the zoom. Check for one paused workout, working controls and no leftover flight or invisible input blocker.
 
 ## Review and delivery
 

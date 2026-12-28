@@ -158,7 +158,6 @@ export const UI = {
   liftLid: 'Povleci pokrov navzgor',
   stretchKnot: 'Potegni elastiko navzven',
   pullPair: 'Potegni Fibbija navzven',
-  launchPal: 'Povleci Fibbija navzdol',
   purpose: {"before": "Ogrevanje pred vadbo", "after": "Raztezanje po vadbi", "strength": "Vaje za moč", "evening": "Večerna sprostitev"},
   slowBreathing: "Počasno dihanje",
   threeBreaths: "Trije mirni dihi",

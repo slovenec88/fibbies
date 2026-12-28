@@ -45,24 +45,23 @@ async function run(browser) {
   assert.notEqual(today, initial);
   assert.equal(await habitat('#move-preview-fig'), today);
   assert.equal(await page.getAttribute('.detail-hero .world', 'data-region'), today);
-  assert.equal(await page.getAttribute('.launch-elastic', 'data-place'), today);
   await click('#move-preview-close');
-  // The new day must update the pad while preserving pointer capture.
+  // The new day must update the scene while preserving pointer capture.
   const box = await page.locator('#dt-start').boundingBox();
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y + 15);
-  await page.waitForSelector('#dt-start.primed');
+  await page.waitForSelector('#dt-start[data-step]');
   await page.clock.setFixedTime(new Date(2026, 11, 27, 2, 1));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   const resumed = await habitat('.detail-hero');
   assert.notEqual(resumed, today);
   assert.equal(await page.getAttribute('.detail-hero .world', 'data-region'), resumed);
-  assert.equal(await page.getAttribute('#dt-start.primed .launch-elastic', 'data-place'), resumed);
+  assert.ok(await page.isVisible('#dt-start.dragging[data-step]'));
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await page.mouse.up();
-  assert.equal(await page.locator('#dt-start.dragging, #dt-start.primed, .launch-flight, #zoom').count(), 0);
+  assert.equal(await page.locator('#dt-start.dragging, #dt-start[data-step], .launch-flight, #zoom').count(), 0);
   assert.ok(await page.isVisible('#view-detail.active'));
   assert.equal(await page.getAttribute('.lengths [aria-pressed=true]', 'data-v'), '0.8');
   assert.ok(await page.isChecked('#zen-check'));
