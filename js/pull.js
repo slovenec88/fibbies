@@ -34,18 +34,24 @@ export function bindPull(el, direction, hint, label, draw, commit, { travel, thr
     if (hint.textContent !== msg) hint.textContent = msg;
     draw(amount);
   }
+  function releasePointer() {
+    const id = pointer;
+    pointer = null;
+    if (id !== null && el.hasPointerCapture(id)) el.releasePointerCapture(id);
+  }
   function stop() {
+    releasePointer();
     ctrl.abort();
     cancelAnimationFrame(frame);
     el.classList.remove('primed', 'dragging');
   }
   function release(cancel = false) {
     if (pointer === null && !held) return;
-    pointer = null;
+    releasePointer();
+    const tapped = !!tapOrigin || (held && !!tapTarget);
     held = false;
     cancelAnimationFrame(frame);
     el.classList.remove('dragging');
-    const tapped = !!tapOrigin;
     tapOrigin = null;
     if (!cancel && (amount >= threshold || tapped)) {
       stop();
@@ -87,6 +93,9 @@ export function bindPull(el, direction, hint, label, draw, commit, { travel, thr
     });
   window.addEventListener('blur', () => release(true), { signal: ctrl.signal });
   on('blur', () => release(true));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) release(true);
+  }, { signal: ctrl.signal });
   on('keydown', (e) => {
     if (e.code !== 'Space' || pointer !== null) return;
     e.preventDefault();

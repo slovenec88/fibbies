@@ -32,8 +32,22 @@ setupInstallPrompt();
 
 // ---------- Storage ----------
 // All reads and writes go through js/storage.js (unreadable data is rescued, failed writes reported).
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-const readSettings = () => { const v = readJSON('limber.settings', {}); return isObj(v) ? v : {}; };
+const settingChecks = {
+  voice: value => typeof value === 'boolean',
+  scale: value => [0.8, 1, 1.25, 'flex', '0.8', '1', '1.25'].includes(value),
+  lang: value => LANGS.some(l => l.id === value),
+};
+const settingsSchema = {
+  valid: v => v && typeof v === 'object' && !Array.isArray(v) &&
+    Object.entries(settingChecks).every(([key, valid]) => !(key in v) || valid(v[key])),
+  recover: v => Object.fromEntries(Object.entries(settingChecks)
+    .filter(([key, valid]) => valid(v?.[key])).map(([key]) => [key, v[key]])),
+};
+function readSettings() {
+  const saved = readJSON('limber.settings', {}, settingsSchema);
+  if (typeof saved.scale === 'string' && saved.scale !== 'flex') saved.scale = Number(saved.scale);
+  return saved;
+}
 const defaults = { voice: true, scale: 1, lang: getLang() };
 const settings = { ...defaults, ...readSettings() };
 // Sound cues and vibration are always on, and the look follows the phone (light/dark) in the app's
@@ -481,7 +495,7 @@ function renderProgress(p) {
   const day = Date.parse(homeDay + 'T00:00:00Z') / 86400000;
   const options = QUESTS.map(({ cat }, index) => {
     const pool = ROUTINES.filter(r => r.cat === cat);
-    const r = pool[(day + index * 3) % pool.length];
+    const r = pool[((day + index * 3) % pool.length + pool.length) % pool.length];
     const time = fmtTime(routineSeconds(r, settings.scale));
     const rank = order.indexOf(cat) + 1;
     const label = groupName(cat);
@@ -710,7 +724,12 @@ async function doMerge() {
   if (merging) return;
   const key = fibKey;
   const { sp, stage } = parseKey(key);
-  if (countOf(loadProfile(), key) < 2 || stage >= MAX_STAGE) return;
+  const profile = loadProfile();
+  if (countOf(profile, key) < 2 || stage >= MAX_STAGE) {
+    // Another tab may have merged the pair before its storage event arrived.
+    renderFib(false, profile);
+    return;
+  }
   merging = true;
   playFriend.reset();
   try {
@@ -1369,18 +1388,29 @@ function setSoundIcon() {
 }
 
 const dlgEnd = $('#dlg-end');
+let resumeAfterEnd = null;
 function confirmEnd() {
   if (dlgEnd.open) return;
   if (!session || session.finished) { leavePlayer(); return; }
-  const wasPaused = session.paused;
+  const caller = session;
+  resumeAfterEnd = session.paused ? null : caller;
   session.pause();
   setPausedUI(true);
   wakeLock.off();
   dlgEnd.showModal();
   dlgEnd.onclose = () => {
-    if (dlgEnd.returnValue === 'end') leavePlayer();
-    else if (!wasPaused) { session.resume(); setPausedUI(false); wakeLock.on(); }
+    if (dlgEnd.open) return;
+    const end = dlgEnd.returnValue === 'end';
     dlgEnd.returnValue = '';
+    const resume = resumeAfterEnd === caller;
+    resumeAfterEnd = null;
+    if (session !== caller || caller.finished || currentView !== 'player') return;
+    if (end) leavePlayer();
+    else if (resume && !document.hidden && settingsView.hidden && !topDialog()) {
+      caller.resume();
+      setPausedUI(false);
+      wakeLock.on();
+    }
   };
 }
 $('#dlg-keep').onclick = () => dlgEnd.close('keep');
@@ -1589,6 +1619,7 @@ function enterSettings() {
 }
 function prepareSettings() {
   settingsError.hidden = true;
+  $('#scale-error').hidden = true;
   syncSettings();
   checkVoice();
   settingsView.hidden = false;
@@ -1600,7 +1631,7 @@ function syncLength() {
   const showNotice = next.hidden && changed;
   next.hidden = !changed;
   if (showNotice) revealChange(next);
-  const k = ['0.8', '1', '1.25', 'flex'].includes(String(settings.scale)) ? String(settings.scale) : '1';
+  const k = String(settings.scale);
   syncSeg('#set-scale', k);
   const note = $('#set-scale-note');
   const text = t(`scale.${k}`);
@@ -1646,7 +1677,23 @@ onLangChange(() => {
   if (session && !session.finished) { $('#pl-routine').textContent = playerTitle(session.routine); renderStep(session); setPausedUI(session.paused); }
 });
 function syncSeg(sel, val) {
-  document.querySelectorAll(`${sel} button`).forEach((b) => b.setAttribute('aria-checked', b.dataset.v === val));
+  document.querySelectorAll(`${sel} button`).forEach(b => {
+    b.setAttribute('aria-checked', b.dataset.v === val);
+    b.tabIndex = b.dataset.v === val ? 0 : -1;
+  });
+}
+for (const group of [$('#set-scale'), $('#set-lang')]) {
+  group.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const buttons = [...group.querySelectorAll('button')];
+    const next = buttons[(buttons.indexOf(e.target) + step + buttons.length) % buttons.length];
+    next.focus();
+    // Length changes immediately. Enter or Space commits a language and closes its sheet.
+    if (group.id === 'set-scale') next.click();
+  });
 }
 const settingsButton = $('#btn-settings');
 $('.settings-buddy', settingsButton).innerHTML = critterSVG(fibbie('jurcek'));
@@ -1715,7 +1762,10 @@ function back() {
   else replace('#/');
 }
 window.addEventListener('popstate', event => {
-  if (settingsButton.hasAttribute('aria-current')) showTab(previousTab);
+  if (settingsButton.hasAttribute('aria-current')) {
+    topDialog()?.close();
+    showTab(previousTab);
+  }
   const sameScreen = (location.hash || '#/') === shownHash;
   if (!settingsView.hidden) {
     const nested = topDialog();
@@ -1923,6 +1973,7 @@ function refreshDashboard() {
 window.addEventListener('storage', (e) => {
   if (e.storageArea !== localStorage) return;
   if (e.key === null || e.key === 'limber.history') log = readLog();
+  if ((e.key === null || e.key === 'limber.profile') && fibSheet.open && !merging) renderFib();
   if (e.key === null || e.key === 'limber.favorites') syncFavoriteButtons(readPins());
   if (e.key === null || e.key === 'limber.settings') {
     Object.assign(settings, defaults, readSettings());
@@ -2030,6 +2081,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { wakeFigures(); refreshIfNewDay(); welcomeHome(); showLevelNotice(); return; }
   closeCamera();
   cancelFlight();
+  resumeAfterEnd = null;
   resumeAfterSettings = null;
   if (session && !session.finished && !session.paused) { session.pause(); setPausedUI(true); wakeLock.off(); }
   if (pendingReload && safeToReload()) location.reload(); // apply a waiting update while nobody is looking

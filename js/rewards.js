@@ -18,6 +18,16 @@ const KEY = 'limber.profile';
 export function loadProfile(history) {
   const p = readJSON(KEY, {}, profileSchema);
   const profile = migrateProfile({ xp: 0, fibers: 0, chests: 0, buddy: null, ...p });
+  // Older or repaired saves may lack discoveries. Record the evidence before a
+  // merge consumes the last copies or a new catch displaces the oldest one.
+  // Catches run newest first and can predate every surviving copy.
+  const missing = {};
+  function remember({ k, at }) {
+    if (!profile.dex[k]) missing[k] = Math.min(missing[k] ?? Infinity, at || 1);
+  }
+  profile.fibs.forEach(remember);
+  profile.catches?.forEach(remember);
+  Object.assign(profile.dex, missing);
   if (!profile.chestTrail && history) profile.chestTrail = legacyTrail(history);
   return profile;
 }
@@ -127,10 +137,10 @@ function dayTiers(history, day) {
   for (const h of history) {
     if (h.day !== day) continue;
     const complete = counts(h);
-    if (!complete && !(h.secs > LONG_SECS)) continue;
+    // Recorded awards used the unrounded clock. Only infer eligibility for older entries.
     if (recordedChest(h)) tiers.push(h.chestTier);
     else if (h.secs > LONG_SECS) tiers.push(3);
-    else if (!prior.has(h.cat) && QUESTS.some(q => q.cat === h.cat)) {
+    else if (complete && !prior.has(h.cat) && QUESTS.some(q => q.cat === h.cat)) {
       tiers.push(QUESTS.filter(q => prior.has(q.cat)).length);
     }
     if (complete) prior.add(h.cat);

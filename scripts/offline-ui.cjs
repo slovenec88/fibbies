@@ -12,16 +12,22 @@ const types = {
 };
 
 // Hold the worker until the first spoken cue is requested, as on a slow first install.
-let release, update = false;
+let release, update = false, indexUnavailable = false;
 const firstCue = new Promise(resolve => { release = resolve; });
 const server = http.createServer(async (req, res) => {
-  const file = req.url === '/' ? 'index.html' : req.url.slice(1);
+  const pathname = req.url.split('?')[0];
+  const file = pathname === '/' ? 'index.html' : pathname.slice(1);
   try {
     if (!/^(index\.html|sw\.js|styles\.css|friends\.css|manifest\.webmanifest|(?:js|icons|fonts|voice\/sl)\/[\w./-]+)$/.test(file)
         || file.includes('..')) return res.writeHead(404).end();
     if (file === 'sw.js') await firstCue;
+    if (file === 'voice/sl/index.json' && indexUnavailable) return res.writeHead(503).end();
     if (file === 'voice/sl/' + sl.Vdih) release();
     const body = await fs.readFile(path.join(__dirname, '..', file));
+    if (update && file === 'index.html') {
+      return res.writeHead(200, { 'Content-Type': types.html, 'Cache-Control': 'no-store' })
+        .end(body.toString().replace('</head>', '<meta name="next-release"></head>'));
+    }
     if (update && file === 'sw.js') {
       return res.writeHead(200, { 'Content-Type': types.js, 'Cache-Control': 'no-store' })
         .end(body.toString().replace(/const VERSION = .*;/, "const VERSION = 'fibbies-next';"));
@@ -40,6 +46,7 @@ async function run(browser) {
   await page.addInitScript(() => localStorage.setItem('fibbies.safety-seen', '1'));
   await page.goto(origin);
   await page.click('[data-panel=catalog]');
+  await page.evaluate(() => Promise.all(['unrelated-cache', 'fibbies-v1'].map(key => caches.open(key))));
   await page.click('#zen-hub');
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   const ready = await page.evaluate(async count => {
@@ -52,9 +59,19 @@ async function run(browser) {
   }, new Set(Object.values(sl)).size);
   assert.ok(ready, 'the first voice request should warm the cache after installation');
 
+  assert.ok(await page.evaluate(() => caches.has('unrelated-cache')));
+  assert.equal(await page.evaluate(() => caches.has('fibbies-v1')), false);
+  indexUnavailable = true;
+  assert.equal(await page.evaluate(async () => {
+    const response = await fetch('/voice/sl/index.json');
+    return (await response.json()).Vdih;
+  }), sl.Vdih, 'temporary server errors should use the cached voice index');
+  indexUnavailable = false;
+
   // An old workout may still write its profile. Do not mix versions across tabs.
   const other = await page.context().newPage();
   await other.goto(origin);
+  const originalWorker = context.serviceWorkers()[0];
   update = true;
   await page.evaluate(async () => {
     const reg = await navigator.serviceWorker.ready;
@@ -62,6 +79,8 @@ async function run(browser) {
     window.upgrade = reg.installing || reg.waiting;
   });
   await page.waitForFunction(() => window.upgrade?.state === "installed", null, { timeout: 10000 });
+  await other.goto(origin + '/index.html?source=bookmark');
+  assert.equal(await other.locator('meta[name=next-release]').count(), 0, 'index.html must use the active shell while an update waits');
   await other.close();
   assert.ok(await page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting));
 
@@ -94,6 +113,22 @@ async function run(browser) {
     '/js/garden.js', '/js/cave.js', '/js/gems.js', '/js/ornaments.js', '/js/sprout.js', '/js/camera.js',
     '/voice/sl/index.json', '/voice/sl/' + sl.Vdih, '/voice/sl/' + sl.Izdih, '/voice/sl/' + sl.Zadrži]) assert.ok(served.has(url), url);
   assert.ok(decoded.length === 3 && decoded.every(d => d > 0));
+  // Closing the final client lets the waiting worker take over even offline.
+  // page.close() can resolve before Chromium has detached the last controlled client.
+  const worker = context.serviceWorkers().find(w => w !== originalWorker);
+  assert.ok(worker, 'the waiting worker should be running');
+  const activated = worker.evaluate(() => new Promise(resolve => {
+    self.addEventListener('activate', () => resolve(true), { once: true });
+  }));
+  await worker.evaluate(() => true); // ensure the listener is installed before closing
+  await page.close();
+  await Promise.race([activated, new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('Offline worker did not activate')), 10000).unref())]);
+  const next = await context.newPage();
+  await next.goto(origin + '/index.html');
+  assert.equal(await next.locator('meta[name=next-release]').count(), 1);
+  await next.waitForSelector('#btn-album');
+  assert.ok(await next.evaluate(() => caches.has('fibbies-voice')));
   console.log('Offline after one visit: app, breathing, habitats, inline progress and all three Slovenian cues passed');
 }
 

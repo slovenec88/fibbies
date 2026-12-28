@@ -20,6 +20,8 @@ export const onSaveFail = (fn) => { onFail = fn; };
 // Keep the exact original, even when it parses but one of the fields is malformed.
 // If the copy cannot fit, refuse an automatic save that would destroy the original.
 const unrescued = new Map();
+// A read exception gives us no original to rescue. Require a fresh read before saving.
+const unreadable = new Set();
 function rescue(key, raw) {
   try {
     let name = RESCUE + key;
@@ -38,6 +40,7 @@ function rescue(key, raw) {
   }
 }
 function ensureRescued(key) {
+  if (unreadable.has(key)) throw new Error('Cannot overwrite unread progress');
   if (unrescued.has(key)) {
     const raw = unrescued.get(key);
     if (localStorage.getItem(key) === raw) rescue(key, raw);
@@ -49,7 +52,11 @@ function ensureRescued(key) {
 /** Parsed JSON for `key`. Local repair keeps usable fields without changing the saved record. */
 export function readJSON(key, fallback, schema) {
   let raw;
-  try { raw = localStorage.getItem(key); } catch { return fallback; }
+  try { raw = localStorage.getItem(key); } catch {
+    unreadable.add(key);
+    return fallback;
+  }
+  unreadable.delete(key);
   if (raw == null) return fallback;
   let value;
   try { value = JSON.parse(raw); } catch {
@@ -154,7 +161,7 @@ const toB64 = (str) => {
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(bin);
 };
-const fromB64 = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+const fromB64 = (b64) => new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
 
 const record = v => v && typeof v === 'object' && !Array.isArray(v);
 const count = n => Number.isSafeInteger(n) && n >= 0;

@@ -1,0 +1,1 @@
+Tu peux maintenant jouer avec tous les Fibbies de ton album. Touche un Fibbie pour le faire sautiller ou déplace-le du bout du doigt. Dès que tu le lâches, il revient d’un bond. Regarde bien, il fait même un salto de temps en temps. Et ça, à tous les stades de son évolution !

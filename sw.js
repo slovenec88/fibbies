@@ -2,7 +2,7 @@
 // Every deploy bumps VERSION. A new worker downloads the whole app shell fresh
 // (bypassing the HTTP cache) before it takes over, and pages are always served
 // from one consistent cache, so old and new files can never be mixed.
-const VERSION = 'fibbies-v159';
+const VERSION = 'fibbies-v161';
 const SHELL = [
   './', 'styles.css', 'friends.css', 'manifest.webmanifest', 'js/install.js',
   'js/app.js', 'js/camp.js', 'js/challenge.js', 'js/trail.js', 'js/friends-ui.js', 'js/habitats.js', 'js/pull.js', 'js/level-meter.js', 'js/knot.js', 'js/pal.js', 'js/version.js', 'js/data.js', 'js/figure.js', 'js/audio.js', 'js/session.js', 'js/wakelock.js',
@@ -29,7 +29,7 @@ const VOICE = 'fibbies-voice';
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== VOICE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('fibbies-') && k !== VERSION && k !== VOICE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -48,7 +48,11 @@ self.addEventListener('fetch', (e) => {
       if (!isIndex) { const hit = await c.match(req); if (hit) return hit; }
       try {
         const res = await fetch(req, isIndex ? { cache: 'no-cache' } : undefined);
-        if (res.ok) c.put(req, res.clone());
+        // A temporary server error shouldn't silence a downloaded language.
+        if (isIndex && res.status >= 500) return (await c.match(req)) || res;
+        if (res.status === 200) {
+          e.waitUntil(c.put(req, res.clone()).catch(() => {}));
+        }
         return res;
       } catch {
         return (await c.match(req)) || Response.error();
@@ -60,7 +64,9 @@ self.addEventListener('fetch', (e) => {
   // App shell: serve from this version's cache; fall back to the network for anything else.
   e.respondWith(
     caches.open(VERSION).then(async (c) => {
-      const key = req.mode === 'navigate' && url.pathname.endsWith('/') ? './' : req;
+      // Bookmarks to index.html must stay on the same release as the cached modules.
+      const key = req.mode === 'navigate' && (url.pathname.endsWith('/') ||
+        url.pathname === new URL('index.html', self.registration.scope).pathname) ? './' : req;
       const hit = await c.match(key, { ignoreSearch: true });
       if (hit) return hit;
       try {

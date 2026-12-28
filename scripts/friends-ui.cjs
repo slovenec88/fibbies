@@ -137,6 +137,20 @@ async function run(browser) {
   await click('button.friends-tile');
   await fits('#sheet-fib');
   await still('#sheet-fib');
+  // The other tab spends a copy, then restores the pair while this sheet stays open.
+  const other = await page.context().newPage();
+  await other.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '<title>Other tab</title>' }));
+  await other.goto(new URL('/other', page.url()).href);
+  const original = await stored('limber.profile');
+  const save = profile => other.evaluate(p => localStorage.setItem('limber.profile', JSON.stringify(p)), profile);
+  const single = structuredClone(original);
+  single.fibs.splice(single.fibs.findIndex(f => f.k === 'hippy@1'), 1);
+  await save(single);
+  await page.waitForSelector('#fs-merge', { state: 'detached' });
+  assert.ok(await page.isVisible('#sheet-fib'));
+  await save(original);
+  await page.waitForSelector('#fs-merge');
+  await other.close();
   // A second finger can start a merge while the first still holds the friend.
   const actor = page.locator('#sheet-fib .fs-critter');
   const hand = await point(actor);
@@ -238,15 +252,18 @@ async function run(browser) {
   await habitat('moon');
   await click('#fib-close');
 
-  // Album order follows the same local 02:00 day boundary as the meadow.
-  await page.clock.setFixedTime(new Date(2026, 11, 1, 1, 59));
+  // A device clock reset to the Unix epoch starts on the previous workout day.
+  // Keep the quick starts available and advance album and meadow together at 02:00.
+  await page.clock.setFixedTime(new Date(1970, 0, 1, 1, 59));
   await seed({});
+  assert.equal(await page.locator('#quick-starts [data-open]').count(), 4);
   await click('#btn-album');
   const tomorrow = await page.locator('.region').nth(1).getAttribute('data-region');
-  await page.clock.setFixedTime(new Date(2026, 11, 1, 2, 1));
+  await page.clock.setFixedTime(new Date(1970, 0, 1, 2, 1));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   assert.equal(await page.getAttribute('.region', 'data-region'), tomorrow);
   assert.equal(await page.getAttribute('.meadow .world', 'data-region'), tomorrow);
+  await page.clock.setFixedTime(new Date(2026, 11, 1, 2, 1));
 
   // The next album visit reveals a returnee even when it is a duplicate
   // and the user previously left a different filter selected.

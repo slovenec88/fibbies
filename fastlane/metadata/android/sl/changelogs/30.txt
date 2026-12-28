@@ -1,0 +1,1 @@
+Jurček je zavrtel zobnik in nastavitve preselil v spodnji meni. Zdaj lahko med vadbami, albumom in nastavitvami preklapljaš z enim dotikom. Če nastavitve odpreš med vadbo, se čas ustavi. Pri albumu te čakata Hippy in Zenny, dihalne vaje pa prepoznaš po modri barvi. Tudi pri njih je trajanje prikazano v minutah.

@@ -154,6 +154,38 @@ async function run(browser) {
   assert.equal(await note.count(), 0);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.waitForFunction(() => document.querySelector('.pal-arm-r').getAnimations().length > 0);
+  // Forward from the Settings tab should leave its nested dialog behind.
+  await tab('settings');
+  await page.click('#lang-open');
+  await page.goForward();
+  await page.waitForSelector('#view-detail.active');
+  assert.ok(await page.isHidden('#lang-sheet'));
+  await page.goBack();
+  await page.waitForSelector('#view-home.active');
+  assert.ok(await page.isVisible('.tabs'));
+  await tab('settings');
+  await page.locator('#set-scale [aria-checked=true]').press('ArrowRight');
+  assert.equal(await page.getAttribute('#set-scale [aria-checked=true]:focus', 'data-v'), '1.25');
+  await page.click('#lang-open');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.getAttribute('#set-lang :focus', 'data-v'), 'en');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.getAttribute('html', 'lang'), 'en');
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key !== 'limber.settings') return write.call(this, key, value);
+      Storage.prototype.setItem = write;
+      throw new Error('Storage full');
+    };
+  });
+  await page.locator('#set-scale [aria-checked=true]').press('ArrowLeft');
+  assert.ok(await page.isVisible('#scale-error'));
+  assert.equal(await page.getAttribute('#set-scale [aria-checked=true]', 'data-v'), '1.25');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.tabs .pal:focus');
+  await tab('settings');
+  assert.ok(await page.isHidden('#scale-error'));
   assert.deepEqual(errors, []);
   console.log(browser.browserType().name(), 'passed scroll, resizing, switching tabs and Back');
 }

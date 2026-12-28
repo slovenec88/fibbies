@@ -105,8 +105,20 @@ async function run(browser) {
     assert.ok(fits, lang + ' introduction was clipped');
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'pal-' + lang + '.png') });
   }
+  // Keep the valid voice preference and rescue the original before repairing other fields.
+  const damaged = '{"lang":"unknown","voice":false,"scale":999}';
+  await page.evaluate(raw => localStorage.setItem('limber.settings', raw), damaged);
+  await page.goto(origin + '/?damaged#/r/top5-evening');
+  await page.waitForSelector('#dt-settings');
+  assert.equal(await page.locator('.lengths [aria-pressed=true]').count(), 1);
+  assert.equal(await page.getAttribute('.lengths [aria-pressed=true]', 'data-v'), '1');
+  await click('#dt-settings');
+  assert.equal(await page.isChecked('#set-voice'), false);
+  assert.equal(await page.getAttribute('#lang-current', 'lang'), 'sl');
+  await click('#set-scale [data-v="0.8"]');
+  assert.equal(await page.evaluate(() => localStorage.getItem('fibbies.rescue.limber.settings')), damaged);
   assert.deepEqual(errors, []);
-  console.log('Passed direct-link settings, translation, day rollover, resume, launch and narrow greetings');
+  console.log('Passed direct-link settings, recovery, translation, day rollover, resume, launch and narrow greetings');
 }
 
 (async () => {

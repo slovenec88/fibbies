@@ -102,6 +102,26 @@ await test('unreadable data is rescued, not dropped', () => {
   assert.equal(S.readJSON('limber.profile', 'fallback'), 'fallback');
   assert.equal(mem.get('fibbies.rescue.limber.profile'), '{"xp": 1');
 });
+await test('a transient read failure cannot replace progress with defaults on the next write', async () => {
+  const { loadProfile } = await import(new URL('rewards.js', root));
+  const old = { 'limber.history': '[{"day":"2026-01-02","secs":30}]', 'limber.profile': profile(500) };
+  const get = localStorage.getItem;
+  for (const failedKey of Object.keys(old)) {
+    reset(old);
+    localStorage.getItem = key => { if (key === failedKey) throw Error('unavailable'); return get(key); };
+    let history, p;
+    try {
+      history = S.readJSON('limber.history', [], S.historySchema);
+      p = loadProfile(history);
+    } finally { localStorage.getItem = get; }
+    assert.equal(S.saveSession(history, p), false);
+    assert.deepEqual(S.snapshotProgress(), old);
+    const retry = S.readJSON('limber.history', [], S.historySchema);
+    assert.ok(S.saveSession(retry, loadProfile(retry)));
+    assert.equal(S.readJSON('limber.profile').xp, 500);
+    assert.equal(retry.length, 1);
+  }
+});
 await test('damaged local profile keeps usable progress and a raw copy before migration', async () => {
   const { loadProfile, saveProfile } = await import(new URL('rewards.js', root));
   const raw = JSON.stringify({
@@ -210,6 +230,11 @@ await test('invalid fields are rejected even alongside valid progress', () => {
     assert.deepEqual(S.snapshotProgress(), valid);
   }
 });
+await test('invalid UTF-8 bytes cannot silently corrupt a restored favorite', () => {
+  const data = { 'limber.favorites': JSON.stringify(['top5-before', 'damaged-\xff']) };
+  // btoa encodes the literal byte FF, which cannot occur in UTF-8.
+  assert.equal(S.readBackupCode('FIBBIES1:' + btoa(JSON.stringify({ v: 1, data }))), null);
+});
 await test('no empty backup export on a phone with only settings', () => {
   reset({ 'limber.settings': '{}', 'limber.levels-v2': '1' });
   assert.equal(S.makeBackupCode(), null);
@@ -220,6 +245,45 @@ await test('legacy and evolved collections survive a backup', () => {
     reset({ 'limber.profile': JSON.stringify(p) });
     assert.deepEqual(S.readBackupCode(S.makeBackupCode()).data, S.snapshotProgress());
   }
+});
+await test('merging the last pair after restore keeps discoveries absent from an older album index', async () => {
+  const { loadProfile, saveProfile } = await import(new URL('rewards.js', root));
+  const { mergeFibbies } = await import(new URL('fibbies.js', root));
+  const p = { xp: 42, fibs: [{ k: 'octi@1', at: 5 }, { k: 'octi@1', at: 6 }],
+    catches: [{ k: 'quaddy@1', at: 7 }, { k: 'octi@1', at: 6 },
+      { k: 'octi@1', at: 5 }, { k: 'octi@1', at: 3 }] };
+  reset({ 'limber.profile': JSON.stringify(p) });
+  const saved = S.readBackupCode(S.makeBackupCode());
+  reset({});
+  S.replaceProgress(saved.data);
+  const loaded = loadProfile([]);
+  assert.ok(mergeFibbies(loaded, 'octi@1'));
+  assert.ok(saveProfile(loaded));
+  const again = loadProfile([]);
+  assert.deepEqual(again.fibs.map(f => f.k), ['octi@2']);
+  assert.equal(again.dex['octi@1'], 3);
+  assert.equal(again.dex['quaddy@1'], 7);
+  assert.deepEqual(again.catches, p.catches);
+});
+await test('a reset device clock does not invalidate a new catch or merge', async () => {
+  const { loadProfile, saveProfile } = await import(new URL('rewards.js', root));
+  const { addFibbie, mergeFibbies } = await import(new URL('fibbies.js', root));
+  reset({});
+  const now = Date.now;
+  try {
+    Date.now = () => -3600000;
+    const p = loadProfile([]);
+    addFibbie(p, 'octi@1');
+    addFibbie(p, 'octi@1');
+    assert.ok(saveProfile(p));
+    const loaded = loadProfile([]);
+    assert.ok(mergeFibbies(loaded, 'octi@1'));
+    assert.ok(saveProfile(loaded));
+  } finally { Date.now = now; }
+  const again = loadProfile([]);
+  assert.deepEqual(again.fibs.map(f => f.k), ['octi@2']);
+  assert.equal(again.catches.length, 2);
+  assert.deepEqual(S.readBackupCode(S.makeBackupCode()).data, S.snapshotProgress());
 });
 await test('generated legacy copies, discoveries and buddy survive migration without duplication', async () => {
   const { loadProfile, saveProfile } = await import(new URL('rewards.js', root));
@@ -432,6 +496,9 @@ await test('regularity counts active days once and never stacks with a daily str
     rows.push(row('strength'), row('evening'), row('evening', 1081), row('quick', 1400));
     assert.deepEqual(todaysChests(rows, 'today'), [0, 1, 1, 4]);
     assert.deepEqual(todaysChests([row('before', 1081, .4), row('before')], 'today'), [1, 0, 0, 1]);
+    // A little over 18 minutes rounds down in history, but the earned chest is explicit.
+    const rounded = { ...row('before', 1080, .4), chestTier: 3 };
+    assert.deepEqual(todaysChests([rounded, row('before')], 'today'), [1, 0, 0, 1]);
   });
   const prof = () => ({ xp: 0, fibers: 0, chests: 5, fibs: [], dex: {}, chestTrail: [] });
   const run = (cat, prior, profile = prof(), roll = .99, secs = 300) => computeReward({

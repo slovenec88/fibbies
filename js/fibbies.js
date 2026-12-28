@@ -278,7 +278,8 @@ function better(p, key) {
 }
 
 export function addFibbie(p, key) {
-  const at = Date.now();
+  // A reset clock can be before the epoch. Zero is reserved for migrated copies.
+  const at = Math.max(1, Date.now());
   if (parseKey(key).stage === 1) p.catches = [{ k: key, at }, ...recentCatches(p)].slice(0, CATCH_LIMIT);
   p.fibs.push({ u: uid(), k: key, at });
   const isNew = !p.dex[key];

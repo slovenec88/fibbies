@@ -1,0 +1,1 @@
+Če med vadbo skočiš v drugo aplikacijo, te Fibbies počaka, tudi če še razmišljaš, ali bi za danes zaključil. Ko preskočiš vajo, utihnejo tudi navodila zanjo. V albumu smo popravili prikaz že odkritih Fibbijev iz starejših varnostnih kopij in bolje zaščitili tvoj napredek.

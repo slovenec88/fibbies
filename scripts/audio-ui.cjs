@@ -24,12 +24,26 @@ async function run(browser) {
   await page.goto('http://localhost/#/r/top5-after');
   const launch = page.locator('#dt-start');
   await launch.scrollIntoViewIfNeeded();
+  await launch.evaluate(el => el.addEventListener('pointerdown', e => { window.pullId = e.pointerId; }, { once: true }));
   const box = await launch.boundingBox();
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y + 15);
   assert.ok(await page.evaluate(() => window.notes > 0), 'first partial pull should sound before release');
+  assert.ok(await launch.evaluate(el => el.hasPointerCapture(window.pullId)));
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.equal(await launch.evaluate(el => el.hasPointerCapture(window.pullId)), false);
+  await page.mouse.up();
+  assert.ok(await launch.isVisible(), 'a pull interrupted in the background must not launch');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 15);
   await page.mouse.up();
 
   await page.waitForSelector('#player');
@@ -38,6 +52,10 @@ async function run(browser) {
   await page.keyboard.down('Space');
   await page.waitForFunction(() => window.notes > 0);
   await page.keyboard.up('Space');
+  await page.waitForSelector('#player');
+  await page.goto('http://localhost/?short-key#/r/top5-after');
+  await launch.press('Space');
+  await page.waitForSelector('#player');
 
   // A cancelled line that fails to load must never fall back to device speech.
   const fallback = await page.evaluate(async () => {

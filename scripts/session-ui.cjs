@@ -20,6 +20,12 @@ async function run(browser) {
     if (!localStorage.getItem('limber.profile')) localStorage.setItem('limber.profile', '{"xp":456}');
   });
   const click = selector => page.locator(selector).click();
+  const background = () => page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
   const stored = key => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
   const launch = async () => {
     // Hash navigation may briefly leave the previous workout's launch control in the DOM.
@@ -41,8 +47,29 @@ async function run(browser) {
     return JSON.parse(localStorage.getItem('limber.history')).at(-1);
   }, seconds * 1000);
 
-  // Direct launches used to let a delayed notice cover the pause button.
+  // A slow preparation prompt must not play or fall back to device speech
+  // after the countdown has ended and the first move is underway.
   await page.goto(origin + '/#/r/runner-warmup');
+  await page.waitForSelector('#dt-start');
+  assert.equal(await page.evaluate(async () => {
+    const { Session } = await import('/js/session.js');
+    const { ROUTINES, PREP_SECS } = await import('/js/data.js');
+    const { playClip } = await import('/js/voice-clips.js');
+    const s = new Session(ROUTINES.find(r => r.id === 'runner-warmup'));
+    const ctx = {
+      state: 'suspended',
+      async resume() {
+        s.elapsedBefore = PREP_SECS * 1000;
+        s.tick();
+        throw new Error('Audio unavailable');
+      },
+    };
+    s.start();
+    try { return await playClip(ctx, null, 'slow.ogg', true); }
+    finally { s.destroy(); }
+  }), true, 'An expired preparation prompt cannot fall back to device speech');
+
+  // Direct launches used to let a delayed notice cover the pause button.
   await launch();
   for (const colorScheme of ['dark', 'light']) {
     await page.emulateMedia({ colorScheme });
@@ -96,15 +123,17 @@ async function run(browser) {
   assert.ok(await page.isVisible('#player.paused'));
   await click('#pl-play');
   await click('#pl-sound');
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-    delete document.hidden;
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
+  await background();
   await click('#set-close');
   await page.waitForTimeout(150);
   assert.ok(await page.isVisible('#player.paused'));
+
+  await click('#pl-play');
+  await click('#pl-close');
+  await background();
+  await click('#dlg-keep');
+  await page.waitForTimeout(150);
+  assert.ok(await page.isVisible('#player.paused'), 'Keep must respect a background pause');
 
   // The actual fraction goes into history. Rounding displayed seconds cannot unlock a chest.
   await click('#pl-play');
@@ -145,6 +174,9 @@ async function run(browser) {
   await page.evaluate(async () => {
     const { voiceGuide } = await import('/js/audio.js');
     window.spoken = [];
+    window.stops = 0;
+    const stop = voiceGuide.stop.bind(voiceGuide);
+    voiceGuide.stop = () => { window.stops++; stop(); };
     voiceGuide.say = text => window.spoken.push(text);
   });
   await click('#pl-sound');
@@ -163,7 +195,13 @@ async function run(browser) {
   await page.waitForFunction(() => window.spoken.length);
   const cue = await page.innerText('#pl-cue');
   assert.deepEqual(await page.evaluate(() => window.spoken), [cue]);
+  // A stalled clock must not announce halfway with only one second left.
+  await page.evaluate(() => { window.elapsed = 29000; });
+  await page.waitForFunction(() => document.querySelector('#pl-time').textContent.endsWith('01'));
+  assert.deepEqual(await page.evaluate(() => window.spoken), [cue]);
+  const stops = await page.evaluate(() => window.stops);
   await click('#pl-next');
+  assert.ok(await page.evaluate(() => window.stops) > stops, 'skip cancels the previous prompt');
   await click('#pl-play');
   await click('#pl-next');
   await click('#pl-play');

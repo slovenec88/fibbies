@@ -111,6 +111,8 @@ export class Session {
       }
       haptics.buzz([40, 60, 40]);
     } else {
+      // The countdown has expired. Cancel even a still-loading prep or rest prompt.
+      voiceGuide.stop();
       sfx.go();
       haptics.buzz(90);
     }
@@ -128,7 +130,10 @@ export class Session {
         return;
       }
       const big = overflow > 1.5;
-      if (big) this.skips++; // time passed unseen (throttled page): not a perfect run
+      if (big) {
+        this.skips++; // time passed unseen (throttled page): not a perfect run
+        voiceGuide.stop();
+      }
       if (this.step.kind === 'hold' && !big) sfx.holdEnd();
       this.enter(this.i + 1, { silent: big });
       this.elapsedBefore = Math.max(0, overflow) * 1000;
@@ -152,9 +157,11 @@ export class Session {
     }
     if (st.kind === 'hold' && !this.halfDone && st.secs >= 20 && rem <= st.secs / 2) {
       this.halfDone = true;
-      sfx.half();
-      const cues = st.move.stretch.cues;
-      voiceGuide.say((st.move.rest != null && Math.random() < CHEER_CHANCE && this.cheer()) || cues[1] || t('say.half'), { interrupt: false });
+      if (st.secs / 2 - rem <= 1.5) {
+        sfx.half();
+        const cues = st.move.stretch.cues;
+        voiceGuide.say((st.move.rest != null && Math.random() < CHEER_CHANCE && this.cheer()) || cues[1] || t('say.half'), { interrupt: false });
+      }
     }
     this.onTick?.(this);
   }
@@ -168,6 +175,7 @@ export class Session {
 
   next() {
     if (this.finished) return;
+    voiceGuide.stop();
     if (this.step.kind === 'hold') this.skips++;
     // jump to next hold
     let j = this.i + 1;
@@ -183,6 +191,7 @@ export class Session {
 
   prev() {
     if (this.finished) return;
+    voiceGuide.stop();
     const cur = this.step;
     if (cur.kind === 'hold' && this.stepElapsed() > 3000) {
       this.enter(this.i, { silent: this.paused });
