@@ -288,6 +288,7 @@ function refreshIfNewDay() {
     const hero = $('.detail-hero');
     if (hero.dataset.zen !== habitat) {
       detailLandscape(hero, habitat);
+      stopLaunch?.setHabitat(habitat);
     }
     if (movePreview.open && movePreviewFig.dataset.zen !== habitat) setLandscape(movePreviewFig, habitat);
     scheduleDayRefresh();
@@ -1182,7 +1183,7 @@ function renderDetail(r, override = null, windDown = false) {
     if (!b || b.getAttribute('aria-pressed') === 'true') return;
     setLength(b.dataset.v === 'flex' ? 'flex' : Number(b.dataset.v), true);
   };
-  stopLaunch = launchControl($('#dt-start'), () => startRoutine(r.id, scale, false, windDown));
+  stopLaunch = launchControl($('#dt-start'), () => startRoutine(r.id, scale, false, windDown), habitat);
 }
 
 const movePreview = $('#sheet-move');

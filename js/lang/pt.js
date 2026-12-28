@@ -154,6 +154,7 @@ export const UI = {
   liftLid: 'Puxe a tampa para cima',
   stretchKnot: 'Separe os elásticos',
   pullPair: 'Puxe um Fibbie para o lado',
+  launchPal: 'Puxe o Fibbie para baixo',
   purpose: {"before": "Aquecimento pré-treino", "after": "Alongamento pós-treino", "strength": "Treino de força", "evening": "Relaxamento à noite"},
   slowBreathing: "Respiração lenta",
   threeBreaths: "Três respirações tranquilas",

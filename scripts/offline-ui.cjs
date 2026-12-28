@@ -105,12 +105,12 @@ async function run(browser) {
   });
   await page.click('[data-panel=today]');
   await page.locator('.mission').first().click();
-  await page.waitForSelector('#dt-start .launch-buddy');
+  await page.waitForSelector('#dt-start .floatpad');
   await page.press('#dt-start', 'Enter');
   await page.waitForSelector('#view-player.active .world.wide[data-region=cave] .vista img');
   await page.locator('#pl-stage .world img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
   for (const url of ['/', '/js/camp.js', '/js/launch.js', '/js/breathing.js', '/js/breath-patterns.js', '/js/level-meter.js', '/js/habitats.js',
-    '/js/garden.js', '/js/cave.js', '/js/gems.js', '/js/ornaments.js', '/js/camera.js',
+    '/js/garden.js', '/js/cave.js', '/js/gems.js', '/js/ornaments.js', '/js/sprout.js', '/js/camera.js',
     '/voice/sl/index.json', '/voice/sl/' + sl.Vdih, '/voice/sl/' + sl.Izdih, '/voice/sl/' + sl.Zadrži]) assert.ok(served.has(url), url);
   assert.ok(decoded.length === 3 && decoded.every(d => d > 0));
   // Closing the final client lets the waiting worker take over even offline.

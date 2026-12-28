@@ -59,11 +59,11 @@ For browser regressions, run `node scripts/progress-ui.cjs` with `playwright-cor
 
 With the same setup, run `node scripts/challenge-ui.cjs` for the dashboard, favorites and history, `node scripts/friends-ui.cjs` for catches and the album, `node scripts/album-play-ui.cjs` for play, idle flips and every form (also with `BROWSER=firefox`), and `node scripts/power-ui.cjs` for the interactive rewards and merging.
 
-Run `node scripts/zen-ui.cjs` for workout launches, landscapes and breathing. Run `node scripts/audio-ui.cjs` to check the first hold, cancellation, and synchronization of the recorded breathing cues in all seven languages. Run `node scripts/offline-ui.cjs` to verify playback after the first visit with the server and network both offline.
+Run `node scripts/zen-ui.cjs` for workout launches, landscapes and breathing. Run `node scripts/audio-ui.cjs` to check the first pull, cancellation, and synchronization of the recorded breathing cues in all seven languages. Run `node scripts/offline-ui.cjs` to verify playback after the first visit with the server and network both offline.
 
 Use the same daily habitat for the home scene, reward odds, previews, workouts and breathing. Keep the habitat selected at workout start for the entire session, including its reward and closing breaths, even across the 2 AM reset. A replay starts a new session.
 
-Keep the macro view and the instructor's wide view on the same scenery layers. Reuse static artwork, pause offscreen motion and let decorative effects settle during a workout. Check taps, holds, cancellation, reduced motion and a launch interrupted by backgrounding the app. A failed animation must never block the timer.
+Keep the macro view and the instructor's wide view on the same scenery layers. Reuse static artwork, pause offscreen motion and let decorative effects settle during a workout. Check short pulls, cancellation, reduced motion and a launch interrupted by backgrounding the app. A failed animation must never block the timer.
 
 Run `node scripts/startup-ui.cjs` for fresh visits and recovery after a damaged profile, `node scripts/screens-ui.cjs` for direct links, language changes and the 02:00 reset, and `node scripts/tabs-ui.cjs` for the bottom bar. Set `BROWSER=firefox` to repeat these three suites in Playwright Firefox. Run `node scripts/session-ui.cjs` in Chromium for reward thresholds, settings interruptions and the pause button.
 
@@ -74,7 +74,7 @@ Run `node scripts/startup-ui.cjs` for fresh visits and recovery after a damaged 
 | App shell, screens, settings | `index.html`, `styles.css`, `js/app.js` |
 | Home tabs, draggable friends, reward scenery, completed workout effects | `js/app.js`, `js/camp.js`, `js/trail.js`, `js/challenge.js` |
 | Daily close-ups, workout backgrounds and palettes | `js/garden.js`, `js/landscape.js` |
-| Touch gestures, workout starts, flight and camera | `js/pull.js`, `js/launch.js`, `js/camera.js` |
+| Touch gestures, launch pads, flight and camera | `js/pull.js`, `js/sprout.js`, `js/launch.js`, `js/camera.js` |
 | Stretches, routines | `js/data.js` (research behind the Top routines: [RANKINGS.md](RANKINGS.md)) |
 | Animated figures (two-bone IK) | `js/figure.js` |
 | Follow-along session timer | `js/session.js` |
