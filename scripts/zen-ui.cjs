@@ -230,6 +230,8 @@ async function run(browser) {
     await click('#move-preview-close');
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator('.launch-buddy').click({ trial: true });
+    // Squats, bridges and other dynamic moves show the pose without a hip-height marker.
+    assert.equal(await page.locator('.move-list .motion-guide').count(), 0);
     await shot('detail');
     const box = await page.locator('.launch-buddy').boundingBox(),
       x = box.x + box.width / 2,
