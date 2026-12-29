@@ -97,6 +97,7 @@ async function run(browser, locale) {
   assert.deepEqual(hips.slice(1), ['tight-hips', 'bedtime-hips', 'glutes-hips', 'glute-builder']);
   assert.equal(await page.locator('.widePick .critter').count(), 0);
   assert.equal(await page.locator('#hits h3').count(), 2);
+  assert.equal(await page.locator('.widePick .intro > *').count(), 2);
   await fits('hips');
   await shot('hips');
   await align();

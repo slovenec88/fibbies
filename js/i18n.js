@@ -72,7 +72,6 @@ const EN = {
     "any": "Any length",
     "upTo": "About {n} min or less",
     "more": "Another pick",
-    "preview": "Preview",
     "pick": "Try this one",
     "stretchPick": "Stretch pick",
     "powerPick": "Strength pick",

@@ -31,7 +31,6 @@ export const UI = {
     "any": "Poljubno",
     "upTo": "Do približno {n} min",
     "more": "Drug predlog",
-    "preview": "Pregled",
     "pick": "Poskusi tole",
     "stretchPick": "Za raztezanje",
     "powerPick": "Za moč",

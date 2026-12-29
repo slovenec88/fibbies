@@ -27,7 +27,6 @@ export const UI = {
     "any": "Qualquer",
     "upTo": "Até cerca de {n} min",
     "more": "Outra opção",
-    "preview": "Ver treino",
     "pick": "Experimente",
     "stretchPick": "Para alongar",
     "powerPick": "Para ganhar força",

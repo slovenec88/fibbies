@@ -204,7 +204,7 @@ export function createWorkouts({
       b.replaceChildren(mount);
       b.insertAdjacentHTML(
         'beforeend',
-        `<span class="intro"><b>${esc(r.title)}</b><span>${esc(label(r.id))}</span><span class="goPreview">${esc(label('preview'))} <span class="ms" aria-hidden="true">arrow_forward</span></span></span>`,
+        `<span class="intro"><b>${esc(r.title)}</b><span>${esc(label(r.id))}</span></span>`,
       );
     }
     return b;
