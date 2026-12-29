@@ -44,7 +44,7 @@ In the album detail, tapping a Fibbie makes it hop. Drag it within its scene and
 
 The local day changes at **02:00**. Refresh the scenery in an open preview. Preserve the chosen duration, closing breaths and any held gesture. A running session keeps its habitat. A replay starts a fresh session. Workout type, HIIT and the displayed suggestion never select a separate biome.
 
-Use the routine’s primary color for the **Začni** button. Keep the play icon, label and exact duration visible. The animated mascot from the first tab peeks over the play icon. A tap on the button or mascot automatically plays the complete wind-up and launch. Empty space beside the mascot stays available for scrolling.
+Use the routine’s primary color for the **Začni** button. Keep the play icon, label and exact duration visible. The animated mascot from the first tab peeks over the play icon. A tap on the button or mascot automatically plays the complete wind-up and launch. Keep the space beside the mascot transparent so rows remain visible, tappable and scrollable behind it.
 
 Holding is optional. The mascot looks up to the right and winds up for a higher, wider jump. Play four ascending tones starting at 350 ms and ending near 900 ms. For a quick tap, play all four tones and launch at full strength. For a hold past the first tone, launch on release, with no repeating tones. Start the workout clock and first voice cue only once the instructor is revealed. Movement alone never triggers a tone. Enter and Space follow the same tap and hold behavior. Moving off the control, Escape, cancellation, lost capture, blur or backgrounding cancels the hold. Start exactly once, independently of audio, motion preferences or animation failures.
 

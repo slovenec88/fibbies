@@ -248,9 +248,9 @@ h1, h2, h3, p { margin: 0; }
 .mr-time { color: var(--on-surface-variant); font-size: 14px; font-weight: 600; text-align: right; white-space: nowrap; }
 .mr-time small { display: block; font-size: 12px; font-weight: 500; }
 .start-bar {
-  position: sticky; bottom: 0; padding: 16px 0 calc(12px + env(safe-area-inset-bottom));
-  display: flex; justify-content: center;
-  background: linear-gradient(to top, var(--surface) 65%, transparent);
+  position: sticky; bottom: 0; z-index: 4;
+  display: flex; justify-content: center; pointer-events: none;
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
   margin-top: 8px;
 }
 #dt-length { margin: 20px 4px 8px; font-size: 17px; font-weight: 600; }
@@ -1971,12 +1971,6 @@ a.m3-item { text-decoration: none; }
     transition: none;
   }
 }
-.start-bar {
-  z-index: 4;
-  padding: 0 0 env(safe-area-inset-bottom);
-  background: var(--surface);
-  box-shadow: 0 -8px 12px var(--surface);
-}
 @media (prefers-color-scheme: dark) {
   #player .ring-track {
     stroke: var(--zen-dark);
@@ -2575,11 +2569,8 @@ body:has(dialog[open]) #progress-card #prize .treasure,#progress-card .meadow:ha
 #pl-stage .zen-bg:has(.wide) {
   contain: paint;
 }
-.start-bar {
-  padding: 0 0 max(14px, env(safe-area-inset-bottom));
-  box-shadow: 0 -4px 8px var(--surface);
-}
 #dt-start {
+  pointer-events: auto;
   height: 62px;
   margin: var(--lift) 0 0;
   cursor: pointer;
@@ -2770,7 +2761,7 @@ body:has(dialog[open]) #progress-card #prize .treasure,#progress-card .meadow:ha
     height: 53px;
   }
   .start-bar {
-    padding-bottom: 10px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
   }
 }
 @media (prefers-reduced-motion: reduce) {

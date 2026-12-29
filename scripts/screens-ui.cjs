@@ -25,6 +25,23 @@ async function run(browser) {
   };
   await page.clock.install({ time: new Date(2026, 11, 26, 1, 59) });
   await page.goto(origin + '/#/r/top5-evening');
+  // The sticky launch bar must let the list show through beside the mascot.
+  const row = page.locator('.move-row').first();
+  const point = await row.evaluate(el => {
+    const bar = document.querySelector('.start-bar');
+    const style = getComputedStyle(bar);
+    const y = bar.getBoundingClientRect().top + 18;
+    const rect = el.getBoundingClientRect();
+    window.scrollBy(0, rect.top + rect.height / 2 - y);
+    const x = rect.right - 32;
+    return { x, y, through: el.contains(document.elementFromPoint(x, y)),
+      clear: style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.backgroundImage === 'none' && style.boxShadow === 'none' };
+  });
+  assert.ok(point.clear && point.through, JSON.stringify(point));
+  await page.mouse.click(point.x, point.y);
+  await page.waitForSelector('#sheet-move[open]');
+  await click('#move-preview-close');
+  await page.evaluate(() => window.scrollTo(0, 0));
   // No home screen has been initialized yet.
   await click('#dt-settings');
   await click('#set-scale [data-v="1.25"]');
