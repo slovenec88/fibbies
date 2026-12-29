@@ -46,12 +46,34 @@ async function run(browser) {
   assert.equal(await launch.evaluate(el => el.hasPointerCapture(window.pullId)), false);
   await page.mouse.up();
   assert.ok(await launch.isVisible(), 'a hold interrupted in the background must not launch');
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x, y + 15);
-  await page.mouse.up();
-
-  await page.waitForSelector('#player');
+  // A quick tap finishes the full charge once. Neither the clock nor the
+  // preparation prompt may run behind the flight or camera transition.
+  await page.evaluate(async () => {
+    const { fx, voiceGuide } = await import('/js/audio.js');
+    const { Session } = await import('/js/session.js');
+    window.launchEvents = [];
+    for (const name of ['knotTap', 'boing']) {
+      const play = fx[name];
+      fx[name] = function (step) {
+        window.launchEvents.push(step || name);
+        return play.call(this, step);
+      };
+    }
+    const start = Session.prototype.start;
+    Session.prototype.start = function () {
+      window.launchEvents.push(document.querySelector('.vault, #zoom') ? 'early' : 'start');
+      return start.call(this);
+    };
+    voiceGuide.say = () => window.launchEvents.push('voice');
+  });
+  const events = () => page.evaluate(() => window.launchEvents);
+  await page.mouse.dblclick(x, y);
+  await page.waitForFunction(() => window.launchEvents.length >= 2);
+  assert.ok(await launch.isVisible());
+  await page.waitForSelector('.launch-flight.vault');
+  assert.deepEqual(await events(), [1, 2, 3, 4, 'boing']);
+  await page.waitForSelector('#player:not([inert]) #pl-next');
+  assert.deepEqual(await events(), [1, 2, 3, 4, 'boing', 'start', 'voice']);
   await page.goto('http://localhost/?keyboard#/r/top5-after');
   await launch.focus();
   await page.keyboard.down('Space');
@@ -136,7 +158,7 @@ async function breathing(browser, locale, mode) {
     await page.evaluate(() => { location.hash = '#/r/top5-after'; });
     await page.check('#zen-check');
     await page.press('#dt-start', 'Enter');
-    await page.waitForSelector('#pl-next');
+    await page.waitForSelector('#player:not([inert]) #pl-next');
     await page.evaluate(() => {
       const now = performance.now();
       performance.now = () => now + 420000;

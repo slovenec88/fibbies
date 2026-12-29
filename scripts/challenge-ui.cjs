@@ -282,10 +282,10 @@ async function run(browser) {
   await click('[data-panel=catalog]');
   await click('[data-goal=before]');
   const picked = 'runner-warmup';
-  await click('#hits [data-open="' + picked + '"]');
+  await click('#hits [data-open="' + picked + '"]:not(.widePick)');
   await page.waitForSelector('#dt-start');
   await page.press('#dt-start','Enter');
-  await page.waitForSelector('#pl-play');
+  await page.waitForSelector('#player:not([inert]) #pl-play');
   assert.ok(page.url().endsWith('#/play/' + picked));
   await page.evaluate(async () => {
     const { Session } = await import('/js/session.js');
