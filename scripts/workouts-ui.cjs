@@ -18,7 +18,9 @@ async function run(browser, locale) {
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
-    return route.fulfill({ path: path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname) });
+    return route.fulfill({
+      path: path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname),
+    });
   });
   await page.addInitScript(() => {
     localStorage.setItem('fibbies.safety-seen', '1');
@@ -47,13 +49,57 @@ async function run(browser, locale) {
   assert.equal(await page.locator('.areas button').count(), 8);
   await fits('home');
   await shot('home');
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 720, height: 940 });
+  await shot('wide');
+  await fits('wide');
+  assert.equal(
+    await page.locator('.places').evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length),
+    3,
+  );
+  assert.ok(
+    await page.locator('.place').evaluateAll((tiles) =>
+      tiles.every((tile) => {
+        const m = tile.querySelector('.land').getScreenCTM();
+        const moving = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        return (
+          Math.abs(m.a - m.d) < 0.001 &&
+          ['.land', '.critter'].every(
+            (selector) =>
+              tile
+                .querySelector(selector)
+                .getAnimations({ subtree: true })
+                .some((a) => a.playState === 'running') === moving,
+          )
+        );
+      }),
+    ),
+  );
+  await click('[data-goal=after]');
+  await shot('after');
+  const align = async () => {
+    const edges = await page
+      .locator('#hits :is(.pickTitle strong,h3,.intro b,.rc-title)')
+      .evaluateAll((els) =>
+        els.map((e) => e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft)),
+      );
+    assert.ok(Math.max(...edges) - Math.min(...edges) < 1, edges.join(','));
+  };
+  await align();
+  const after = await ids();
+  assert.ok(after.slice(1).includes(after[0]));
+  await click('[data-act=next]');
+  assert.deepEqual((await ids()).slice(1), after.slice(1));
+  await click(back);
+  await page.setViewportSize(size);
   await click('[data-goal=hips]');
   const hips = await ids();
-  assert.deepEqual(hips, ['tight-hips', 'bedtime-hips', 'glutes-hips', 'glute-builder']);
+  assert.deepEqual(hips.slice(1), ['tight-hips', 'bedtime-hips', 'glutes-hips', 'glute-builder']);
   assert.equal(await page.locator('.widePick .critter').count(), 0);
   assert.equal(await page.locator('#hits h3').count(), 2);
   await fits('hips');
   await shot('hips');
+  await align();
   if (locale === 'en') {
     const pose = page.locator('.widePick .fig');
     const frame = await pose.innerHTML();
@@ -62,9 +108,8 @@ async function run(browser, locale) {
     for (let i = 1; i <= 4; i++) {
       await click('[data-act=next]');
       const picks = await ids();
-      assert.equal(picks[0], hips[i % 4]);
-      assert.deepEqual(new Set(picks), new Set(hips));
-      assert.equal(picks.length, 4);
+      assert.equal(picks[0], hips[1 + (i % 4)]);
+      assert.deepEqual(picks.slice(1), hips.slice(1));
     }
     await page.selectOption('#finder select', '5');
     assert.deepEqual(await ids(), ['tight-hips']);
@@ -87,13 +132,13 @@ async function run(browser, locale) {
   await click(back);
   await click('[data-goal=all]');
   const all = await ids();
-  assert.equal(all.length, 52);
+  assert.equal(all.length, 53);
   assert.equal(new Set(all).size, 52);
   await fits('all');
   await click('[data-sub=power]');
-  assert.equal((await ids()).length, 23);
+  assert.equal((await ids()).length, 24);
   await click('[data-sub=breath]');
-  assert.equal((await ids()).length, 3);
+  assert.equal((await ids()).length, 4);
   await click(back);
   await click('[data-goal=strength]');
   await fits('strength');
@@ -101,7 +146,7 @@ async function run(browser, locale) {
   await click('[data-sub=hiit]');
   await page.selectOption('#finder select', '5');
   await click('[data-act=clear]');
-  assert.equal((await ids()).length, 3);
+  assert.equal((await ids()).length, 4);
   await click(button);
   await click('[data-goal=neck]');
   await fits('neck');

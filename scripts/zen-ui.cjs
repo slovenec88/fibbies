@@ -164,7 +164,7 @@ async function run(browser) {
       fr: 'Respirer', it: 'Respirare', pt: 'Respirar' };
     assert.equal(await page.innerText('[data-goal=breath] b'), titles[locale]);
     await click('[data-goal=breath]');
-    assert.ok(await page.locator('[data-breath=slow]').evaluate(b => b.scrollWidth <= b.clientWidth + 1));
+    assert.ok(await page.locator('[data-breath=slow]').first().evaluate(b => b.scrollWidth <= b.clientWidth + 1));
     const before = await progress();
     if (locale === 'sl') {
       await click('[data-panel=today]');
@@ -184,11 +184,11 @@ async function run(browser) {
         return !dialog.open && !dialog.onclose;
       });
     }
-    assert.equal(await page.locator('#hits [data-breath]').count(), 3);
+    assert.equal(await page.locator('#hits [data-breath]:not(.widePick)').count(), 3);
     const dark = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
     const blue = dark ? 'oklch(0.37 0.085 262)' : 'oklch(0.9 0.07 262)';
     for (const [mode, time, seconds] of [['slow', '5:00', [3, 3]], ['long', '5:00', [4, 6]], ['box', '1:04', [4, 4, 4, 4]]]) {
-      const card = page.locator('[data-breath="' + mode + '"]');
+      const card = page.locator('[data-breath="' + mode + '"]').first();
       const colors = await card.locator('.rc-thumb, .rc-dur').evaluateAll(nodes => nodes.map(el => getComputedStyle(el).backgroundColor));
       if (await card.evaluate(b => b.classList.contains('widePick'))) {
         assert.equal(await card.locator('.mount').evaluate(el => getComputedStyle(el).backgroundColor), blue);

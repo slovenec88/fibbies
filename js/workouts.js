@@ -24,22 +24,22 @@ const areas = {
   feet: 'happy-feet strong-feet calf-sos',
   full: 'head-to-toe full-warmup full-cooldown full-body full-circuit full-endurance top5-strength',
 };
-const art = ([k, id, bg, c, ink, theme]) => {
+const art = ([k, id, bg, c, ink, theme], index) => {
   const sceneArt = {
-    sun: '<circle cx="32" cy="57" r="13" fill="#fff9cd"/><path d="M7 67q0-6 7-5 5-12 15 0 7 0 7 5" fill="white"/>',
+    sun: '<circle cx="32" cy="57" r="13" fill="#fff9cd"/><path class="drift" d="M7 67q0-6 7-5 5-12 15 0 7 0 7 5" fill="white"/>',
     peaks:
-      '<path d="M0 94L38 44 72 94M32 87L61 53 89 87" opacity=".58"/><path fill="#fffcee" d="M25 61l13-17 13 19-9-5-5 6-4-7z"/>',
+      '<path d="M0 94L38 44 72 94M32 87L61 53 89 87" opacity=".58"/><path fill="#fffcee" d="M25 61l13-17 13 19-9-5-5 6-4-7z"/><path class="drift" fill="white" d="M5 56q0-5 5-4 5-10 12 0 6 0 6 4"/>',
     leaves:
-      '<path d="M14 93Q-2 79 5 54Q26 57 24 92M22 93Q12 60 49 48Q48 81 22 93M24 96Q42 68 64 77Q53 96 24 96" opacity=".76"/>',
+      '<path class="sway" d="M14 93Q-2 79 5 54Q26 57 24 92M22 93Q12 60 49 48Q48 81 22 93M24 96Q42 68 64 77Q53 96 24 96" opacity=".76"/>',
     flowers:
-      '<path d="M26 96L29 62M27 86Q6 83 11 72Q24 70 27 86M27 80Q33 67 44 70Q42 82 27 80" stroke="currentColor" stroke-width="2"/><path fill="#fff6ec" d="M29 56c3-14 17-5 8 3 15 1 5 16-5 6 2 17-15 10-8-1-15 6-13-11 0-5-8-10 5-16 5-3"/><circle fill="#ffb745" cx="29" cy="61" r="5"/>',
-    moon: '<path fill="#fff9cf" d="M34 42a15 15 0 1 0 14 22Q27 67 34 42"/><path fill="white" d="M58 44l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM9 35l2 4 4 2-4 2-2 4-2-4-4-2 4-2z"/>',
+      '<g class="sway"><path d="M26 96L29 62M27 86Q6 83 11 72Q24 70 27 86M27 80Q33 67 44 70Q42 82 27 80" stroke="currentColor" stroke-width="2"/><path fill="#fff6ec" d="M29 56c3-14 17-5 8 3 15 1 5 16-5 6 2 17-15 10-8-1-15 6-13-11 0-5-8-10 5-16 5-3"/><circle fill="#ffb745" cx="29" cy="61" r="5"/></g>',
+    moon: '<path fill="#fff9cf" d="M34 42a15 15 0 1 0 14 22Q27 67 34 42"/><path class="glow" fill="white" d="M58 44l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM9 35l2 4 4 2-4 2-2 4-2-4-4-2 4-2z"/>',
     water:
-      '<g stroke="white" stroke-width="2" fill="#ffffff38"><circle cx="38" cy="51" r="8"/><circle cx="19" cy="65" r="5"/><circle cx="55" cy="66" r="3"/></g>',
+      '<g class="bubbles" stroke="white" stroke-width="2" fill="#ffffff38"><circle cx="38" cy="51" r="8"/><circle cx="19" cy="65" r="5"/><circle cx="55" cy="66" r="3"/></g>',
   }[theme];
-  return `<button class="place" data-goal="${k}" style="--wash:${bg};--hill:${c};--ink:${ink}">
+  return `<button class="place" data-goal="${k}" style="--delay:-${index * 0.8}s;--wash:${bg};--hill:${c};--ink:${ink}">
     <b>${esc(t('workouts')[k])}</b>
-    <svg class="land" aria-hidden="true" viewBox="0 0 160 110" preserveAspectRatio="none">
+    <svg class="land" aria-hidden="true" viewBox="0 0 160 110" preserveAspectRatio="xMidYMax meet">
       ${sceneArt}
       <path opacity=".34" d="M0 87Q30 69 70 80T160 62V110H0Z"/>
       <path opacity=".58" d="M0 81Q24 100 90 90T160 84V110H0Z"/>
@@ -102,10 +102,15 @@ export function createWorkouts({
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const watch = new IntersectionObserver((entries) => {
     for (const entry of entries) {
+      if (entry.target.matches('.place')) {
+        entry.target.classList.toggle('visible', entry.isIntersecting);
+        continue;
+      }
       entry.target.inView = entry.isIntersecting;
       if (entry.isIntersecting) wakeFigures();
     }
   });
+  document.addEventListener('visibilitychange', () => root.classList.toggle('paused', document.hidden));
   let group = '',
     sub = '',
     limit = 0,
@@ -205,6 +210,17 @@ export function createWorkouts({
     return b;
   }
 
+  function showPick(rows) {
+    const pick = rows[offset % rows.length];
+    const title = areas[group] ? category(pick.r) + 'Pick' : 'pick';
+    find('.pickTitle strong').textContent = label(title);
+    const previous = find('.widePick');
+    if (previous) {
+      watch.unobserve(previous.querySelector('.rc-thumb'));
+      previous.replaceWith(card(pick, true));
+    } else find('.pickTitle').after(card(pick, true));
+  }
+
   function renderList() {
     watch.disconnect();
     const box = find('#hits');
@@ -218,22 +234,20 @@ export function createWorkouts({
       box.replaceChildren(...rows.map((row) => card(row)));
       return;
     }
-    const pick = rows[offset % rows.length];
-    const title = areas[group] ? category(pick.r) + 'Pick' : 'pick';
     const swap =
       rows.length > 1
         ? `<button data-act="next"><span class="ms" aria-hidden="true">shuffle</span>${esc(label('more'))}</button>`
         : '';
-    box.innerHTML = `<div class="pickTitle"><strong>${esc(label(title))}</strong>${swap}</div>`;
-    box.append(card(pick, true));
+    box.innerHTML = `<div class="pickTitle"><strong></strong>${swap}</div>`;
+    showPick(rows);
+    if (rows.length === 1) return;
     const groups = new Map();
     for (const row of rows) {
       const key = section(row.r);
       if (!groups.has(key)) groups.set(key, []);
-      if (row !== pick) groups.get(key).push(row);
+      groups.get(key).push(row);
     }
     for (const [name, list] of groups) {
-      if (!list.length) continue;
       const h = document.createElement('h3');
       h.textContent = name;
       box.append(h);
@@ -282,6 +296,7 @@ export function createWorkouts({
        <h3>${esc(label('focus'))}</h3><div class="areas">${buttons}</div>
        <button class="seeAll" data-goal="all">${esc(label('all'))} <span class="ms" aria-hidden="true">chevron_right</span></button>`,
       );
+      root.querySelectorAll('.place').forEach((tile) => watch.observe(tile));
     } else {
       root.insertAdjacentHTML(
         'beforeend',
@@ -339,7 +354,7 @@ export function createWorkouts({
       change('[data-sub="' + choice + '"]');
     } else if (act === 'next') {
       offset++;
-      renderList();
+      showPick(results());
       revealChange(find('.widePick'));
       find('[data-act=next]').focus({ preventScroll: true });
     } else if (act === 'back') back();
