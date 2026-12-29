@@ -82,7 +82,7 @@ for (const groups of [areas, sections]) {
 const normalize = (text) =>
   text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[-’']/g, ' ').replace(/\s+/g, ' ').trim();
 const icon = (glyph, label, act) =>
-  `<button class="round" data-act="${act}" aria-label="${esc(label)}"><span class="ms" aria-hidden="true">${glyph}</span></button>`;
+  `<button class="round" data-hue data-act="${act}" aria-label="${esc(label)}"><span class="ms" aria-hidden="true">${glyph}</span></button>`;
 
 export function createWorkouts({
   catalog,
@@ -212,6 +212,7 @@ export function createWorkouts({
 
   function showPick(rows) {
     const pick = rows[offset % rows.length];
+    root.style.setProperty('--h', pick.r.hue ?? 'var(--breath-h)');
     const title = areas[group] ? category(pick.r) + 'Pick' : 'pick';
     find('.pickTitle strong').textContent = label(title);
     const previous = find('.widePick');
@@ -236,7 +237,7 @@ export function createWorkouts({
     }
     const swap =
       rows.length > 1
-        ? `<button data-act="next"><span class="ms" aria-hidden="true">shuffle</span>${esc(label('more'))}</button>`
+        ? `<button data-hue data-act="next"><span class="ms" aria-hidden="true">shuffle</span>${esc(label('more'))}</button>`
         : '';
     box.innerHTML = `<div class="pickTitle"><strong></strong>${swap}</div>`;
     showPick(rows);
@@ -264,7 +265,7 @@ export function createWorkouts({
         (key) =>
           `<button data-sub="${key}" aria-pressed="${key === (sub || 'all')}">${esc(key === 'all' ? t('focus.all') : label(key))}</button>`,
       );
-      html += '<div class="subjects">' + chips.join('') + '</div>';
+      html += '<div class="subjects" data-hue>' + chips.join('') + '</div>';
     }
     if (group === 'breath' || sub === 'breath') return html + `<p class="breathHint">${esc(label('hint'))}</p>`;
     const options = [0, 5, 10, 15].map(
@@ -272,13 +273,14 @@ export function createWorkouts({
         `<option value="${n}" ${limit === n ? 'selected' : ''}>${esc(n ? label('upTo').replace('{n}', n) : label('any'))}</option>`,
     );
     return (
-      html + `<div class="order"><label>${esc(label('time'))} <select>${options.join('')}</select></label></div>`
+      html + `<div class="order"><label>${esc(label('time'))} <select data-hue>${options.join('')}</select></label></div>`
     );
   }
 
   function render() {
     watch.disconnect();
     const home = !group && !search;
+    if (home) root.style.removeProperty('--h');
     catalog.dataset.home = home ? 'yes' : 'no';
     catalog.dataset.safety = 'yes';
     const backButton = home ? '' : icon('arrow_back', t('back'), 'back');

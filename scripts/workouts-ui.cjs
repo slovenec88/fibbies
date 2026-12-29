@@ -49,6 +49,17 @@ async function run(browser, locale) {
   assert.equal(await page.locator('.areas button').count(), 8);
   await fits('home');
   await shot('home');
+  const checkAccent = async () => {
+    await page.locator('[data-act=search]').evaluate(async el => {
+      await Promise.all(el.getAnimations().map(a => a.finished));
+    });
+    assert.ok(await page.locator('#finder').evaluate(root => {
+      const style = selector => getComputedStyle(root.querySelector(selector));
+      const accent = style('.widePick .rc-dur').color;
+      return style('[data-act=search]').backgroundColor === style('.widePick .mount').backgroundColor &&
+        style('[data-act=next]').color === accent && (!root.querySelector('select') || style('select').color === accent);
+    }));
+  };
   const size = page.viewportSize();
   await page.setViewportSize({ width: 720, height: 940 });
   await shot('wide');
@@ -92,6 +103,10 @@ async function run(browser, locale) {
   assert.deepEqual((await ids()).slice(1), after.slice(1));
   await click(back);
   await page.setViewportSize(size);
+  await click('[data-goal=quick]');
+  await shot('quick');
+  await checkAccent();
+  await click(back);
   await click('[data-goal=hips]');
   const hips = await ids();
   assert.deepEqual(hips.slice(1), ['tight-hips', 'bedtime-hips', 'glutes-hips', 'glute-builder']);
@@ -108,6 +123,7 @@ async function run(browser, locale) {
     assert.notEqual(await pose.innerHTML(), frame);
     for (let i = 1; i <= 4; i++) {
       await click('[data-act=next]');
+      await checkAccent();
       const picks = await ids();
       assert.equal(picks[0], hips[1 + (i % 4)]);
       assert.deepEqual(picks.slice(1), hips.slice(1));
@@ -139,6 +155,7 @@ async function run(browser, locale) {
   await click('[data-sub=power]');
   assert.equal((await ids()).length, 24);
   await click('[data-sub=breath]');
+  await checkAccent();
   assert.equal((await ids()).length, 4);
   await click(back);
   await click('[data-goal=strength]');
