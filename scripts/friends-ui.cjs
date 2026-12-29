@@ -132,7 +132,7 @@ async function run(browser) {
   assert.ok(await page.isVisible('#btn-album[aria-current=page]'));
   assert.equal(await page.locator('#catalog:visible, #progress-card:visible, dialog[open]').count(), 0);
   await click('[data-panel=catalog]');
-  assert.ok(await page.isVisible('#hits [data-open="runner-warmup"]'));
+  assert.ok(await page.isVisible('#hits [data-open="runner-warmup"]:not(.widePick)'));
   await click('#btn-album');
   await click('button.friends-tile');
   await fits('#sheet-fib');
@@ -274,10 +274,10 @@ async function run(browser) {
     await filter('pairs');
     await click('[data-panel=catalog]');
     await click('[data-goal=before]');
-    await click('#hits [data-open="runner-warmup"]');
+    await click('#hits [data-open="runner-warmup"]:not(.widePick)');
     await page.waitForSelector('#view-detail.active #dt-start');
     await page.press('#dt-start', 'Enter');
-    await page.waitForSelector('#pl-play');
+    await page.waitForSelector('#player:not([inert]) #pl-play');
     await page.evaluate(async () => {
       const { Session } = await import('/js/session.js');
       Session.prototype.activeSeconds = function () { return this.total; };

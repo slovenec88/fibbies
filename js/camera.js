@@ -1,12 +1,17 @@
-// The workout clock starts on release, independently of this visual transition.
+// Prepare the player behind the zoom. Only start coaching when the instructor is visible.
 export const LAUNCH_MS = 1500;
-let close;
+let close, ready;
+export function afterCamera(callback) {
+  if (!close) return false;
+  ready = callback;
+  return true;
+}
 export function closeCamera() {
-  close?.();
+  close?.(true);
 }
 
 // Only measure the two endpoints. The compositor interpolates the layers while
-// the real workout and its controls are already active underneath.
+// the player is laid out underneath.
 export function openCamera() {
   closeCamera();
   const before = document.querySelector('#view-detail.active');
@@ -38,14 +43,20 @@ export function openCamera() {
   const restore = () => {
     before.inert = false;
   };
-  const cleanup = () => {
+  const cleanup = (interrupted = false) => {
     if (close !== cleanup) return;
     close = null;
+    clearTimeout(watchdog);
     cancelAnimationFrame(raf);
     for (const animation of animations) animation.cancel();
     frame.remove();
     restore();
+    const callback = ready;
+    ready = null;
+    callback?.(interrupted === true);
   };
+  // A browser may drop animation events or stop producing frames.
+  const watchdog = setTimeout(cleanup, LAUNCH_MS + 200);
   close = cleanup;
   try {
     const scroll = window.scrollY;

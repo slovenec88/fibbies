@@ -43,9 +43,9 @@ In the album detail, tapping a Fibbie makes it hop. Drag it within its scene and
 
 The local day changes at **02:00**. Refresh the scenery in an open preview. Preserve the chosen duration, closing breaths and any held gesture. A running session keeps its habitat. A replay starts a fresh session. Workout type, HIIT and the displayed suggestion never select a separate biome.
 
-Use the routine’s primary color for the **Začni** button. Keep the play icon, label and exact duration visible. The animated mascot from the first tab peeks over the play icon. A tap on the button or mascot starts on release. Empty space beside the mascot stays available for scrolling.
+Use the routine’s primary color for the **Začni** button. Keep the play icon, label and exact duration visible. The animated mascot from the first tab peeks over the play icon. A tap on the button or mascot automatically plays the complete wind-up and launch. Empty space beside the mascot stays available for scrolling.
 
-Holding is optional. The mascot looks up to the right and winds up for a higher, wider jump. Play four ascending tones starting at 350 ms and ending near 900 ms. Stop there until release. A quick tap skips the charge sounds. Movement alone never triggers a tone. Enter and Space work on release too. Moving off the control, Escape, cancellation, lost capture, blur or backgrounding cancels the hold. Start exactly once, independently of audio, motion preferences or animation failures.
+Holding is optional. The mascot looks up to the right and winds up for a higher, wider jump. Play four ascending tones starting at 350 ms and ending near 900 ms. For a quick tap, play all four tones and launch at full strength. For a hold past the first tone, launch on release, with no repeating tones. Start the workout clock and first voice cue only once the instructor is revealed. Keep direct shortcuts immediate. Movement alone never triggers a tone. Enter and Space follow the same tap and hold behavior. Moving off the control, Escape, cancellation, lost capture, blur or backgrounding cancels the hold. Start exactly once, independently of audio, motion preferences or animation failures.
 
 ## What earns what
 
@@ -101,7 +101,7 @@ The [full-body shaking review](somatic-practices.md) lives in Mindfulness. Use l
 2. **Cross 02:00** with two trail steps earned. The next ordinary chest is epic. The new day starts with a fresh group bonus. A workout already running keeps its original habitat.
 3. **Visit a moon friend on a reef day.** Switch between discovered forms and merge a pair. The album stays in the moon forest. Returning to the dashboard still shows the reef.
 4. **Pin seven favorites** including the last workout. All seven remain reachable with the recent routine shown once. A suggestion opens the preview. The explicit play button starts directly.
-5. **Interrupt a launch.** Cancel a hold by moving off the button, try a quick tap, then background the app during the zoom. Check for one paused workout, working controls and no leftover flight or invisible input blocker.
+5. **Interrupt a launch.** Cancel a hold by moving off the button, try a quick tap, then background the app during the zoom. Check for one paused workout, working controls and no leftover flight or invisible input blocker. Resume and listen for exactly one preparation cue.
 
 6. **Choose Hips.** Tight Hips appears first and in the full list of four across stretching and strength. Cycle through all four. Set the default length to Standard and the time filter to about five minutes. Tight Hips (5:14) still matches. Search for Core, then return to the filtered Hips list.
 7. **Breathe with workout speech off.** Select Short box breathing and verify Guide sound is on. Expect two complete rounds in 32 seconds. Pause on a hold and resume on an inhale. Turn Guide sound off and verify the next practice remembers it.

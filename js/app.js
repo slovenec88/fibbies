@@ -4,7 +4,7 @@ import { addCard, resetCards, drawCards, celebrateCard, lightChests } from './ch
 import { STRETCHES, CATEGORIES, ROUTINES, routineSeconds, buildTimeline, sideLabel, holdSecs, routineScale } from './data.js';
 import { setLandscape } from './landscape.js';
 import { macro } from './garden.js';
-import { closeCamera } from './camera.js';
+import { closeCamera, afterCamera } from './camera.js';
 import { launchControl, launchQuick, cancelFlight } from './launch.js';
 import { createWorkouts } from './workouts.js';
 import { guidancePicker, openBreathing, breathCues, canWindDown, windDownSeconds } from './breathing.js';
@@ -1212,7 +1212,22 @@ function openPlayer(r, scale, windDown) {
   // segments: one per hold
   $('#pl-segments').innerHTML = session.moves.map(() => '<div class="seg"><i></i></div>').join('');
   wakeLock.on();
-  session.start();
+  const pending = session;
+  const waiting = afterCamera(interrupted => {
+    pl.inert = false;
+    if (session !== pending || pending.finished) return;
+    if (interrupted || document.hidden || !settingsView.hidden || topDialog()) {
+      setPausedUI(true);
+      wakeLock.off();
+      return;
+    }
+    pending.start();
+    setPausedUI(false);
+  });
+  if (waiting) {
+    pl.inert = true;
+    pending.previewStart();
+  } else session.start();
   setPausedUI(false);
 }
 
@@ -1318,15 +1333,15 @@ function setPausedUI(p) {
 }
 
 $('#pl-play').onclick = () => {
-  if (!session || session.finished) return;
+  if (!session || session.finished || $('#player').inert) return;
   unlockAudio();
   session.toggle();
   setPausedUI(session.paused);
   if (session.paused) wakeLock.off(); else wakeLock.on();
 };
 $('#pl-stage').addEventListener('click', () => $('#pl-play').click());
-$('#pl-next').onclick = () => session?.next();
-$('#pl-prev').onclick = () => session?.prev();
+$('#pl-next').onclick = () => { if (!$('#player').inert) session?.next(); };
+$('#pl-prev').onclick = () => { if (!$('#player').inert) session?.prev(); };
 $('#pl-close').onclick = () => confirmEnd();
 $('#pl-sound').onclick = openSettings;
 
@@ -1338,6 +1353,8 @@ function setSoundIcon() {
 const dlgEnd = $('#dlg-end');
 let resumeAfterEnd = null;
 function confirmEnd() {
+  closeCamera();
+  cancelFlight();
   if (dlgEnd.open) return;
   if (!session || session.finished) { leavePlayer(); return; }
   const caller = session;
@@ -1400,6 +1417,10 @@ let allowLeave = false;
 document.addEventListener('keydown', (e) => {
   if (!settingsView.hidden || currentView !== 'player' || document.querySelector('dialog[open]')) return;
   if (e.target.closest?.('button, input, select, textarea')) return;
+  if ($('#player').inert && e.code !== 'Escape') {
+    if (['Space', 'ArrowRight', 'ArrowLeft'].includes(e.code)) e.preventDefault();
+    return;
+  }
   if (e.code === 'Space') { e.preventDefault(); $('#pl-play').click(); }
   else if (e.code === 'ArrowRight') session?.next();
   else if (e.code === 'ArrowLeft') session?.prev();

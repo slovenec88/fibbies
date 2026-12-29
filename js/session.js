@@ -21,6 +21,7 @@ export class Session {
     this.onDone = onDone;
     this.i = 0;
     this.paused = true;
+    this.awaitingStart = false;
     this.elapsedBefore = 0; // ms elapsed in current step before last resume
     this.resumedAt = 0;
     this.lastWhole = null;
@@ -47,6 +48,13 @@ export class Session {
     return (this.activeMs + (this.paused || this.finished ? 0 : now() - this.resumedWall)) / 1000;
   }
 
+  // Lay out the first pose for the camera without spending any preparation time.
+  // If the reveal is interrupted, the first manual resume still owes the cue.
+  previewStart() {
+    this.awaitingStart = true;
+    this.onStep?.(this);
+  }
+
   start() {
     this.enter(0);
     this.resume();
@@ -54,6 +62,7 @@ export class Session {
 
   resume() {
     if (!this.paused || this.finished) return;
+    if (this.awaitingStart) return this.start();
     this.paused = false;
     this.resumedAt = now();
     this.resumedWall = now();
@@ -85,6 +94,7 @@ export class Session {
 
   /** Jump to step index, resetting its clock. */
   enter(i, { silent = false } = {}) {
+    this.awaitingStart = false;
     this.i = i;
     this.elapsedBefore = 0;
     this.resumedAt = now();

@@ -2,7 +2,7 @@
 // Every deploy bumps VERSION. A new worker downloads the whole app shell fresh
 // (bypassing the HTTP cache) before it takes over, and pages are always served
 // from one consistent cache, so old and new files can never be mixed.
-const VERSION = 'fibbies-v175';
+const VERSION = 'fibbies-v176';
 const SHELL = [
   'js/sounds/hum10.mp3',
   'js/sounds/hum12.mp3',

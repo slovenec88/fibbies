@@ -47,9 +47,11 @@ export function launchControl(button, start) {
     step = 0,
     timer,
     done = false;
-  // The clock starts on release, even before the first optional charge tone.
+  // A tap lets the same wind-up finish hands-free. Once the first tone has
+  // played, a held pointer or key controls the release as before.
+  let automatic = false;
   function begin(id) {
-    if (active !== null || done) return;
+    if (active !== null || automatic || done) return;
     active = id;
     unlockAudio();
     button.classList.add('dragging');
@@ -60,10 +62,17 @@ export function launchControl(button, start) {
         fx.knotTap(step);
       } catch {}
       if (step < 4) timer = setTimeout(advance, 183);
+      else if (automatic) timer = setTimeout(launch, 150);
     }
     timer = setTimeout(advance, 350);
   }
+  function release() {
+    active = null;
+    if (step) launch();
+    else automatic = true;
+  }
   function cancel() {
+    automatic = false;
     clearTimeout(timer);
     const id = active;
     active = null;
@@ -73,13 +82,13 @@ export function launchControl(button, start) {
     step = 0;
   }
   function launch() {
-    if (done || active === null || document.hidden) return cancel();
+    if (done || document.hidden || !button.isConnected || document.querySelector('dialog[open], #app[inert]')) return cancel();
+    automatic = false;
     done = true;
     clearTimeout(timer);
-    if (step)
-      try {
-        fx.boing();
-      } catch {}
+    try {
+      fx.boing();
+    } catch {}
 
     try {
       if (!quiet() && !document.hidden) {
@@ -111,7 +120,7 @@ export function launchControl(button, start) {
     });
   };
   on(button, 'pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0 || active !== null) return;
+    if (!e.isPrimary || e.button !== 0 || active !== null || automatic || done) return;
     e.preventDefault();
     button.setPointerCapture(e.pointerId);
     begin(e.pointerId);
@@ -120,14 +129,14 @@ export function launchControl(button, start) {
     if (active === e.pointerId && !inside(e)) cancel();
   });
   on(button, 'pointerup', (e) => {
-    if (active === e.pointerId) inside(e) ? launch() : cancel();
+    if (active === e.pointerId) inside(e) ? release() : cancel();
   });
   for (const name of ['pointercancel', 'lostpointercapture'])
     on(button, name, (e) => {
       if (active === e.pointerId) cancel();
     });
   on(button, 'keydown', (e) => {
-    if (e.key === 'Escape') cancel();
+    if (automatic || done) return;
     if (e.code === 'Space' || e.code === 'Enter') {
       e.preventDefault();
       if (!e.repeat) begin(e.code);
@@ -136,14 +145,20 @@ export function launchControl(button, start) {
   on(button, 'keyup', (e) => {
     if (active === e.code) {
       e.preventDefault();
-      launch();
+      release();
     }
   });
   on(button, 'click', (e) => {
-    if (e.detail === 0 && active === null && !done) {
+    if (e.detail === 0 && active === null && !automatic && !done) {
       begin('assist');
-      launch();
+      release();
     }
+  });
+  on(document, 'keydown', (e) => {
+    if (e.key === 'Escape') cancel();
+  });
+  on(document, 'pointerdown', (e) => {
+    if (automatic && !button.contains(e.target)) cancel();
   });
   on(window, 'blur', cancel);
   on(button, 'blur', cancel);

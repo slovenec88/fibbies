@@ -65,10 +65,20 @@ async function run(browser) {
   assert.ok(await page.isVisible('#view-detail.active'));
   assert.equal(await page.getAttribute('.lengths [aria-pressed=true]', 'data-v'), '0.8');
   assert.ok(await page.isChecked('#zen-check'));
+  await page.evaluate(async () => {
+    const { voiceGuide } = await import('/js/audio.js');
+    window.prompts = [];
+    voiceGuide.say = text => window.prompts.push(text);
+  });
   await page.press('#dt-start', 'Enter');
   await page.waitForSelector('#view-player.active');
   assert.equal(await habitat('#player'), resumed);
   assert.equal(await page.getAttribute('#pl-stage .world.wide', 'data-region'), resumed);
+  const firstMove = await page.innerText('#pl-name');
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.innerText('#pl-name'), firstMove);
+  assert.deepEqual(await page.evaluate(() => window.prompts), []);
   // Background the app during the zoom. No camera frame or flight should
   // continue on return, and the exercise clock should stay paused.
   await page.evaluate(() => {
@@ -79,6 +89,11 @@ async function run(browser) {
   });
   assert.equal(await page.locator('#view-detail[inert], #zoom, .launch-flight').count(), 0);
   assert.ok(await page.isVisible('#player.paused'));
+  await click('#pl-play');
+  assert.equal(await page.evaluate(() => window.prompts.length), 1, 'resume announces first prep');
+  await click('#pl-play');
+  await click('#pl-play');
+  assert.equal(await page.evaluate(() => window.prompts.length), 1, 'later resumes stay quiet');
 
   for (const [lang, colorScheme] of [['de', 'light'], ['pt', 'dark'], ['sl', 'dark'], ['en', 'light'], ['it', 'dark'], ['fr', 'light'], ['es', 'dark']]) {
     await page.emulateMedia({ colorScheme });
