@@ -37,6 +37,21 @@ async function run(browser) {
   };
   await click('[data-panel=catalog]');
   await click('[data-goal=breath]');
+  for (const id of ['slow', 'long', 'box', 'hum', 'focus', 'shake']) {
+    await click('[data-breath=' + id + ']:not(.widePick)');
+    for (const [width, height] of [[390,844], [700,390], [1280,800]]) {
+      await page.setViewportSize({ width, height });
+      const bounds = await page.locator('#breathe').boundingBox();
+      assert.deepEqual(bounds, { x: 0, y: 0, width, height }, id);
+      const header = await page.locator('.br-header').boundingBox();
+      const app = await page.locator('#app').boundingBox();
+      assert.equal(header.x, app.x + (height <= 740 ? 8 : 16), id);
+    }
+    await shot(id + '-wide');
+    await click('.br-x');
+    await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await click('[data-breath=box]');
   assert.equal(await page.innerText('.lengths [aria-pressed=true] b'), '2:08');
   assert.ok(await page.isChecked('.br-switch input'));

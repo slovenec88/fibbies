@@ -102,7 +102,8 @@ h1, h2, h3, p { margin: 0; }
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 
 /* ========= Views ========= */
-#app { max-width: 720px; margin: 0 auto; }
+:root { --app-width: 720px; }
+#app { max-width: var(--app-width); margin: 0 auto; }
 .view { display: none; min-height: 100dvh; }
 .view.active { display: block; }
 @supports not selector(::view-transition-new(root)) {
@@ -1825,9 +1826,14 @@ a.m3-item { text-decoration: none; }
 }
 #breathe {
   --h: 262;
-  width: 100%; max-width: 640px; height: 100dvh; max-height: none;
+  /* Cover the catalog edge to edge, keeping the same content width as the workout player. */
+  --gutter: 16px;
+  --side: calc(max(0px, (100% - var(--app-width)) / 2) + var(--gutter));
+  width: 100%; max-width: none; height: 100dvh; max-height: none;
   inset: 0; margin: auto; border: 0; overflow: auto;
-  padding: max(10px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  padding-block: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom));
+  padding-left: max(var(--side), env(safe-area-inset-left));
+  padding-right: max(var(--side), env(safe-area-inset-right));
   background: var(--surface); color: var(--on-surface);
 }
 #breathe[open] { display: flex; flex-direction: column; gap: 12px; }
@@ -1942,7 +1948,7 @@ a.m3-item { text-decoration: none; }
   #breathe[data-state=done] :is(#br-flower, .br-halo, .br-square) { transition: transform 1.2s ease-out, opacity .7s ease; }
 }
 @media (max-height: 740px) {
-  #breathe[open] { gap: 6px; padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); }
+  #breathe[open] { gap: 6px; --gutter: 8px; padding-block: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); }
   .br-controls { gap: 5px; }
   .br-scene { min-height: 175px; }
   .br-orbit { width: min(65%, 43cqh); top: 48%; }
@@ -3239,8 +3245,4 @@ body:has(dialog[open], #app[inert]) .view :is(.life, .host, #dt-start) * {
 @media (max-height: 360px) and (min-width: 550px) {
   #breathe[data-shaking] .br-tools button { font-size: 12px; padding-block: 2px; }
   #breathe[data-shaking] .br-scene { min-height: 0; }
-}
-#breathe[data-dim]::backdrop { background: #050505; }
-@media (prefers-reduced-motion: no-preference) {
-  #breathe::backdrop { transition: background-color .7s ease; }
 }
