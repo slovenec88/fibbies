@@ -37,6 +37,7 @@ async function run(browser) {
     assert.equal(result.rootScroll, 0, 'Only the list should scroll under the tab bar');
   };
   await tab('catalog');
+  await page.click('[data-goal=strength]');
   await page.mouse.move(160, 360);
   await page.mouse.wheel(0, 410);
   await check();
@@ -98,7 +99,8 @@ async function run(browser) {
   await tab('catalog');
   await check();
   assert.ok((await top()) >= 0);
-  const routine = page.locator('#routine-list-strength .routine-card').last();
+  await page.click('[data-goal=strength]');
+  const routine = page.locator('#hits .routine-card').last();
   await routine.evaluate(el => el.scrollIntoView({ block: 'center' }));
   const beforeDetail = await top();
   assert.ok(beforeDetail < -80);

@@ -58,6 +58,22 @@ await test('breathing: exact phase boundaries, whole breaths and total time', as
   }
 });
 
+await test('Workouts has a complete catalog and routine captions in every language', async () => {
+  const { LANGS, t, setLang, getLang } = await import(new URL('i18n.js', root));
+  const { ROUTINES } = await import(new URL('data.js', root));
+  const original = getLang();
+  setLang('en');
+  const keys = Object.keys(t('workouts'));
+  for (const { id } of ROUTINES) assert.ok(keys.includes(id), id);
+  for (const { id } of LANGS) {
+    setLang(id);
+    const copy = id === 'en' ? t('workouts') : (await import(new URL(`lang/${id}.js`, root))).UI.workouts;
+    for (const key of keys) assert.ok(copy[key]?.trim(), `${id}: ${key}`);
+    assert.ok(copy.upTo.includes('{n}'));
+  }
+  setLang(original);
+});
+
 await test('every routine exercise has a guide and play button in every supported language', async () => {
   const { ROUTINES } = await import(new URL('data.js', root));
   const { LANGS, setLang, t } = await import(new URL('i18n.js', root));

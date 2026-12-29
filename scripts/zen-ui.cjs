@@ -159,24 +159,22 @@ async function run(browser) {
     assert.equal(await page.getAttribute('.trail-note', 'data-place'), habitat);
     await click('#sheet-home .sheet-done');
     await click('[data-panel=catalog]');
-    const headings = await page.locator('#view-home .sec-title').evaluateAll(nodes => nodes.map(n => n.id));
-    assert.deepEqual(headings, ['stretching-title', 'strength-title', 'mindfulness-title']);
     assert.equal(await page.locator('#progress-card + #mine').count(), 1);
-    assert.equal(await page.locator('#routine-list-strength + section[aria-labelledby="mindfulness-title"] #zen-hub').count(), 1);
-    assert.equal(await page.locator('#zen-hub').count(), 1);
-    const titles = { sl: 'Umirjanje', de: 'Achtsamkeit', en: 'Mindfulness', es: 'Atención plena',
-      fr: 'Pleine conscience', it: 'Mindfulness', pt: 'Atenção plena' };
-    assert.equal(await page.innerText('#mindfulness-title'), titles[locale]);
-    assert.ok(await page.locator('#zen-hub').evaluate(b => b.scrollWidth <= b.clientWidth + 1));
+    const titles = { sl: 'Dihanje', de: 'Atmen', en: 'Breathe', es: 'Respirar',
+      fr: 'Respirer', it: 'Respirare', pt: 'Respirar' };
+    assert.equal(await page.innerText('[data-goal=breath] b'), titles[locale]);
+    await click('[data-goal=breath]');
+    assert.ok(await page.locator('[data-breath=slow]').evaluate(b => b.scrollWidth <= b.clientWidth + 1));
     const before = await progress();
     if (locale === 'sl') {
       await click('[data-panel=today]');
       await shortcuts(page);
       await click('[data-panel=catalog]');
+      await click('[data-goal=breath]');
       await interruptions(page);
       // Reusing the dialog before its queued close event used to leave a blank modal.
       await page.evaluate(() => {
-        const hub = document.querySelector('#zen-hub');
+        const hub = document.querySelector('[data-breath=slow]');
         hub.click();
         document.querySelector('.br-x').click();
         hub.click();
@@ -186,16 +184,18 @@ async function run(browser) {
         return !dialog.open && !dialog.onclose;
       });
     }
-    assert.equal(await page.locator('#mindfulness-list [data-breath]').count(), 3);
+    assert.equal(await page.locator('#hits [data-breath]').count(), 3);
     const dark = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
     const blue = dark ? 'oklch(0.37 0.085 262)' : 'oklch(0.9 0.07 262)';
     for (const [mode, time, seconds] of [['slow', '5:00', [3, 3]], ['long', '5:00', [4, 6]], ['box', '1:04', [4, 4, 4, 4]]]) {
       const card = page.locator('[data-breath="' + mode + '"]');
       const colors = await card.locator('.rc-thumb, .rc-dur').evaluateAll(nodes => nodes.map(el => getComputedStyle(el).backgroundColor));
-      assert.deepEqual(colors, [blue, blue]);
+      if (await card.evaluate(b => b.classList.contains('widePick'))) {
+        assert.equal(await card.locator('.mount').evaluate(el => getComputedStyle(el).backgroundColor), blue);
+      } else assert.deepEqual(colors, [blue, blue]);
       const badge = card.locator('.rc-dur');
       assert.equal(await badge.innerText(), (mode === 'box' ? '1' : '5') + '\nmin');
-      const name = await card.locator('.rc-title').innerText();
+      const name = await card.locator('.rc-title, .intro b').innerText();
       await card.click();
       assert.equal(await page.getAttribute('.br-scene', 'data-zen'), habitat);
       if (mode === 'slow') await landscape(page, '.br-scene', habitat, true);

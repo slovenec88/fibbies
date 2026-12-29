@@ -126,13 +126,13 @@ async function run(browser) {
   await filter('pairs');
   assert.deepEqual(await keys('button.friends-tile'), ['hippy@1']);
   await click('[data-panel=catalog]');
-  await click('#chips [data-cat=before]');
+  await click('[data-goal=before]');
   await click('#btn-album');
   assert.deepEqual(await keys('button.friends-tile'), ['hippy@1']);
   assert.ok(await page.isVisible('#btn-album[aria-current=page]'));
   assert.equal(await page.locator('#catalog:visible, #progress-card:visible, dialog[open]').count(), 0);
   await click('[data-panel=catalog]');
-  assert.ok(await page.isVisible('#chips [data-cat=before][aria-selected=true]'));
+  assert.ok(await page.isVisible('#hits [data-open="runner-warmup"]'));
   await click('#btn-album');
   await click('button.friends-tile');
   await fits('#sheet-fib');
@@ -273,8 +273,8 @@ async function run(browser) {
     await click('#btn-album');
     await filter('pairs');
     await click('[data-panel=catalog]');
-    await click('#chips [data-cat=before]');
-    await click('#routine-list [data-open="runner-warmup"]');
+    await click('[data-goal=before]');
+    await click('#hits [data-open="runner-warmup"]');
     await page.waitForSelector('#view-detail.active #dt-start');
     await page.press('#dt-start', 'Enter');
     await page.waitForSelector('#pl-play');

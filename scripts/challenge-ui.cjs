@@ -280,9 +280,9 @@ async function run(browser) {
   assert.equal(await page.locator('.daily-chests .earned').count(), 2);
   await click('#sheet-home .sheet-done');
   await click('[data-panel=catalog]');
-  await click('#chips [data-cat=before]');
+  await click('[data-goal=before]');
   const picked = 'runner-warmup';
-  await click('#routine-list [data-open="' + picked + '"]');
+  await click('#hits [data-open="' + picked + '"]');
   await page.waitForSelector('#dt-start');
   await page.press('#dt-start','Enter');
   await page.waitForSelector('#pl-play');

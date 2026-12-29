@@ -15,6 +15,9 @@ const launchPal = () => `<svg viewBox="0 14 120 102">
       </svg>`;
 
 export function launchControl(button, start) {
+  // pointerup can replace the view before the browser dispatches its synthetic click.
+  // Keep the tap that started the workout from also pressing Pause underneath it.
+  button.addEventListener('touchend', e => e.preventDefault(), { passive: false });
   const time = button.querySelector('#dt-time');
   button.innerHTML = `
     <span class="launch-buddy" aria-hidden="true"></span>

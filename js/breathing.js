@@ -33,26 +33,25 @@ function square() {
 
 const secondsLabel = seconds => seconds + t('sec');
 
-export function setupBreathing(currentHabitat, durationBadge) {
-  const list = document.querySelector('#mindfulness-list');
-  list.innerHTML = Object.entries(exercises).map(([id, exercise]) => {
-    const { phases, duration, title } = exercise;
-    const meta = id === 'box' ? '4 × ' + secondsLabel(4)
-      : phases.map(p => t(p.key) + ' ' + secondsLabel(p.seconds)).join(' · ');
-    return `<button ${id === 'slow' ? 'id="zen-hub"' : ''} class="routine-card ripple" data-breath="${id}"
-        data-hue aria-haspopup="dialog">
-      <span class="rc-thumb" aria-hidden="true">${id === 'box' ? square() : lotus(id === 'long')}${critterSVG(fibbie('zenny', 1))}</span>
-      <span><span class="rc-title">${t(title)}</span><span class="rc-meta">${meta}</span></span>
-      ${durationBadge(duration)}
-    </button>`;
-  }).join('');
-  list.onclick = e => {
-    const button = e.target.closest('[data-breath]');
-    if (!button) return;
-    if (voiceGuide.enabled) unlockAudio();
-    const exercise = exercises[button.dataset.breath];
-    openSession(exercise, currentHabitat(), null, breathCues(exercise));
-  };
+export function breathingCard(id, durationBadge) {
+  const { phases, duration, title } = exercises[id];
+  const meta = id === 'box' ? '4 × ' + secondsLabel(4)
+    : phases.map(p => t(p.key) + ' ' + secondsLabel(p.seconds)).join(' · ');
+  const card = document.createElement('button');
+  card.className = 'routine-card ripple';
+  card.dataset.breath = id;
+  card.dataset.hue = '';
+  card.setAttribute('aria-haspopup', 'dialog');
+  card.innerHTML = `<span class="rc-thumb" aria-hidden="true">${id === 'box' ? square() : lotus(id === 'long')}${critterSVG(fibbie('zenny', 1))}</span>
+    <span><span class="rc-title">${t(title)}</span><span class="rc-meta">${meta}</span></span>
+    ${durationBadge(duration)}`;
+  return card;
+}
+
+export function startBreathing(id, habitat) {
+  if (voiceGuide.enabled) unlockAudio();
+  const exercise = exercises[id];
+  openSession(exercise, habitat, null, breathCues(exercise));
 }
 
 export function breathCues(exercise = ending) {

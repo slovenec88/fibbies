@@ -9,7 +9,7 @@ The current app is the visual reference. The names **3F** and **B6 at 40%** iden
 | Tab | What belongs here | What to preserve |
 | --- | --- | --- |
 | **Fibbies** | A living landscape, four daily suggestions, then recent and favorite workouts | One vertical scroll. Keep the scene visible without a second logo, large XP counter, chest banner or habitat link. |
-| **Workouts** · **Vadbe** | Browse stretching, strength and mindfulness · **Umirjanje** | Keep breathing here. Keep filters with the catalog. No row of minute filters above quick starts. |
+| **Workouts** · **Vadbe** | Choose a goal or body area, search, or browse all workouts | Keep breathing here. Keep filters with the catalog. No row of minute filters above quick starts. |
 | **Album** | All discovered families and their forms, filters and available pairs | A full tab with a detail sheet for one Fibbie. Keep one collection rather than duplicating it in a journal. |
 | **Settings** · **Nastavitve** | Voice, language, length, backups and app info | Keep the bottom bar visible. Changes save immediately. |
 
@@ -21,6 +21,8 @@ Keep the bottom bar anchored through scrolling, browser toolbar changes, resizin
 - **Hiter začetek** offers a two-by-two grid of warm-up, strength, cool-down and relaxation. Rotate suggestions daily within their group. Show the purpose, duration and figure. A tap opens the routine preview and launch interaction. The card reflects activity across its whole group.
 - **Moje vadbe** puts the latest qualifying routine first, then every favorite without duplicates. Four friends is a limit on the scene only. Keep the distinct play and repeat buttons for one-tap starts, plus access to history and favorite editing.
 - Use one blue palette (OKLCH hue 262) for **Umirjanje** cards. All workout catalog cards use the same rounded minute badge with `min` below the number. Keep exact times in previews and countdowns, including 1:04 for box breathing.
+- Workouts opens on six illustrated goals and eight body areas. Keep the flexibility check on that screen. A body area can include both stretches and strength exercises. Search covers the entire catalog in the current language, including standalone breathing. Closing search restores the previous filters and scroll position.
+- Show a single featured pick above the grouped alternatives. Animate the instructor alone in the movement preview. The illustrated goal tiles keep their Fibbies and breathing keeps its own artwork. Another pick cycles through the matches, moving the previous suggestion into its group. Show each routine once. Both the pick and the rows open previews. Time filters use the rounded minute badges. Returning from a preview keeps the pick. Tapping the active Workouts tab returns to the goals.
 - Keep **Nagrade** easy to find. Explain the current chest cycle, next step, daily bonus, group counts and habitat odds there. Avoid repeating the workout buttons or calling the persistent trail “today’s chests”.
 
 ## A tiny world with two scales
@@ -89,6 +91,8 @@ Honor reduced motion, keyboard controls, readable accessible names and stable to
 3. **Visit a moon friend on a reef day.** Switch between discovered forms and merge a pair. The album stays in the moon forest. Returning to the dashboard still shows the reef.
 4. **Pin seven favorites** including the last workout. All seven remain reachable with the recent routine shown once. A suggestion opens the preview. The explicit play button starts directly.
 5. **Interrupt a launch.** Cancel a hold by moving off the button, try a quick tap, then background the app during the zoom. Check for one paused workout, working controls and no leftover flight or invisible input blocker.
+
+6. **Choose Hips.** Tight Hips appears first with three alternatives across stretching and strength. Cycle through all four. Set the default length to Standard and the time filter to about five minutes. Tight Hips (5:14) still matches. Search for Core, then return to the filtered Hips list.
 
 ## Review and delivery
 

@@ -46,8 +46,9 @@ async function run(browser) {
   await page.addInitScript(() => localStorage.setItem('fibbies.safety-seen', '1'));
   await page.goto(origin);
   await page.click('[data-panel=catalog]');
+  await page.click('[data-goal=breath]');
   await page.evaluate(() => Promise.all(['unrelated-cache', 'fibbies-v1'].map(key => caches.open(key))));
-  await page.click('#zen-hub');
+  await page.click('[data-breath=slow]');
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   const ready = await page.evaluate(async count => {
     const cache = await caches.open('fibbies-voice');
@@ -93,7 +94,8 @@ async function run(browser) {
   });
   await page.reload();
   await page.click('[data-panel=catalog]');
-  await page.waitForSelector('#zen-hub');
+  await page.click('[data-goal=breath]');
+  await page.waitForSelector('[data-breath=slow]');
   const decoded = await page.evaluate(async () => {
     const { hasClips, clipFor, prepareCue } = await import('./js/voice-clips.js');
     if (!await hasClips()) return [];

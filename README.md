@@ -19,6 +19,8 @@ Follow short guided routines to warm up, stretch, or build strength. Open chests
 
 ### Meet the routines
 
+Open **Workouts** and choose a goal or a body area. Preview the featured routine, tap **Another pick**, or browse the groups below. Search all routines by name or filter by time.
+
 Take a 2-Minute Reset at your desk, warm up before a run, try a strength routine for your feet and arches, or get your heart racing with a 20-minute HIIT, no equipment needed. Tap any exercise in a routine to see how it moves and read a short guide in your language before you start.
 
 ### Follow the stretch

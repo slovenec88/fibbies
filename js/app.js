@@ -1,12 +1,13 @@
 import { arrangeFriends } from './camp.js';
 import { habitatNote } from './trail.js';
 import { addCard, resetCards, drawCards, celebrateCard, lightChests } from './challenge.js';
-import { STRETCHES, CATEGORIES, FOCUS, ROUTINES, routineSeconds, buildTimeline, sideLabel, holdSecs, routineScale } from './data.js';
+import { STRETCHES, CATEGORIES, ROUTINES, routineSeconds, buildTimeline, sideLabel, holdSecs, routineScale } from './data.js';
 import { setLandscape } from './landscape.js';
 import { macro } from './garden.js';
 import { closeCamera } from './camera.js';
 import { launchControl, launchQuick, cancelFlight } from './launch.js';
-import { setupBreathing, openBreathing, breathCues, canWindDown, windDownSeconds } from './breathing.js';
+import { createWorkouts } from './workouts.js';
+import { openBreathing, breathCues, canWindDown, windDownSeconds } from './breathing.js';
 import { Figure } from './figure.js';
 import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
 import { wakeLock } from './wakelock.js';
@@ -258,26 +259,6 @@ function show(name) {
 }
 
 // ---------- Home ----------
-// Filters start empty each time the app opens: each section then shows a few routines picked for
-// today. Picking a filter shows its list; tapping it again goes back to today's picks.
-let activeCat = null; // stretching filter
-let activeFocus = null; // strength filter
-const FEATURED = 3;
-/** `n` routines from `list`, the same all day and different the next (a shuffle seeded by the day). */
-function picksForToday(list, salt) {
-  let h = 2166136261;
-  for (const ch of dayKey() + salt) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  const rnd = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296;
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-  return a.slice(0, FEATURED);
-}
-const STRETCH_CATS = () => CATEGORIES.filter((c) => c.id !== 'strength');
-const chipHTML = (key, id, on, icon, label) => `
-    <button class="chip ripple" role="tab" aria-selected="${on}" data-${key}="${id}">
-      <span aria-hidden="true" class="ms">${on ? 'check' : icon}</span>${esc(label)}
-    </button>`;
-
 let homeDay = null; // the day the home screen was drawn for
 let dayTimer;
 // Refresh the daily habitat, bonus and picks after 2 AM. Chest progress carries forward.
@@ -312,17 +293,7 @@ function renderHome() {
   if (!albumPage.hidden) renderAlbum(profile);
   renderFlexCard();
 
-  // Stretching filters by occasion and strength by body area. Breathing has no filters.
-  $('#chips').innerHTML = STRETCH_CATS().map((c) => chipHTML('cat', c.id, c.id === activeCat, c.icon, c.label)).join('');
-  const sc = catOf('strength');
-  $('#strength-title').textContent = sc.label;
-  document.documentElement.style.setProperty('--picked', JSON.stringify(t('pickedToday')));
-  $('#chips-strength').setAttribute('aria-label', sc.label);
-  $('#chips-strength').innerHTML = FOCUS.map((f) => chipHTML('focus', f.id, f.id === activeFocus, f.icon, t(`focus.${f.id}`))).join('');
-
-  renderStretching();
-  renderStrength();
-  setupBreathing(currentHabitat, durationBadge);
+  workouts.render();
 }
 
 /** Days with a session this week (Monday first). */
@@ -358,6 +329,10 @@ const groupName = cat => cat === 'before' ? t('warmupLabel') : catOf(cat).label;
 
 
 const catalog = $('#catalog');
+const workouts = createWorkouts({
+  catalog, homeScroll, settings, currentHabitat, durationBadge, movesText, heroStretch, staticFig,
+  animate, wakeFigures, revealChange,
+});
 const albumPage = $('#album');
 const tabs = [...document.querySelectorAll('[data-panel]')];
 const position = {};
@@ -407,6 +382,7 @@ function animateTab(tab) {
 }
 function showTab(next) {
   hidePalNote();
+  if (next === 'catalog' && !catalog.hidden && settingsView.hidden && currentView === 'home') workouts.reset();
   const active=$('[data-panel][aria-current]');
   const fromSettings = active === settingsButton;
   const toSettings = next === 'settings';
@@ -967,70 +943,6 @@ $('#flex-body').addEventListener('click', (e) => {
   }
 });
 
-function routineCard(r) {
-  const b = document.createElement('button');
-  b.className = 'routine-card ripple';
-  b.dataset.hue = '';
-  b.style.setProperty('--h', r.hue);
-  b.dataset.open = r.id;
-  const tag = r.top ? '<span class="top-badge"><span aria-hidden="true" class="ms filled">workspace_premium</span>Top</span>'
-    : `<span class="rc-cat">${esc(r.focus ? t(`focus.${r.focus}`) : catOf(r.cat).label)}</span>`;
-  b.innerHTML = `
-    <div class="rc-thumb"></div>
-    <div>
-      <div class="rc-title">${esc(r.title)}</div>
-      <div class="rc-meta">${tag} <span class="rc-n">${movesText(r)}</span></div>
-    </div>
-    ${durationBadge(routineSeconds(r, settings.scale))}`;
-  b.querySelector('.rc-thumb').appendChild(staticFig(heroStretch(r), 0.6));
-  return b;
-}
-function renderStretching() {
-  // The Top routines already have quick starts. Favour groups that still raise the daily fiber bonus.
-  const stretching = ROUTINES.filter((r) => r.cat !== 'strength');
-  const doneToday = todaysCats(log, dayKey());
-  const fresh = stretching.filter((r) => !r.top && QUESTS.some((q) => q.cat === r.cat) && !doneToday.has(r.cat));
-  const pool = fresh.length >= FEATURED ? fresh : stretching.filter((r) => !r.top && r.cat !== 'quick');
-  const items = activeCat ? stretching.filter((r) => activeCat === 'all' || r.cat === activeCat) : picksForToday(pool, 'stretch');
-  const list = $('#routine-list');
-  list.replaceChildren(...items.map(routineCard));
-  list.dataset.featured = String(!activeCat);
-}
-function renderStrength() {
-  const strength = ROUTINES.filter((r) => r.cat === 'strength');
-  const items = activeFocus ? strength.filter((r) => activeFocus === 'all' || r.focus === activeFocus) : picksForToday(strength.filter((r) => !r.top), 'strength');
-  const list = $('#routine-list-strength');
-  list.replaceChildren(...items.map(routineCard));
-  list.dataset.featured = String(!activeFocus);
-}
-
-function markChips(box, key, value, iconOf) {
-  box.querySelectorAll('.chip').forEach((ch) => {
-    const on = ch.dataset[key] === value;
-    ch.setAttribute('aria-selected', on);
-    ch.querySelector('.ms').textContent = on ? 'check' : iconOf(ch.dataset[key]);
-  });
-}
-function setCat(cat) {
-  activeCat = cat;
-  markChips($('#chips'), 'cat', activeCat, (id) => catOf(id).icon);
-  renderStretching();
-  revealChange($('#routine-list'));
-}
-function setFocus(focus) {
-  activeFocus = focus;
-  markChips($('#chips-strength'), 'focus', activeFocus, (id) => FOCUS.find((f) => f.id === id).icon);
-  renderStrength();
-  revealChange($('#routine-list-strength'));
-}
-$('#chips').addEventListener('click', (e) => {
-  const c = e.target.closest('[data-cat]');
-  if (c) setCat(c.dataset.cat === activeCat ? null : c.dataset.cat); // a second tap: back to today's picks
-});
-$('#chips-strength').addEventListener('click', (e) => {
-  const c = e.target.closest('[data-focus]');
-  if (c) setFocus(c.dataset.focus === activeFocus ? null : c.dataset.focus);
-});
 document.addEventListener('click', (e) => {
   const fav = e.target.closest('[data-fav]');
   if (fav) {
@@ -2094,6 +2006,7 @@ native.onBackButton(() => {
   if (!settingsView.hidden) { exitSettings(); return; }
   if (currentView === 'player' && session && !session.finished) { confirmEnd(); return; }
   if (currentView === 'home') {
+    if (!catalog.hidden && workouts.back()) return;
     if (!catalog.hidden || !albumPage.hidden) showTab('today');
     else native.exit();
     return;
