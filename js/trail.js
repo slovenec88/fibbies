@@ -15,5 +15,5 @@ export function habitatNote(id, escaped) {
   const guest = fibbie(escaped || hosts[id]);
   return `<div class="trail-note" data-place="${id}">${scenery(id, 'note')}
     <span class="trail-local" aria-hidden="true">${critterSVG(guest)}</span>
-    <div><b>${t('habitats')[id]}</b><span>${escaped ? t('returnTip', { name: esc(guest.name) }) : t('localTip')}</span></div></div>`;
+    <div><b>${t('habitats')[id]}</b><span>${escaped ? t(guest.classic ? 'returnTip' : 'wildReturnTip', { name: esc(guest.name) }) : t('localTip')}</span></div></div>`;
 }

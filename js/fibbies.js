@@ -302,6 +302,8 @@ export function mergeFibbies(p, key) {
 }
 
 // ---------- Drops ----------
+export const originalsOnly = tier => tier >= 2;
+
 // Chance of each rarity for a brand-new species, by chest tier (wooden, rare, epic, legendary).
 const NEW_RARITY = [[0.78, 0.22, 0, 0], [0.45, 0.45, 0.1, 0], [0.15, 0.45, 0.35, 0.05], [0, 0.25, 0.5, 0.25]];
 
@@ -318,9 +320,11 @@ export function dropFibbie(tier, p, rand = Math.random, habitat) {
   const locals = [], visitors = [];
   for (const [sp, n] of counts) {
     const original = classicById(sp);
+    if (!original && originalsOnly(tier)) continue;
     if (original && habitat && original.habitat !== habitat) continue;
     const f = original || speciesOf(sp);
-    if (f.rarity > Math.max(1, tier)) continue;
+    // Rare chests can still complete pairs for high-rarity wilds from older saves.
+    if (f.rarity > Math.max(1, tier) && (original || tier !== 1)) continue;
     const pool = habitat && original ? locals : visitors;
     const weight = (n % 2 ? 3 : 1) * (!original && f.habitat === habitat ? 3 : 1);
     pool.push({ sp, ceiling: (pool[pool.length - 1]?.ceiling || 0) + weight });
@@ -336,8 +340,10 @@ export function dropFibbie(tier, p, rand = Math.random, habitat) {
   let want = 0;
   while (want < 3 && x >= odds[want]) { x -= odds[want]; want++; }
   // Keep the rolled rarity even when its last local original is discovered.
-  const unseen = FIBBIES.filter(f => (!habitat || f.habitat === habitat) &&
-    f.rarity === want && !p.dex[keyOf(f.id, 1)]);
+  const originals = FIBBIES.filter(f => (!habitat || f.habitat === habitat) && f.rarity === want);
+  const unseen = originals.filter(f => !p.dex[keyOf(f.id, 1)]);
+  // Every habitat has all four rarities. A completed set still yields mergeable copies.
+  if (originalsOnly(tier)) return pick(rand, unseen.length ? unseen : originals).id;
   if (unseen.length && rand() < (habitat ? 0.6 : 0.35)) return pick(rand, unseen).id;
   const mixed = rand() < 0.35;
   const wildKey = seed => mixed ? 'w_' + seed.toString(36) : seedToSp(seed);

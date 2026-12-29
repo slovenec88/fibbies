@@ -664,6 +664,29 @@ await test('regularity counts active days once and never stacks with a daily str
     const third = run('before', ['before'], saved);
     assert.deepEqual([third.chest, third.returning, third.tier], [true, false, 2]);
   });
+  await test('guaranteed Originals survive upgrades, full albums and a waiting wild visitor', async () => {
+    const { FIBBIES, addFibbie } = await import(new URL('fibbies.js', root));
+    const p = { ...prof(), escaped: 'w_8', chestTrail: [0, 1] };
+    for (const f of FIBBIES) addFibbie(p, f.id + '@1');
+    addFibbie(p, 'g_8@1');
+    const award = (profile, secs, roll) => computeReward({ holdSecs: secs, secs, ratio: 1, skips: 0,
+      priorToday: new Set(), profile, habitat: 'reef' }, () => roll);
+    for (const [tier, secs, roll] of [[2, 60, 0], [3, 60, .99], [3, 1081, .9]]) {
+      const reward = award(p, secs, roll);
+      assert.deepEqual([reward.tier, reward.fibbie.classic, reward.fibbie.habitat, reward.ranAway, reward.returning],
+        [tier, true, 'reef', false, false]);
+      applyReward(p, reward);
+      assert.equal(p.escaped, 'w_8');
+      assert.equal(p.catches[0].k, reward.fibbie.key);
+    }
+    reset({ 'limber.profile': JSON.stringify(p) });
+    const restored = JSON.parse(S.readBackupCode(S.makeBackupCode()).data['limber.profile']);
+    const next = award(restored, 60, 0);
+    assert.deepEqual([next.tier, next.returning, next.fibbie.sp, next.ranAway], [1, true, 'w_8', false]);
+    applyReward(restored, next);
+    assert.equal(restored.escaped, null);
+    assert.equal(restored.fibs.filter(f => f.k === 'w_8@1').length, 1);
+  });
   await test('chests: old history carries its last active day across midnight and rejects corrupt backup fields', () => {
     const old = [{ day: '2026-12-23', cat: 'after', secs: 1100 }, { day: '2026-12-23', cat: 'before', secs: 100 },
       { day: '2026-12-24', cat: 'after', secs: 5, ratio: .1 }];
@@ -699,9 +722,10 @@ await test('regularity counts active days once and never stacks with a daily str
           const f = speciesOf(dropFibbie(tier, profile, rand, habitat));
           if (f.classic) {
             assert.equal(f.habitat, habitat, f.sp);
-            assert.ok(f.rarity <= (profile === complete ? Math.max(tier, 1) : tier + 1));
+            assert.ok(f.rarity <= (profile === complete && tier < 2 ? 1 : tier + 1));
             seen.add(f.sp);
           } else {
+            assert.ok(tier < 2, f.sp);
             if (f.habitat !== habitat) visitors++;
             assert.ok(f.rarity <= tier + 1 && (tier !== 3 || f.rarity > 0));
           }
@@ -721,7 +745,7 @@ await test('regularity counts active days once and never stacks with a daily str
     for (let i = 1; i <= 200; i++) addFibbie(p, 'w_' + i.toString(36) + '@1');
     const draws = Array.from({ length: 500 }, () => dropFibbie(3, p, rand, 'moon'));
     const owls = draws.filter(id => id === 'svilka').length;
-    assert.ok(owls > 100 && owls < 200, owls);
+    assert.ok(owls > 270 && owls < 360, owls);
     assert.equal(dropFibbie(3, p, () => 0, 'moon'), 'svilka');
     assert.notEqual(dropFibbie(3, p, () => 0, 'reef'), 'svilka');
   });
@@ -802,13 +826,13 @@ await test('regularity counts active days once and never stacks with a daily str
     S.replaceProgress({ 'limber.history': JSON.stringify(log) });
     assert.deepEqual(loadProfile(S.readJSON('limber.history', [])).chestTrail, [0, 1, 2]);
   });
-  await test('chests: Fibbies run off 35/25/12/0% by tier, never from the first two chests', async () => {
+  await test('chests: Fibbies run off 35/25/0/0% by tier, never from the first two chests', async () => {
     const roll = (cat, prior, x, chests = 5) => run(cat, prior, { ...prof(), chests, chestTrail: prior.map((_, i) => i) }, x).ranAway;
     assert.equal(roll('before', [], 0.34), true);
     assert.equal(roll('before', [], 0.36), false);
     assert.equal(roll('after', ['before'], 0.24), true);
     assert.equal(roll('after', ['before'], 0.26), false);
-    assert.equal(roll('evening', ['before', 'after'], 0.11), true);
+    assert.equal(roll('evening', ['before', 'after'], 0), false);
     assert.equal(roll('evening', ['before', 'after'], 0.13), false);
     assert.equal(roll('strength', ['before', 'after', 'evening'], 0), false);
     assert.equal(roll('before', [], 0, 0), false);
@@ -819,7 +843,7 @@ await test('regularity counts active days once and never stacks with a daily str
 
 // ---- Collections, chest history and repeat drops ----
 {
-  const { countOf, dropFibbie, keyOf, mergeFibbies, migrateProfile, recentCatches } = await import(new URL('fibbies.js', root));
+  const { countOf, dropFibbie, isClassic, keyOf, mergeFibbies, migrateProfile, recentCatches } = await import(new URL('fibbies.js', root));
   const { applyReward, computeReward } = await import(new URL('rewards.js', root));
   const empty = () => migrateProfile({ xp: 0, fibers: 0, chests: 0 });
   const catchOne = (p, sp, ranAway = false) => applyReward(p, { total: 1, chest: true, fibbie: { sp }, ranAway });
@@ -882,12 +906,14 @@ await test('regularity counts active days once and never stacks with a daily str
   });
 
   await test('chests: a species with only evolved copies stays eligible through all four stages', () => {
-    for (const sp of ['hippy', 'g_8', 'shelly', 'kivi', 'w_8', 'methi', 'rozi', 'bistri', 'citra', 'iskra']) {
+    for (const sp of ['hippy', 'g_8', 'w_3', 'w_7', 'shelly', 'kivi', 'w_8', 'methi', 'rozi', 'bistri', 'citra', 'iskra']) {
       const p = empty();
       catchOne(p, sp);
       for (let i = 1; i < 8; i++) {
-        const reward = computeReward({ routine: { cat: 'strength' }, holdSecs: 1200, ratio: 1, secs: 1200,
-          skips: 0, scale: 1, priorToday: new Set(), firstToday: false, streak: 1, profile: p }, () => 0.2);
+        p.chestTrail = [0];
+        const secs = isClassic(sp) ? 1200 : 300;
+        const reward = computeReward({ routine: { cat: 'strength' }, holdSecs: secs, ratio: 1, secs,
+          skips: 0, scale: 1, priorToday: new Set(), firstToday: false, streak: 1, profile: p }, () => 0.3);
         assert.equal(reward.fibbie.key, keyOf(sp, 1));
         assert.equal(reward.isNew, false);
         applyReward(p, reward);

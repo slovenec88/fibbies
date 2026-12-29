@@ -1,7 +1,7 @@
 // Daily workout bonuses and a chest trail that continues across days.
 
 import { t, getLang, numLocale } from './i18n.js';
-import { fibbie, keyOf, countOf, dropFibbie, addFibbie, migrateProfile } from './fibbies.js';
+import { fibbie, keyOf, countOf, dropFibbie, isClassic, originalsOnly, addFibbie, migrateProfile } from './fibbies.js';
 import { readJSON, writeJSON, profileSchema } from './storage.js';
 
 export const FIBERS_PER_SEC = 1337;
@@ -99,9 +99,8 @@ export function todaysCats(log, day) {
 }
 
 // ---------- Reward computation ----------
-// Chance a Fibbie runs off, by chest tier (wooden, rare, epic, legendary). Never twice in a row,
-// so a wooden chest really loses about 1 in 4.
-const RUN_AWAY = [0.35, 0.25, 0.12, 0];
+// Only wooden and rare chests allow escapes.
+const RUN_AWAY = [0.35, 0.25];
 /** More than this many seconds of real work opens a legendary chest. */
 export const LONG_SECS = 18 * 60;
 const recordedChest = h => Number.isInteger(h.chestTier) && !!TIERS[h.chestTier];
@@ -191,13 +190,12 @@ export function computeReward(o, rand = Math.random) {
   }
 
   const trail = profile.chestTrail ?? [];
-  const returning = !!profile.escaped;
   // finish() has checked eligibility. Repeats and short routines advance the same trail.
   const tier = secs > LONG_SECS ? 3 : trail.length;
-  const fib = fibbie(profile.escaped || dropFibbie(tier, profile, rand, o.habitat), 1);
-  // Shy Fibbies run off: most often from a wooden chest, less from rare and epic, never from a
-  // legendary. Someone's first two Fibbies always stay, and none run off twice in a row.
-  const ranAway = profile.chests >= 2 && !returning && !profile.lastRanAway && rand() < RUN_AWAY[tier];
+  const guaranteed = originalsOnly(tier);
+  const returning = !!profile.escaped && (!guaranteed || isClassic(profile.escaped));
+  const fib = fibbie(returning ? profile.escaped : dropFibbie(tier, profile, rand, o.habitat), 1);
+  const ranAway = !guaranteed && profile.chests >= 2 && !returning && !profile.lastRanAway && rand() < RUN_AWAY[tier];
   const copies = countOf(profile, fib.key) + (ranAway ? 0 : 1);
   const before = levelProgress(profile.xp);
   const after = levelProgress(profile.xp + total);
@@ -216,7 +214,9 @@ export function applyReward(profile, r) {
   if (!r.chest) return profile;
   profile.chests += 1;
   profile.chestTrail = r.chestTrail;
-  profile.escaped = r.ranAway ? r.fibbie.sp : null;
+  // Keep a waiting wild visitor across any number of guaranteed Original rewards.
+  if (r.ranAway) profile.escaped = r.fibbie.sp;
+  else if (r.returning) profile.escaped = null;
   profile.lastRanAway = !!r.ranAway;
   if (!r.ranAway) addFibbie(profile, keyOf(r.fibbie.sp, 1));
   return profile;

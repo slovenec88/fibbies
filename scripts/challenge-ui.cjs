@@ -39,6 +39,7 @@ async function run(browser) {
     assert.equal(await cards.count(), 6);
     await click('#prize');
     assert.match(await page.innerText('#sheet-home'), /18/);
+    assert.match(await page.innerText('.trail-note'), /epski in legendarni skrinji vedno dobiš izvirnika/);
     assert.equal(await page.locator('.daily-chests li').count(), 4);
     assert.equal(await movingLids(), 0);
     assert.equal(await page.locator('[data-browse], .daily-chests .earned').count(), 0);
@@ -286,6 +287,13 @@ async function run(browser) {
   assert.equal(await page.locator('.daily-chests .earned').count(), 3);
   assert.equal(await nextChest(), 'Legendary chest');
   assert.equal(await page.innerText('.daily-bonus b'), '×1');
+  await page.evaluate(() => localStorage.setItem('limber.profile', JSON.stringify({
+    xp: 800, chests: 3, escaped: 'g_8', lastRanAway: true, chestTrail: [0, 1, 2],
+  })));
+  await page.reload();
+  await click('#prize');
+  assert.equal(await nextChest(), 'Legendary chest');
+  assert.match(await page.innerText('.trail-note'), /next wooden or rare chest/);
   assert.deepEqual(errors, []);
   console.log(
     'Passed: chest order, repeated and partial workouts, motion, categories, favorites, stats, seven locales, default duration and player',
