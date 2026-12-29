@@ -148,15 +148,24 @@ async function run(browser, locale) {
   }
   await click(back);
   await click('[data-goal=all]');
-  const all = await ids();
-  assert.equal(all.length, 56);
-  assert.equal(new Set(all).size, 55);
+  const checkList = async count => {
+    const rows = await ids();
+    assert.equal(rows.length, count);
+    assert.equal(new Set(rows).size, count);
+    assert.equal(await page.locator('#hits .widePick, .pickTitle, [data-act=next]').count(), 0);
+    assert.ok(await page.isVisible('#hits > h3:first-child'));
+  };
+  await checkList(55);
   await fits('all');
+  await shot('all');
+  await click('[data-sub=stretch]');
+  await checkList(26);
   await click('[data-sub=power]');
-  assert.equal((await ids()).length, 24);
+  await checkList(23);
   await click('[data-sub=breath]');
-  await checkAccent();
-  assert.equal((await ids()).length, 7);
+  await checkList(6);
+  await click('[data-sub=all]');
+  await checkList(55);
   await click(back);
   await click('[data-goal=strength]');
   await fits('strength');

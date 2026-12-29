@@ -246,13 +246,17 @@ export function createWorkouts({
       box.replaceChildren(...rows.map((row) => card(row)));
       return;
     }
-    const swap =
-      rows.length > 1
-        ? `<button data-hue data-act="next"><span class="ms" aria-hidden="true">shuffle</span>${esc(label('more'))}</button>`
-        : '';
-    box.innerHTML = `<div class="pickTitle"><strong></strong>${swap}</div>`;
-    showPick(rows);
-    if (rows.length === 1) return;
+    if (group === 'all') {
+      box.replaceChildren();
+    } else {
+      const swap =
+        rows.length > 1
+          ? `<button data-hue data-act="next"><span class="ms" aria-hidden="true">shuffle</span>${esc(label('more'))}</button>`
+          : '';
+      box.innerHTML = `<div class="pickTitle"><strong></strong>${swap}</div>`;
+      showPick(rows);
+      if (rows.length === 1) return;
+    }
     const groups = new Map();
     for (const row of rows) {
       const key = section(row.r);
