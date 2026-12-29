@@ -10,7 +10,7 @@ Follow short guided routines to warm up, stretch, or build strength. Open chests
 
 **[Try Fibbies in your browser](https://fibbies.juringari.com/)** · [Android APK](https://github.com/slovenec88/fibbies/releases/latest) · [Project page](https://juringari.com/fibbies/)
 
-<img src="docs/screenshots/home-welcome.png" width="210" alt="Fibbies in their habitat above the quick-start routines and four-tab navigation">
+<img src="docs/screenshots/home-welcome.png" width="210" alt="Fibbies in their habitat above the six workout goals">
 <img src="docs/screenshots/stretch.png" width="210" alt="Top Strength session showing an animated bodyweight squat and a countdown">
 
 </div>
@@ -32,7 +32,7 @@ Take a 2-Minute Reset at your desk, warm up before a run, try a strength routine
 <img src="docs/screenshots/exercise-preview.png" width="200" alt="Arm Circles preview with an illustrated figure and a short guide">
 </div>
 
-On the **Fibbies** tab, tap a quick start to preview a routine. Pull the Fibbie down and let go, or tap **Start**. The view zooms out to show the instructor in the same landscape. On a keyboard, press Enter or hold Space and release.
+Tap any workout row to preview a routine. Pull the Fibbie down and let go, or tap **Start**. The view zooms out to show the instructor in the same landscape. On a keyboard, press Enter or hold Space and release.
 
 ### Take a breathing break
 
@@ -52,7 +52,7 @@ After-workout and evening routines also offer **Three calm breaths**. Turn it on
 
 ### Open a chest
 
-The four suggestions on **Fibbies** change daily. Any workout in a group lights up its card. Each new group adds 25% to your daily fiber bonus.
+Tap the chest beside your Fibbies to see your progress across the four workout groups. Each new group adds 25% to your daily fiber bonus.
 
 Every completed workout earns a chest, including repeats. The path from wooden to rare, epic and legendary carries over to tomorrow. Every chest advances one step. More than 18 minutes of active time upgrades that workout’s chest to legendary, even on a repeat. Lift and release the lid three times, or four for a legendary chest.
 
@@ -60,7 +60,7 @@ Explore eight habitats, including the Amethyst Cave where five friends grow crys
 
 ### Collect and evolve
 
-Drag your recent friends to swap places on the **Fibbies** tab, or tap one to see it in its own habitat. Each friend keeps that home as it evolves, even when the daily landscape changes. Find original Fibbies and wild ones with different shapes, colors, and faces. The [album](docs/screenshots/album.png) tracks your discoveries. Pull two matching Fibbies at the same stage apart and release them to merge. Cancel before releasing to keep both.
+Drag your recent friends to swap places on the **Workouts** tab, or tap one to see it in its own habitat. Each friend keeps that home as it evolves, even when the daily landscape changes. Find original Fibbies and wild ones with different shapes, colors, and faces. The [album](docs/screenshots/album.png) tracks your discoveries. Pull two matching Fibbies at the same stage apart and release them to merge. Cancel before releasing to keep both.
 
 ### Level up
 

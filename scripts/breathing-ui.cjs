@@ -35,7 +35,6 @@ async function run(browser) {
   const shot = async name => {
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'practice-' + name + '.png') });
   };
-  await click('[data-panel=catalog]');
   await click('[data-goal=breath]');
   for (const id of ['slow', 'long', 'box', 'hum', 'focus', 'shake']) {
     await click('[data-breath=' + id + ']:not(.widePick)');
@@ -78,7 +77,7 @@ async function run(browser) {
   await page.check('.br-switch input');
   await click('.br-x');
   await page.reload();
-  await click('[data-panel=catalog]');
+  await click('[data-panel=today]');
   await click('[data-goal=breath]');
   await page.evaluate(() => {
     const frame = window.requestAnimationFrame;

@@ -49,7 +49,6 @@ async function run(browser, width, height, seated, reduced) {
   const shot = async name => {
     if (process.env.SHOTS) await page.screenshot({path: path.join(process.env.SHOTS, width + '-' + name + '.png')});
   };
-  await click('[data-panel=catalog]');
   await click('[data-goal=breath]');
   await click('[data-breath=shake]');
   await page.evaluate(() => {
@@ -231,7 +230,7 @@ async function run(browser, width, height, seated, reduced) {
     await page.route('**/*.mp3', route => route.abort());
     await page.route('**/*.ogg', route => route.abort());
     await page.reload();
-    await click('[data-panel=catalog]');
+    await click('[data-panel=today]');
     await click('[data-goal=breath]');
     await click('[data-breath=shake]');
     await page.check('.shake-voice input');

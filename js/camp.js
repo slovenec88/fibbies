@@ -8,9 +8,9 @@ const clamp = (x,lo,hi) => Math.min(hi,Math.max(lo,x));
 
 export function arrangeFriends(camp) {
   const friends = [...camp.querySelectorAll('button')];
-  const signature = JSON.stringify(friends.map(b=>b.dataset.fib || 'guest'));
-  const slots = friends.length===4 ? [61,34,87,13] : friends.length===3 ? [50,20,80] :
-    friends.length===2 ? [66,34,12,88] : [50,22,78];
+  const signature = JSON.stringify(friends.map(b=>b.dataset.fib || b.id || 'guest'));
+  const slots = friends.length===5 ? [50,30,70,10,90] : friends.length===4 ? [39,63,15,86] :
+    friends.length===3 ? [48,21,76] : [43,74,16,90];
   if (group !== signature) {
     group = signature;
     arrangement = friends.map((_,i)=>i);

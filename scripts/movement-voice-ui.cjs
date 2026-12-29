@@ -20,7 +20,6 @@ async function check(browser, locale) {
     };
   });
   await page.goto('http://localhost/');
-  await page.click('[data-panel=catalog]');
   await page.click('[data-goal=breath]');
   await page.click('[data-breath=shake]');
   assert.ok(await page.isChecked('.shake-voice input'));

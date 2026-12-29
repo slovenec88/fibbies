@@ -25,14 +25,9 @@ async function run(browser) {
   await page.clock.setFixedTime(new Date(beforeReset));
   await page.goto(origin);
   await click('#dlg-safety-ok');
-  const cards = page.locator('.mission');
-  const ranks = () => cards.evaluateAll((bs) => bs.map((b) => Number(b.dataset.rank)));
-  const pixels = () =>
-    page
-      .locator('.mission canvas')
-      .first()
-      .evaluate((c) => c.toDataURL());
-  const suggestions = () => cards.evaluateAll(bs => bs.map(b => ({ cat: b.dataset.cat, id: b.dataset.open })));
+  const cards = page.locator('.place');
+  const poses = () => cards.locator('.fig').evaluateAll(nodes => nodes.map(node => node.innerHTML));
+  const ids = ['before', 'strength', 'after', 'evening'].map(cat => ({cat, id: 'top5-' + cat}));
   const nextChest = () => page.innerText('.daily-chests li[aria-current=step] span:first-of-type');
   assert.match(await page.getAttribute('#stats', 'aria-label'), /^0 dni zapored.*Stopnja /);
   const movingLids = () => page.locator('.daily-art .chest-lid').evaluateAll(lids =>
@@ -41,7 +36,7 @@ async function run(browser) {
     await page.setViewportSize({ width, height: 844 });
     assert.ok((await page.locator('.pal').boundingBox()).width >= 44);
     assert.ok(await page.isVisible('.meadow .camp'));
-    assert.equal(await cards.count(), 4);
+    assert.equal(await cards.count(), 6);
     await click('#prize');
     assert.match(await page.innerText('#sheet-home'), /18/);
     assert.equal(await page.locator('.daily-chests li').count(), 4);
@@ -50,28 +45,28 @@ async function run(browser) {
     await click('#sheet-home .sheet-done');
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.deepEqual(await ranks(), [0, 0, 0, 0]);
-  const ids = await suggestions();
-  assert.deepEqual(ids.map(r => r.cat), ['before', 'strength', 'after', 'evening']);
-  for (const { id } of ids) {
-    await click('.mission[data-open="' + id + '"]');
+  for (const { cat, id } of ids) {
+    await click('[data-goal="' + cat + '"]');
+    await click('#hits [data-open="' + id + '"]:not(.widePick)');
     await page.waitForSelector('#dt-start');
     assert.ok(page.url().endsWith('#/r/' + id));
     await click('#dt-back');
+    await click('[data-act=back]');
     await page.waitForSelector('#prize');
   }
-  const times = await cards.locator('small').allInnerTexts();
+  await page.evaluate(ids => localStorage.setItem('limber.favorites', JSON.stringify(ids)), ids.map(r => r.id));
+  await page.reload();
+  const times = page.locator('#mine .rc-dur');
+  await times.first().waitFor();
+  const standard = await times.allInnerTexts();
   for (const scale of ['1.25', '1']) {
     await click('#btn-settings');
     await click('#set-scale [data-v="' + scale + '"]');
-    const oldCard = await cards.first().elementHandle();
     await click('[data-panel=today]');
-    await oldCard.waitForElementState('hidden');
-    assert.deepEqual(await suggestions(), ids);
-    const scaled = await cards.locator('small').allInnerTexts();
-    if (scale === '1') assert.deepEqual(scaled, times);
-    else assert.notDeepEqual(scaled, times);
+    if (scale === '1') assert.deepEqual(await times.allInnerTexts(), standard);
+    else assert.notDeepEqual(await times.allInnerTexts(), standard);
   }
+  await page.evaluate(() => localStorage.removeItem('limber.favorites'));
   const order = [2, 0, 3, 1];
   for (let n = 1; n <= 4; n++) {
     await page.evaluate(
@@ -93,24 +88,8 @@ async function run(browser) {
       { ids, order, n },
     );
     await page.reload();
-    await page.waitForSelector('.mission canvas');
-    assert.deepEqual(
-      await ranks(),
-      ids.map((_, i) => order.slice(0, n).indexOf(i) + 1),
-    );
-    assert.deepEqual(await suggestions(), ids);
-    assert.equal(await page.locator('.mission canvas').count(), n);
-    assert.equal(await page.locator('.mission .tick').count(), 0);
-    assert.equal(await page.locator('.mission[data-rank="0"] canvas').count(), 0);
-    assert.ok(
-      await page
-        .locator('.mission[data-rank="0"]')
-        .evaluateAll((bs) => bs.every((b) => !b.getAnimations({ subtree: true }).length)),
-    );
-    await page.waitForFunction((n) => JSON.parse(localStorage.getItem('fibbies.bonus-seen'))?.cats.length === n, n);
-    const before = await pixels();
-    await page.waitForTimeout(210);
-    assert.ok(before !== (await pixels()));
+    await page.waitForSelector('#mine .routine-card');
+    assert.equal(await page.getAttribute('#mine .routine-card', 'data-open'), ids[order[0]].id);
     await click('#prize');
     const opened = (n + 1) % 4;
     assert.equal(await movingLids(), opened);
@@ -120,7 +99,7 @@ async function run(browser) {
     assert.equal(await page.locator('.bonus-groups li b').nth(order[0]).innerText(), '2×');
     if (n === 4) assert.equal(await page.innerText('.daily-bonus b'), '×2');
     await click('#sheet-home .sheet-done');
-    if (process.env.SHOTS) await page.screenshot({ path: '/tmp/B6-' + n + '.png' });
+    if (process.env.SHOTS) await page.screenshot({ path: '/tmp/home-' + n + '.png' });
   }
   await click('#prize');
   const lights = page.locator('.daily-art canvas');
@@ -128,10 +107,10 @@ async function run(browser) {
   assert.equal(await lights.count(), 4);
   assert.equal(await movingLids(), 1);
   const initial = await frames();
-  const behind = await pixels();
+  const behind = await poses();
   await page.waitForTimeout(300);
   assert.ok((await frames()).every((frame, i) => frame !== initial[i]));
-  assert.equal(await pixels(), behind);
+  assert.deepEqual(await poses(), behind);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   assert.equal(await page.locator('.daily-art canvas:visible').count(), 0);
   assert.equal(await movingLids(), 0);
@@ -142,28 +121,28 @@ async function run(browser) {
   await click('#sheet-home .sheet-done');
   await page.waitForSelector('.daily-art canvas', { state: 'detached' });
   await page.waitForTimeout(220);
-  assert.notEqual(await pixels(), behind);
+  assert.notDeepEqual(await poses(), behind);
   // The home animation loop should sleep on another tab, then wake even
   // when no workout, gesture or reward has taken place in the meantime.
-  await click('[data-panel=catalog]');
+  await click('#btn-album');
   await page.waitForSelector('.meadow .world.offscreen', { state: 'attached' });
-  const hidden = await pixels();
+  const hidden = await poses();
   await page.waitForTimeout(210);
-  assert.equal(await pixels(), hidden);
+  assert.deepEqual(await poses(), hidden);
   await click('[data-panel=today]');
   await page.waitForSelector('.meadow .world:not(.offscreen)');
   await page.waitForTimeout(210);
-  assert.notEqual(await pixels(), hidden);
+  assert.notDeepEqual(await poses(), hidden);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForTimeout(150);
-  const still = await pixels();
+  const still = await poses();
   await page.waitForTimeout(200);
-  assert.ok(still === (await pixels()));
+  assert.deepEqual(await poses(), still);
   await click('#past');
   assert.match(await page.locator('#sheet-home .mine-row').first().innerText(), /2:03/);
   await click('#sheet-home .sheet-done');
   await click('#pickFav');
-  const recent = await page.getAttribute('#mine .mine-link', 'data-open');
+  const recent = await page.getAttribute('#mine .routine-card', 'data-open');
   const pin = page.locator('#sheet-home [data-fav]:not([data-fav="' + recent + '"])').first();
   const id = await pin.getAttribute('data-fav');
   await page.evaluate(() => {
@@ -227,11 +206,10 @@ async function run(browser) {
     (buttons, recent) => [recent, ...buttons.map(b => b.dataset.fav).filter(id => id !== recent).slice(0, 6)], recent);
   await page.evaluate(ids => localStorage.setItem('limber.favorites', JSON.stringify(ids)), pins);
   await page.reload();
-  await page.waitForSelector('#mine .repeat');
-  for (const data of ['open', 'play']) {
-    assert.deepEqual(await page.locator('#mine [data-' + data + ']').evaluateAll(
-      (buttons, key) => buttons.map(b => b.dataset[key]), data), pins);
-  }
+  await page.waitForSelector('#mine .routine-card');
+  assert.deepEqual(await page.locator('#mine .routine-card').evaluateAll(buttons => buttons.map(b => b.dataset.open)), pins);
+  assert.equal(await page.locator('#mine .routine-card .rc-dur').count(), pins.length);
+  assert.equal(await page.locator('#mine [data-play]').count(), 0);
   await page.setViewportSize({ width: 320, height: 760 });
   await page.emulateMedia({ colorScheme: 'dark' });
   for (const lang of ['sl', 'de', 'es', 'fr', 'it', 'pt', 'en']) {
@@ -242,14 +220,14 @@ async function run(browser) {
     await page.reload();
     await page.waitForSelector('#prize');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), lang);
-    assert.equal(await page.innerText('[data-panel=today]'), 'Fibbies');
+    assert.equal(await page.innerText('[data-panel=today]'), await page.evaluate(async () => (await import('/js/i18n.js')).t('navWorkouts')));
     await click('#prize');
     assert.match(await page.innerText('#sheet-home'), /18/, lang);
     await click('#sheet-home .sheet-done');
-    if (process.env.SHOTS) await page.screenshot({ path: '/tmp/B6-' + lang + '.png' });
+    if (process.env.SHOTS) await page.screenshot({ path: '/tmp/home-' + lang + '.png' });
   }
   assert.equal(await page.locator('[data-min]').count(), 0);
-  assert.equal(await cards.count(), 4);
+  assert.equal(await cards.count(), 6);
   assert.equal((await stored('limber.settings')).scale, 1.25);
   // Leave the completed dashboard visible across 2 AM. The first tap must use the new day.
   const previousPlace = await page.getAttribute('.meadow', 'data-place');
@@ -260,11 +238,6 @@ async function run(browser) {
   assert.equal(await page.getAttribute('.daily-chests li:nth-child(2)', 'aria-current'), 'step');
   assert.notEqual(await page.getAttribute('.meadow', 'data-place'), previousPlace);
   await click('#sheet-home .sheet-done');
-  assert.deepEqual(await ranks(), [0, 0, 0, 0]);
-  for (const [i, row] of (await suggestions()).entries()) {
-    assert.equal(row.cat, ids[i].cat);
-    assert.notEqual(row.id, ids[i].id);
-  }
   await click('#stats');
   assert.match(await page.innerText('#sheet-home'), /×1/);
   await click('#sheet-home .sheet-done');
@@ -279,7 +252,6 @@ async function run(browser) {
   assert.equal(await page.getAttribute('.daily-chests li:first-child .daily-art', 'data-tier'), '3');
   assert.equal(await page.locator('.daily-chests .earned').count(), 2);
   await click('#sheet-home .sheet-done');
-  await click('[data-panel=catalog]');
   await click('[data-goal=before]');
   const picked = 'runner-warmup';
   await click('#hits [data-open="' + picked + '"]:not(.widePick)');
@@ -316,7 +288,7 @@ async function run(browser) {
   assert.equal(await page.innerText('.daily-bonus b'), '×1');
   assert.deepEqual(errors, []);
   console.log(
-    'Passed: completion order, repeated and partial workouts, motion, categories, favorites, stats, seven locales, default duration and player',
+    'Passed: chest order, repeated and partial workouts, motion, categories, favorites, stats, seven locales, default duration and player',
   );
 }
 (async () => {

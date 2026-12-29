@@ -26,33 +26,20 @@
     <section id="view-home" class="view" data-view="home" aria-label="Home" data-i18n-aria="home">
       <div id="home-scroll">
       <h1 class="visually-hidden">Fibbies</h1>
-      <div class="progress-card" id="progress-card"></div>
-      <section id="mine"></section>
-      <section id="catalog" hidden>
-      <div id="finder"></div>
-      <div class="install-app" id="install-app" hidden>
-        <button class="btn ripple" id="install-fibbies" type="button" aria-labelledby="install-title" aria-describedby="install-sub">
-          <span class="install-tile" aria-hidden="true"><img class="install-icon" src="icons/icon.svg" width="40" height="40" alt=""></span>
-          <span class="install-text">
-            <b id="install-title" data-i18n="installFibbies">Install Fibbies</b>
-            <small id="install-sub" data-i18n="installSub">Works offline, on your home screen</small>
-          </span>
-          <span aria-hidden="true" class="install-go"><span class="ms">download</span></span>
-          <span class="install-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-        </button>
-        <p id="install-help-home" hidden></p>
-      </div>
-      <button class="flex-card ripple" id="flex-card"></button>
+      <section id="catalog">
+        <div class="progress-card" id="progress-card"></div>
+        <div id="finder"></div>
+        <section id="mine"></section>
+        <button class="flex-card ripple" id="flex-card"></button>
       </section>
       <section id="album" hidden aria-labelledby="album-title">
         <h2 class="catalog-title" id="album-title" data-i18n="friendsAlbum">Album</h2>
         <div id="album-body"></div>
       </section>
-      <p class="footnote" hidden><span data-i18n="footnote">Stretch gently. Mild tension is good, pain is not.</span><br><button class="footnote-btn" id="btn-safety" data-i18n="safetyLink">How to stretch safely</button></p>
+      <p class="footnote"><span data-i18n="footnote">Stretch gently. Mild tension is good, pain is not.</span><br><button class="footnote-btn" id="btn-safety" data-i18n="safetyLink">How to stretch safely</button></p>
       </div>
       <nav class="tabs" aria-label="Main menu" data-i18n-aria="mainMenu">
-        <button class="pal" data-panel="today" aria-current="page"><span class="tab-art" aria-hidden="true"></span><span>Fibbies</span></button>
-        <button data-panel="catalog"><span class="tab-art" aria-hidden="true"></span><span data-i18n="navWorkouts">Workouts</span></button>
+        <button class="pal" data-panel="today" aria-current="page"><span class="tab-art" aria-hidden="true"></span><span data-i18n="navWorkouts">Workouts</span></button>
         <button data-panel="album" id="btn-album"><span class="tab-art" aria-hidden="true"></span><span data-i18n="friendsAlbum">Album</span></button>
         <button id="btn-settings" data-panel="settings" aria-controls="sheet-settings">
           <span class="tab-art" aria-hidden="true"><span class="settings-buddy"></span><svg class="settings-cog" viewBox="-20 -20 40 40">

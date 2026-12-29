@@ -93,7 +93,7 @@ async function run(browser) {
   assert.match(await page.innerText('#set-scale-note'), /longest/i);
   await click('#set-scale [data-v="1"]');
   await other.waitForSelector('#set-scale [data-v="1"][aria-checked=true]');
-  await click('[data-panel=catalog]');
+  await click('[data-panel=today]');
   await click('#flex-card');
   // Exactly one question at a time. Zero is a valid answer, and both sides are required.
   for (const id of ['toe', 'quad', 'squat', 'shoulder']) {

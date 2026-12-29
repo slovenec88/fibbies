@@ -78,7 +78,7 @@ Run `node scripts/startup-ui.cjs` for fresh visits and recovery after a damaged 
 | Area | Files |
 |---|---|
 | App shell, screens, settings | `index.html`, `styles.css`, `js/app.js` |
-| Home tabs, draggable friends, reward scenery, completed workout effects | `js/app.js`, `js/camp.js`, `js/trail.js`, `js/challenge.js` |
+| Home tabs, draggable friends and chest, reward scenery and chest effects | `js/app.js`, `js/camp.js`, `js/trail.js`, `js/challenge.js` |
 | Daily close-ups, workout backgrounds and palettes | `js/garden.js`, `js/landscape.js` |
 | Touch gestures, workout starts, flight and camera | `js/pull.js`, `js/launch.js`, `js/camera.js` |
 | Workouts tab, featured pick and search | `js/workouts.js` |

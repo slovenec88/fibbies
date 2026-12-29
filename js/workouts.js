@@ -1,18 +1,17 @@
-import { ROUTINES, FOCUS, routineSeconds } from './data.js';
+import { STRETCHES, ROUTINES, FOCUS, routineSeconds } from './data.js';
 import { breathingInfo, breathingThumb, startBreathing } from './breathing.js';
 import { shakingInfo, shakingThumb, startShaking } from './shaking.js';
-import { critterSVG, esc } from './critter.js';
-import { fibbie } from './fibbies.js';
+import { esc } from './critter.js';
 import { Figure } from './figure.js';
 import { t } from './i18n.js';
 
 const goals = [
-  ['before', 'sprinty', '#ffdfb8', '#f08d53', '#633000', 'sun'],
-  ['strength', 'quaddy', '#f8edb4', '#d29a37', '#473400', 'peaks'],
-  ['after', 'hippy', '#bcefdc', '#4ab89a', '#054c42', 'leaves'],
-  ['quick', 'hammy', '#ffd6df', '#eb859a', '#712643', 'flowers'],
-  ['evening', 'snoozy', '#ddd5ff', '#9988e9', '#3a2a76', 'moon'],
-  ['breath', 'zenny', '#cbe6ff', '#679ce5', '#193d79', 'water'],
+  ['before', 'highKnees', '#ffdfb8', '#f08d53', '#633000', .49],
+  ['strength', 'airSquat', '#f8edb4', '#d29a37', '#473400', .47],
+  ['after', 'lunge', '#bcefdc', '#4ab89a', '#054c42', .43],
+  ['quick', 'sideBend', '#ffd6df', '#eb859a', '#712643', .42],
+  ['evening', 'seatedFold', '#ddd5ff', '#9988e9', '#3a2a76', .12],
+  ['breath', 'butterfly', '#cbe6ff', '#679ce5', '#193d79', .17],
 ];
 const areas = {
   back: 'lower-back-after back-relief strong-back upper-back back-builder posture-plus desk-reset',
@@ -25,31 +24,6 @@ const areas = {
   full: 'head-to-toe full-warmup full-cooldown full-body full-circuit full-endurance top5-strength',
 };
 const goalName = key => key === 'breath' ? t('mindfulnessTitle') : t('workouts')[key];
-const art = ([k, id, bg, c, ink, theme], index) => {
-  const sceneArt = {
-    sun: '<circle cx="32" cy="57" r="13" fill="#fff9cd"/><path class="drift" d="M7 67q0-6 7-5 5-12 15 0 7 0 7 5" fill="white"/>',
-    peaks:
-      '<path d="M0 94L38 44 72 94M32 87L61 53 89 87" opacity=".58"/><path fill="#fffcee" d="M25 61l13-17 13 19-9-5-5 6-4-7z"/><path class="drift" fill="white" d="M5 56q0-5 5-4 5-10 12 0 6 0 6 4"/>',
-    leaves:
-      '<path class="sway" d="M14 93Q-2 79 5 54Q26 57 24 92M22 93Q12 60 49 48Q48 81 22 93M24 96Q42 68 64 77Q53 96 24 96" opacity=".76"/>',
-    flowers:
-      '<g class="sway"><path d="M26 96L29 62M27 86Q6 83 11 72Q24 70 27 86M27 80Q33 67 44 70Q42 82 27 80" stroke="currentColor" stroke-width="2"/><path fill="#fff6ec" d="M29 56c3-14 17-5 8 3 15 1 5 16-5 6 2 17-15 10-8-1-15 6-13-11 0-5-8-10 5-16 5-3"/><circle fill="#ffb745" cx="29" cy="61" r="5"/></g>',
-    moon: '<path fill="#fff9cf" d="M34 42a15 15 0 1 0 14 22Q27 67 34 42"/><path class="glow" fill="white" d="M58 44l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM9 35l2 4 4 2-4 2-2 4-2-4-4-2 4-2z"/>',
-    water:
-      '<g class="bubbles" stroke="white" stroke-width="2" fill="#ffffff38"><circle cx="38" cy="51" r="8"/><circle cx="19" cy="65" r="5"/><circle cx="55" cy="66" r="3"/></g>',
-  }[theme];
-  return `<button class="place" data-goal="${k}" style="--delay:-${index * 0.8}s;--wash:${bg};--hill:${c};--ink:${ink}">
-    <b>${esc(goalName(k))}</b>
-    <svg class="land" aria-hidden="true" viewBox="0 0 160 110" preserveAspectRatio="xMidYMax meet">
-      ${sceneArt}
-      <path opacity=".34" d="M0 87Q30 69 70 80T160 62V110H0Z"/>
-      <path opacity=".58" d="M0 81Q24 100 90 90T160 84V110H0Z"/>
-      <ellipse fill="#251130" opacity=".16" cx="118" cy="98" rx="26" ry="4"/>
-    </svg>
-    ${critterSVG(fibbie(id, 1))}
-  </button>`;
-};
-
 const sections = {
   run: 'runner-warmup race-day-primer',
   lift: 'upper-warmup gym-warmup',
@@ -99,6 +73,7 @@ export function createWorkouts({
   staticFig,
   animate,
   wakeFigures,
+  paused,
   revealChange,
 }) {
   const root = catalog.querySelector('#finder');
@@ -106,15 +81,10 @@ export function createWorkouts({
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const watch = new IntersectionObserver((entries) => {
     for (const entry of entries) {
-      if (entry.target.matches('.place')) {
-        entry.target.classList.toggle('visible', entry.isIntersecting);
-        continue;
-      }
       entry.target.inView = entry.isIntersecting;
       if (entry.isIntersecting) wakeFigures();
     }
   });
-  document.addEventListener('visibilitychange', () => root.classList.toggle('paused', document.hidden));
   let group = '',
     sub = '',
     limit = 0,
@@ -175,7 +145,8 @@ export function createWorkouts({
     return r.cat === 'strength' ? label('strength') : t('stretchingTitle');
   }
 
-  function card({ r, seconds }, wide = false) {
+  function card({ r, seconds }, mode) {
+    const wide = mode === 'pick';
     const breath = r.cat === 'breath';
     const b = document.createElement('button');
     b.className = 'routine-card ripple';
@@ -192,7 +163,7 @@ export function createWorkouts({
     } else {
       b.style.setProperty('--h', r.hue);
       b.dataset.open = r.id;
-      const caption = search ? label(category(r)) + ' · ' + movesText(r) : label(r.id);
+      const caption = mode === 'search' ? label(category(r)) + ' · ' + movesText(r) : label(r.id);
       b.innerHTML = `<span class="rc-thumb"></span><div><div class="rc-title">${esc(r.title)}</div><div class="rc-meta">${esc(caption)}</div></div>${durationBadge(seconds)}`;
       const thumb = b.querySelector('.rc-thumb');
       if (wide && !reduced.matches) {
@@ -203,7 +174,7 @@ export function createWorkouts({
         watch.observe(thumb);
         animate(figure, {
           offset: 1.6,
-          paused: () => !thumb.inView || catalog.hidden || reduced.matches || document.hidden,
+          paused: () => !thumb.inView || catalog.hidden || paused() || reduced.matches || document.hidden,
         });
       } else thumb.append(staticFig(heroStretch(r), 0.6));
     }
@@ -229,8 +200,8 @@ export function createWorkouts({
     const previous = find('.widePick');
     if (previous) {
       watch.unobserve(previous.querySelector('.rc-thumb'));
-      previous.replaceWith(card(pick, true));
-    } else find('.pickTitle').after(card(pick, true));
+      previous.replaceWith(card(pick, 'pick'));
+    } else find('.pickTitle').after(card(pick, 'pick'));
   }
 
   function renderList() {
@@ -243,7 +214,7 @@ export function createWorkouts({
       return;
     }
     if (search) {
-      box.replaceChildren(...rows.map((row) => card(row)));
+      box.replaceChildren(...rows.map((row) => card(row, 'search')));
       return;
     }
     if (group === 'all') {
@@ -292,6 +263,36 @@ export function createWorkouts({
     );
   }
 
+  function renderGoals(grid) {
+    const poses = goals.map(([key, pose, wash, hill, ink, start]) => {
+      const tile = document.createElement('button');
+      tile.className = 'place';
+      tile.dataset.goal = key;
+      tile.style.cssText = `--wash:${wash};--hill:${hill};--ink:${ink}`;
+      const figure = new Figure(STRETCHES[pose]);
+      figure.fit(10);
+      tile.innerHTML = `<b>${esc(goalName(key))}</b>`;
+      tile.append(figure.svg);
+      grid.append(tile);
+      const draw = phase => figure.animate((start + phase) * STRETCHES[pose].period);
+      draw(0);
+      return draw;
+    });
+    watch.observe(grid);
+    // One instructor completes a cycle, then the next takes over.
+    let previous = 0;
+    animate({
+      svg: grid,
+      animate(time) {
+        const turn = time / 3.5;
+        const index = Math.floor(turn) % poses.length;
+        if (previous !== index) poses[previous](0);
+        poses[index]((1 - Math.cos(Math.PI * (turn % 1))) / 2);
+        previous = index;
+      },
+    }, { paused: () => !grid.inView || reduced.matches || catalog.hidden || document.hidden || paused() });
+  }
+
   function render() {
     watch.disconnect();
     const home = !group && !search;
@@ -299,9 +300,11 @@ export function createWorkouts({
     catalog.dataset.home = home ? 'yes' : 'no';
     catalog.dataset.safety = 'yes';
     const backButton = home ? '' : icon('arrow_back', t('back'), 'back');
+    const action = home ? `<button class="seeAll" data-goal="all">${esc(label('all'))}</button>`
+      : icon('search', label('search'), 'search');
     const title = search
       ? `<input type="search" aria-label="${esc(label('search'))}" placeholder="${esc(label('search'))}">`
-      : `<h2>${esc(home ? t('navWorkouts') : label(group))}</h2>${icon('search', label('search'), 'search')}`;
+      : `<h2>${esc(home ? t('workoutPrompt') : label(group))}</h2>${action}`;
     root.innerHTML = `<div class="finderTop">${backButton}${title}</div>`;
     if (home) {
       const buttons = Object.keys(areas)
@@ -309,11 +312,10 @@ export function createWorkouts({
         .join('');
       root.insertAdjacentHTML(
         'beforeend',
-        `<div class="places">${goals.map(art).join('')}</div>
-       <h3>${esc(label('focus'))}</h3><div class="areas">${buttons}</div>
-       <button class="seeAll" data-goal="all">${esc(label('all'))} <span class="ms" aria-hidden="true">chevron_right</span></button>`,
+        `<div class="places"></div>
+        <h3>${esc(label('focus'))}</h3><div class="areas">${buttons}</div>`,
       );
-      root.querySelectorAll('.place').forEach((tile) => watch.observe(tile));
+      renderGoals(find('.places'));
     } else {
       root.insertAdjacentHTML(
         'beforeend',
@@ -335,7 +337,6 @@ export function createWorkouts({
     group = sub = term = '';
     limit = offset = 0;
     search = false;
-    render();
   }
   function back() {
     if (search) {
@@ -414,6 +415,7 @@ export function createWorkouts({
   });
   reduced.addEventListener('change', () => {
     if (group && !search) renderList();
+    wakeFigures();
   });
   function restore(goal, searching) {
     const valid = goal === 'all' || Object.hasOwn(areas, goal) || goals.some(([id]) => id === goal);
@@ -424,5 +426,11 @@ export function createWorkouts({
     search = searching;
     render();
   }
-  return { render, reset, back, restore, get group() { return group; }, get searching() { return search; } };
+  const savedCard = r => card({ r, seconds: routineSeconds(r, settings.scale) });
+  return {
+    render, reset, back, restore, savedCard,
+    get landingScroll() { return landingScroll; },
+    get group() { return group; },
+    get searching() { return search; },
+  };
 }

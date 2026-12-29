@@ -50,7 +50,7 @@ async function interruptions(page) {
   await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
 }
 
-async function shortcuts(page) {
+async function goalLaunches(page) {
   for (let i = 0; i < 4; i++) {
     await page.emulateMedia({ reducedMotion: i === 1 ? 'reduce' : 'no-preference' });
     await page.evaluate(broken => {
@@ -67,13 +67,16 @@ async function shortcuts(page) {
         return animate.apply(this, args);
       };
     }, i === 2);
-    const card = page.locator('.mission').nth(i);
+    const goal = ['before', 'strength', 'after', 'evening'][i];
+    await page.click('[data-goal="' + goal + '"]');
+    const card = page.locator('.widePick');
     const id = await card.getAttribute('data-open');
-    const duration = await card.locator('small').innerText();
+    const minutes = parseInt(await card.locator('.rc-dur').innerText(), 10);
     await card.click();
     await page.waitForSelector('#dt-start');
     assert.ok(page.url().endsWith('#/r/' + id));
-    assert.equal(await page.innerText('#dt-time'), duration);
+    const [min, sec] = (await page.innerText('#dt-time')).split(':').map(Number);
+    assert.equal(Math.round(min + sec / 60), minutes);
     const title = id.startsWith('top5-')
       ? ['Ogrevanje pred vadbo', 'Vaje za moč', 'Raztezanje po vadbi', 'Večerna sprostitev'][i]
       : await page.innerText('.detail-hero h1');
@@ -90,7 +93,7 @@ async function shortcuts(page) {
     if (i !== 1) assert.ok(await page.evaluate(() => window.launchOffset < 40 && window.iconHeight > 0));
     await page.waitForSelector('.launch-flight, #zoom, #view-detail[inert]', { state: 'detached' });
     await page.goto('http://localhost/?test=' + i);
-    await page.waitForSelector('.mission');
+    await page.waitForSelector('.places');
   }
 }
 
@@ -151,8 +154,7 @@ async function run(browser) {
     await click('#prize');
     assert.equal(await page.getAttribute('.trail-note', 'data-place'), habitat);
     await click('#sheet-home .sheet-done');
-    await click('[data-panel=catalog]');
-    assert.equal(await page.locator('#progress-card + #mine').count(), 1);
+    assert.ok(await page.isVisible('#mine'));
     const titles = { sl: 'Umirjanje', de: 'Achtsamkeit', en: 'Mindfulness', es: 'Atención plena',
       fr: 'Pleine conscience', it: 'Mindfulness', pt: 'Atenção plena' };
     assert.equal(await page.innerText('[data-goal=breath] b'), titles[locale]);
@@ -161,8 +163,7 @@ async function run(browser) {
     const before = await progress();
     if (locale === 'sl') {
       await click('[data-panel=today]');
-      await shortcuts(page);
-      await click('[data-panel=catalog]');
+      await goalLaunches(page);
       await click('[data-goal=breath]');
       await interruptions(page);
       // Reusing the dialog before its queued close event used to leave a blank modal.
@@ -364,13 +365,15 @@ async function run(browser) {
         await click('.br-skip');
         await page.waitForSelector('#view-done.active');
         assert.deepEqual(await progress(), replayed);
-        // Repeat directly from recent workouts without inheriting the last ending.
+        // A recent workout opens its preview without inheriting the last ending.
         await click('#rw-skip');
         await click('#rw-home');
-        await click('[data-panel=today]');
+        await page.waitForSelector('#view-home.active .meadow');
         assert.equal(await page.getAttribute('.meadow', 'data-place'), replayHabitat);
-        await click('#mine [data-play="' + id + '"]');
-        await page.waitForSelector('#pl-next');
+        await click('#mine [data-open="' + id + '"]');
+        assert.ok(!(await page.isChecked('#zen-check')));
+        await click('#dt-start');
+        await page.waitForSelector('#player:not([inert]) #pl-next');
         assert.ok(page.url().endsWith('#/play/' + id));
         assert.equal(await page.evaluate(() => window.flights), 2);
         assert.equal(await page.innerText('#pl-routine'), 'Večerna sprostitev');
@@ -378,7 +381,7 @@ async function run(browser) {
         await page.waitForSelector('#breathe[open][data-state=done]');
         assert.equal(await page.innerText('#br-heading'), 'Večerna sprostitev');
         await click('.br-go');
-        await page.waitForSelector('#view-home.active');
+        await page.waitForSelector('#view-detail.active');
         await page.waitForTimeout(900);
         assert.equal(await page.locator('#snackbar.show, #view-done.active').count(), 0);
         assert.equal(JSON.parse((await progress())[0]).length, 3);

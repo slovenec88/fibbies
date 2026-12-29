@@ -30,7 +30,6 @@ const assert = require('node:assert/strict');
     const shot = async name => {
       if (process.env.SHOTS) await page.screenshot({path: path.join(process.env.SHOTS, name + '.png')});
     };
-    await click('[data-panel=catalog]');
     await click('[data-goal=breath]');
     for (const [id, steady, slower] of [['hum', 10, 12], ['slow', 6, 10], ['long', 10, 15], ['box', 16, 24]]) {
       await click('[data-breath=' + id + ']');
@@ -93,7 +92,7 @@ const assert = require('node:assert/strict');
     if (!process.env.FILE) {
       await page.reload();
       await page.route('**/petalbox6.mp3', route => route.abort());
-      await click('[data-panel=catalog]');
+      await click('[data-panel=today]');
       await click('[data-goal=breath]');
       await click('[data-breath=box]');
       await click('.br-go');

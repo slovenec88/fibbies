@@ -168,7 +168,6 @@ async function breathing(browser, locale, mode) {
     });
     await page.waitForSelector('#breathe[open][data-end]');
   } else {
-    await page.click('[data-panel=catalog]');
     await page.click('[data-goal=breath]');
     await page.click('[data-breath="' + mode + '"]');
     await page.click('.br-go');

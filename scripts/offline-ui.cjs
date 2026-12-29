@@ -45,7 +45,6 @@ async function run(browser) {
   await page.context().route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
   await page.addInitScript(() => localStorage.setItem('fibbies.safety-seen', '1'));
   await page.goto(origin);
-  await page.click('[data-panel=catalog]');
   await page.click('[data-goal=breath]');
   await page.evaluate(() => Promise.all(['unrelated-cache', 'fibbies-v1'].map(key => caches.open(key))));
   await page.click('[data-breath=slow]');
@@ -97,7 +96,7 @@ async function run(browser) {
     if (r.ok() && r.fromServiceWorker()) served.add(new URL(r.url()).pathname);
   });
   await page.reload();
-  await page.click('[data-panel=catalog]');
+  await page.click('[data-panel=today]');
   await page.click('[data-goal=breath]');
   await page.waitForSelector('[data-breath=slow]');
   const decoded = await page.evaluate(async () => {
@@ -123,7 +122,8 @@ async function run(browser) {
   await page.waitForFunction(() => window.tones.length > 0);
   await page.click('.br-x');
   await page.click('[data-panel=today]');
-  await page.locator('.mission').first().click();
+  await page.click('[data-goal=before]');
+  await page.click('.widePick');
   await page.waitForSelector('#dt-start .launch-buddy');
   await page.press('#dt-start', 'Enter');
   await page.waitForSelector('#view-player.active .world.wide[data-region=cave] .vista img');

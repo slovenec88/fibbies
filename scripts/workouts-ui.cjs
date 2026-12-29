@@ -27,7 +27,7 @@ async function run(browser, locale) {
     localStorage.setItem('limber.settings', '{"voice":false}');
   });
   const click = (s) => page.locator(s).click();
-  const button = '[data-panel=catalog]';
+  const button = '[data-panel=today]';
   const back = '[data-act=back]';
   const ids = () =>
     page.locator('#hits .routine-card').evaluateAll((bs) => bs.map((b) => b.dataset.open || b.dataset.breath));
@@ -43,10 +43,20 @@ async function run(browser, locale) {
     assert.deepEqual(bad, [], locale + ' ' + label + ' overflow ' + bad);
   };
   await page.goto('http://localhost/');
-  await click(button);
+  await page.waitForSelector('.place .fig');
+  assert.equal(await page.locator('.finderTop [data-goal=all]').count(), 1);
+  assert.equal(await page.locator('#install-app, .mission, .places .critter').count(), 0);
   await page.evaluate(() => document.fonts.ready);
-  assert.equal(await page.locator('.places .critter').count(), 6);
+  assert.equal(await page.locator('.places .fig').count(), 6);
   assert.equal(await page.locator('.areas button').count(), 8);
+  const checkTiles = async () => {
+    assert.ok(await page.locator('.place').evaluateAll(tiles => tiles.every(tile => {
+      const title = tile.querySelector('b').getBoundingClientRect();
+      const pose = tile.querySelector('.fig').getBoundingClientRect();
+      return pose.height > 0 && title.bottom <= pose.top + 1;
+    })), locale + ' tile titles must stay above the instructors');
+  };
+  await checkTiles();
   await fits('home');
   await shot('home');
   const checkAccent = async () => {
@@ -63,31 +73,22 @@ async function run(browser, locale) {
   const size = page.viewportSize();
   await page.setViewportSize({ width: 720, height: 940 });
   await shot('wide');
+  await checkTiles();
   await fits('wide');
   assert.equal(
     await page.locator('.places').evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length),
     3,
   );
-  assert.ok(
-    await page.locator('.place').evaluateAll((tiles) =>
-      tiles.every((tile) => {
-        const m = tile.querySelector('.land').getScreenCTM();
-        const moving = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-        return (
-          Math.abs(m.a - m.d) < 0.001 &&
-          ['.land', '.critter'].every(
-            (selector) =>
-              tile
-                .querySelector(selector)
-                .getAnimations({ subtree: true })
-                .some((a) => a.playState === 'running') === moving,
-          )
-        );
-      }),
-    ),
-  );
+  const poses = () => page.locator('.place .fig').evaluateAll(nodes => nodes.map(n => n.innerHTML));
+  const idle = await poses();
+  await page.waitForTimeout(260);
+  const later = await poses();
+  assert.equal(idle.filter((pose, i) => pose !== later[i]).length, locale === 'en' ? 1 : 0);
+  assert.ok(await page.locator('.place .fig').evaluateAll(nodes =>
+    nodes.every(node => Math.abs(node.getScreenCTM().a - node.getScreenCTM().d) < .001)));
   await click('[data-goal=after]');
   await shot('after');
+  assert.ok(await page.isVisible('#btn-safety'));
   const align = async () => {
     const edges = await page
       .locator('#hits :is(.pickTitle strong,h3,.intro b,.rc-title)')

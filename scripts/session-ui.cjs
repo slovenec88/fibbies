@@ -150,7 +150,9 @@ async function run(browser) {
         await page.waitForSelector('#snackbar.show');
         assert.equal(await stored('limber.levels-v2'), 1);
       }
-      assert.equal(await page.getAttribute('.mission[data-cat=before]', 'data-rank'), '0');
+      await click('#prize');
+      assert.equal(await page.locator('.bonus-groups li.done').count(), 0);
+      await click('#sheet-home .sheet-done');
       await page.evaluate(() => { location.hash = '#/r/runner-warmup'; });
       await launch();
       assert.equal(await page.isVisible('#snackbar.show'), false);

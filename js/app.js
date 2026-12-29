@@ -1,11 +1,11 @@
 import { arrangeFriends } from './camp.js';
 import { habitatNote } from './trail.js';
-import { addCard, resetCards, drawCards, celebrateCard, lightChests } from './challenge.js';
+import { drawChests, lightChests } from './challenge.js';
 import { STRETCHES, CATEGORIES, ROUTINES, routineSeconds, buildTimeline, sideLabel, holdSecs, routineScale } from './data.js';
 import { setLandscape } from './landscape.js';
 import { macro } from './garden.js';
 import { closeCamera, afterCamera } from './camera.js';
-import { launchControl, launchQuick, cancelFlight } from './launch.js';
+import { launchControl, cancelFlight } from './launch.js';
 import { createWorkouts } from './workouts.js';
 import { guidancePicker, openBreathing, breathCues, canWindDown, windDownSeconds } from './breathing.js';
 import { Figure } from './figure.js';
@@ -145,7 +145,7 @@ function frame(ts) {
   lastFrame = ts;
   framePending = false;
   if (!settingsView.hidden) return;
-  let running = currentView === 'home' && !quietReturn && drawCards(ts);
+  let running = currentView === 'home' && !quietReturn && drawChests(ts);
   for (const a of animated) {
     if (!a.fig.svg.isConnected) { animated.delete(a); continue; }
     if (a.paused?.() || a.fig.svg.closest('.view:not(.active)')) continue;
@@ -272,7 +272,7 @@ function show(name) {
 // ---------- Home ----------
 let homeDay = null; // the day the home screen was drawn for
 let dayTimer;
-// Refresh the daily habitat, bonus and picks after 2 AM. Chest progress carries forward.
+// Refresh the daily habitat and bonus after 2 AM. Chest progress carries forward.
 function refreshIfNewDay() {
   if (currentView === 'detail') {
     // Keep the selected length, wind-down and any gesture in progress.
@@ -341,19 +341,16 @@ const groupName = cat => cat === 'before' ? t('warmupLabel') : catOf(cat).label;
 
 const catalog = $('#catalog');
 const workouts = createWorkouts({
-  catalog, homeScroll, navigationChanged: syncHomeHistory, settings, saveSetting, beginQuietReturn, currentHabitat, durationBadge, movesText, heroStretch, staticFig,
-  animate, wakeFigures, revealChange,
+  catalog, homeScroll, navigationChanged() { hidePalNote(); syncHomeHistory(); },
+  settings, saveSetting, beginQuietReturn, currentHabitat, durationBadge, movesText, heroStretch, staticFig,
+  animate, wakeFigures, revealChange, paused: () => quietReturn || document.querySelector('dialog[open]'),
 });
 const albumPage = $('#album');
 const tabs = [...document.querySelectorAll('[data-panel]')];
 const position = {};
 setupPal();
-const tabFigure = new Figure(STRETCHES.jumpingJacks);
-tabFigure.draw(.85,Math.PI*.75); tabFigure.fit();
-$('[data-panel=catalog] .tab-art').append(tabFigure.svg);
 $('[data-panel=album] .tab-art').innerHTML = ['hippy','zenny'].map(sp =>
   `<span class="album-buddy" data-species="${sp}">${critterSVG(fibbie(sp))}</span>`).join('');
-let jumpFrame;
 function animateTab(tab) {
   if (reducedMotion.matches) return;
   const art = $('.tab-art', tab);
@@ -363,16 +360,6 @@ function animateTab(tab) {
   };
   if(tab.dataset.panel==='today'){
     move($('.nav-pal',art), ['none','scale(1.16,.78)','translateY(-8px) rotate(9deg) scale(.93,1.08)','translateY(-6px) rotate(-8deg)','scale(1.09,.92)','none']);
-  } else if(tab.dataset.panel==='catalog'){
-    cancelAnimationFrame(jumpFrame);
-    const jump=move(tabFigure.svg,['none','translateY(1px)','translateY(-4px)','translateY(1px)','none'],670);
-    function drawJump(){
-      const progress=Math.min(1,jump.currentTime/670);
-      const phase=.75*Math.PI + progress*2*Math.PI;
-      tabFigure.draw((1-Math.cos(phase))/2,phase);
-      if(progress<1&&jump.playState!=='idle')jumpFrame=requestAnimationFrame(drawJump);
-    }
-    jumpFrame=requestAnimationFrame(drawJump);
   } else if (tab.dataset.panel === 'settings') {
     tab.classList.remove('nudging');
     void tab.offsetWidth;
@@ -393,7 +380,6 @@ function animateTab(tab) {
 }
 function showTab(next) {
   hidePalNote();
-  if (next === 'catalog' && !catalog.hidden && settingsView.hidden && currentView === 'home') workouts.reset();
   const active=$('[data-panel][aria-current]');
   const fromSettings = active === settingsButton;
   const toSettings = next === 'settings';
@@ -414,14 +400,12 @@ function showTab(next) {
       prepareSettings();
     } else $('.settings-content', settingsView).scrollTop = 0;
   }
-  catalog.hidden = $('.footnote').hidden = next !== 'catalog';
+  catalog.hidden = $('.footnote').hidden = next !== 'today';
   albumPage.hidden = next !== 'album';
-  $('#mine').hidden = $('#progress-card').hidden = next !== 'today';
   if (!albumPage.hidden) {
     if (pendingCatch) albumFilter = pendingCatch.classic ? 'original' : 'wild';
     renderAlbum();
   } else $('#album-body').replaceChildren();
-  if (next === 'today') celebrateBonus(new Set(todayOrder()));
   for(const tab of tabs){
     if(tab.dataset.panel===next)tab.setAttribute('aria-current','page');
     else tab.removeAttribute('aria-current');
@@ -443,6 +427,13 @@ let palTaps = 0;
 for (const tab of tabs) tab.onclick = () => {
   if (tab.dataset.panel !== 'today' || !tab.hasAttribute('aria-current')) {
     showTab(tab.dataset.panel);
+    return;
+  }
+  if (workouts.group || workouts.searching) {
+    workouts.reset();
+    workouts.render();
+    homeScroll.scrollTop = 0;
+    syncHomeHistory();
     return;
   }
   refreshIfNewDay();
@@ -472,40 +463,26 @@ const sceneryVisibility = new IntersectionObserver(entries => {
   for (const entry of entries) entry.target.classList.toggle('offscreen', !entry.isIntersecting);
 });
 function renderProgress(p) {
-  const lp = levelProgress(p.xp),
-    order = todayOrder(),
-    n = order.length;
+  const lp = levelProgress(p.xp);
   const st = streak();
   const place = dailyHabitat(homeDay);
 
-  // A full pass through each category, keyed to the same day as rewards.
-  const day = Date.parse(homeDay + 'T00:00:00Z') / 86400000;
-  const options = QUESTS.map(({ cat }, index) => {
-    const pool = ROUTINES.filter(r => r.cat === cat);
-    const r = pool[((day + index * 3) % pool.length + pool.length) % pool.length];
-    const time = fmtTime(routineSeconds(r, settings.scale));
-    const rank = order.indexOf(cat) + 1;
-    const label = groupName(cat);
-    const aria = `${label}, ${r.title}, ${time}`;
-    return { id: r.id, cat, rank, time, aria, label };
-  });
+  const chest = chestSVG(p.chestTrail.length % TIERS.length).replaceAll('chest-glow-g', 'homeGlow');
   const previous = $('.meadow .world');
   if (previous) sceneryVisibility.unobserve(previous);
   $('#progress-card').innerHTML = `
     <div class="meadow" data-place="${place}">
       ${macro(place, 'meadow')}
-      <div class="home-head">
-        <button id="stats" aria-haspopup="dialog" aria-label="${st} ${t('statStreak',{n:st})} · ${t('level',{n:lp.level})}"><span class="ms filled" aria-hidden="true">local_fire_department</span>${st}<span class="lvtag">${t('level',{n:lp.level})}</span></button>
+      <button id="stats" aria-haspopup="dialog" aria-label="${st} ${t('statStreak',{n:st})} · ${t('level',{n:lp.level})}">
+        <span class="ms filled" aria-hidden="true">local_fire_department</span>${st}<span class="lvtag">${t('level',{n:lp.level})}</span>
+      </button>
+      <div class="camp">${team(p)}
+        <button id="prize" aria-haspopup="dialog" aria-label="${esc(t('todayChests'))}"><span class="treasure">${chest}</span></button>
       </div>
-      <div class="camp">${team(p)}</div>
-    </div>
-    <div class="home-title"><h2>${t('quickStartTitle')}</h2><button class="home-link" id="prize" aria-haspopup="dialog">${t('todayChests')}</button></div>
-    <div class="quick-starts" id="quick-starts"></div>`;
+    </div>`;
   sceneryVisibility.observe($('.meadow .world'));
   arrangeFriends($('.camp'));
   $('.camp .wild')?.addEventListener('click',()=>showTab('album'));
-  resetCards(wakeFigures);
-  renderQuickStarts(options);
   $('#prize').onclick = () => {
     refreshIfNewDay();
     const day = dayKey();
@@ -533,8 +510,9 @@ function renderProgress(p) {
       <ul class="bonus-groups">${groups}</ul>
       ${habitatNote(dailyHabitat(day), p.escaped)}`);
     lightChests(homeSheet);
+    wakeFigures();
   };
-  palContext(n, lp);
+  palContext(todayOrder().length, lp);
   $('#stats').onclick = () => {
     refreshIfNewDay();
     const bonus = `${t('todayBonus')} ×${fmtX(dailyBonus(todaysCats(log, dayKey())))}`;
@@ -547,27 +525,6 @@ function renderProgress(p) {
     <p>${xpLabel(lp)}</p><p>${bonus}</p>`,
     );
   };
-}
-
-function renderQuickStarts(options) {
-  const box = $('#quick-starts');
-  options.forEach(({ cat, id, label, time, rank, aria }, i) => {
-    const b = document.createElement('button');
-    b.className = 'mission qs c' + i;
-    b.dataset.cat = cat;
-    b.dataset.rank = rank;
-    b.dataset.open = id;
-    b.setAttribute('aria-label', aria);
-    b.innerHTML = `<span class="mission-title">${esc(label)}</span>
-      <small>${time}</small>
-      <span class="quick-play ms filled" aria-hidden="true">play_arrow</span>
-      <span class="quick-fig" aria-hidden="true"></span>
-      `;
-    $('.quick-fig', b).appendChild(staticFig(heroStretch(routineById(id)), 0.57));
-    box.appendChild(b);
-    if (rank) addCard(b, i, rank);
-  });
-  celebrateBonus(new Set(todayOrder()));
 }
 
 const readPins = () => {
@@ -585,13 +542,10 @@ function favoriteButton(r, pins, detail = false) {
   const pinned = pins.has(r.id);
   return `<button ${detail ? 'id="pin-detail"' : ''} class="heart" data-fav="${r.id}" aria-pressed="${pinned}" aria-label="${esc(t('favorites') + ' · ' + r.title)}"><span aria-hidden="true" class="ms ${pinned ? 'filled' : ''}">favorite</span></button>`;
 }
-function mineRow(r, pins, { date = '', action = 'favorite', recordedSecs = null } = {}) {
-  const control = action === 'play' ? `<button class="repeat" data-play="${r.id}" aria-label="${esc(t('start'))} · ${esc(r.title)}"><span class="ms filled" aria-hidden="true">play_arrow</span></button>` : action === 'repeat'
-    ? `<button class="repeat" data-play="${r.id}"><span class="ms" aria-hidden="true">replay</span>${t('again')}</button>`
-    : favoriteButton(r, pins);
+function mineRow(r, pins, { date = '', recordedSecs = null } = {}) {
   return `<div class="mine-row" data-hue style="--h:${r.hue}">
     <button class="mine-link" data-open="${r.id}"><span class="mine-fig" aria-hidden="true">${staticFig(heroStretch(r), 0.58).outerHTML}</span>
-    <span><b>${esc(r.title)}</b><small>${esc(date || catOf(r.cat).label)} · ${fmtTime(recordedSecs ?? routineSeconds(r, settings.scale))}</small></span></button>${control}</div>`;
+    <span><b>${esc(r.title)}</b><small>${esc(date || catOf(r.cat).label)} · ${fmtTime(recordedSecs ?? routineSeconds(r, settings.scale))}</small></span></button>${favoriteButton(r, pins)}</div>`;
 }
 function renderMine() {
   const pins = readPins();
@@ -599,13 +553,15 @@ function renderMine() {
     .slice()
     .reverse()
     .find((h) => counts(h) && routineById(h.id));
-  const rows = [...pins]
-    .filter((id) => id !== recent?.id)
-    .map((id) => mineRow(routineById(id), pins, { action: 'play' }));
-  $('#mine').innerHTML = `<div class="home-title"><h2>${t('myWorkouts')}</h2>
-    ${recent ? `<button id="past" class="home-link">${t('historyTitle')}</button>` : ''}</div>
-    ${recent ? mineRow(routineById(recent.id), pins, { date: fmtDay(recent.day), action: 'repeat' }) : ''}${rows.join('')}
-    <button id="pickFav" class="home-link">${t('favorites')}</button>`;
+  const saved = [...pins].filter(id => id !== recent?.id);
+  $('#mine').innerHTML = `
+    ${recent ? `<div class="home-title"><h2>${t('lastWorkout')}</h2><button id="past" class="home-link" aria-haspopup="dialog">${t('historyTitle')}</button></div>
+      <div class="routine-list last-list"></div>` : ''}
+    <div class="home-title"><h2>${t('savedTitle')}</h2>
+      <button id="pickFav" class="home-link" aria-haspopup="dialog">${t(pins.size ? 'editSaved' : 'addSaved')}</button></div>
+    <div class="routine-list pins-list"></div>`;
+  if (recent) $('.last-list').append(workouts.savedCard(routineById(recent.id)));
+  for (const id of saved) $('.pins-list').append(workouts.savedCard(routineById(id)));
   $('#pickFav').onclick = () => showHomeSheet(t('favorites'),
     ROUTINES.map((r) => mineRow(r, pins)).join(''));
   if ($('#past')) $('#past').onclick = () => {
@@ -625,18 +581,10 @@ function renderMine() {
 let xFmt = null;
 const fmtX = (x) => (xFmt ||= new Intl.NumberFormat(numLocale(), { maximumFractionDigits: 2 })).format(x);
 onLangChange(() => { xFmt = null; });
-const BONUS_SEEN = 'fibbies.bonus-seen';
-/** Categories already celebrated today. */
-function bonusSeen() {
-  const v = readJSON(BONUS_SEEN, null);
-  return new Set(v && v.day === dayKey() && Array.isArray(v.cats) ? v.cats : []);
-}
-const freshCats = (done, seen) => [...done].filter((c) => !seen.has(c) && QUESTS.some((q) => q.cat === c));
 // Keep automatic home effects out of the return from a quiet session.
 
 function beginQuietReturn() {
   quietReturn = true;
-  clearTimeout(bonusTimer);
   $('#app').classList.add('quiet-return');
 }
 function endQuietReturn() {
@@ -649,23 +597,6 @@ function resumeInteraction() {
 }
 document.addEventListener('pointerdown', resumeInteraction, true);
 document.addEventListener('keydown', resumeInteraction, true);
-let bonusTimer = 0;
-function celebrateBonus(done) {
-  clearTimeout(bonusTimer); // the card was redrawn: only the latest one celebrates
-  const day = dayKey();
-  // Save the celebration for a visible workout picker.
-  bonusTimer = setTimeout(() => {
-    if (quietReturn || $('#breathe').open || currentView !== 'home' || $('#progress-card').hidden || day !== dayKey()) return;
-    if (document.hidden) { document.addEventListener('visibilitychange', () => celebrateBonus(todaysCats(log, dayKey())), { once: true }); return; }
-    const seen = bonusSeen();
-    const fresh = freshCats(done, seen);
-    if (!fresh.length) return;
-    writeJSON(BONUS_SEEN, { day, cats: [...done] });
-    for (const cat of fresh) celebrateCard(document.querySelector(`.mission[data-cat="${cat}"]`));
-    haptics.buzz(20);
-  }, 450);
-}
-
 // ---------- Fibbie sheet: details + merging ----------
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const fibSheet = $('#sheet-fib');
@@ -846,10 +777,8 @@ function renderFlexCard() {
   const sub = since == null ? t('flexFirst') : due ? t('flexDue') : t('flexNext', { n: WEEK_DAYS - since });
   $('#flex-card').classList.toggle('due', due);
   $('#flex-card').innerHTML = `
-    <span class="fx-icon"><span aria-hidden="true" class="ms filled">accessibility_new</span></span>
     <span class="fx-text"><b>${t('flexTitle')}</b><small>${esc(sub)}</small></span>
-    ${last ? `<span class="fx-score"><b>${scoreOf(last)}</b>${list.length > 1 ? flexChartSVG(list, { w: 96, h: 40, mini: true }) : ''}</span>` : ''}
-    <span aria-hidden="true" class="ms fx-go">chevron_right</span>`;
+    ${last ? `<span class="fx-score"><b>${scoreOf(last)}</b>${list.length > 1 ? flexChartSVG(list, { w: 96, h: 40, mini: true }) : ''}</span>` : ''}`;
   $('#flex-card').setAttribute('aria-label', `${t('flexTitle')}. ${sub} ${due ? t('flexStart') : t('flexView')}`);
 }
 function renderFlex() {
@@ -991,17 +920,8 @@ document.addEventListener('click', (e) => {
     renderMine();
     return;
   }
-  const pl = e.target.closest('[data-play]');
-  if (pl) {
-    startRoutine(pl.dataset.play, settings.scale, false, false, pl);
-    return;
-  }
   const o = e.target.closest('[data-open]');
   if (o) {
-    if (o.closest('#quick-starts') && homeDay !== dayKey()) {
-      renderHome();
-      return go('#/r/' + document.querySelector('#quick-starts [data-cat="' + o.dataset.cat + '"]').dataset.open);
-    }
     go(`#/r/${o.dataset.open}`);
   }
 });
@@ -1165,10 +1085,9 @@ let stageAnim = null;
 let nextFig = null;
 const RING = 2 * Math.PI * 52;
 
-function startRoutine(id, scale = settings.scale, repeat = false, windDown = false, shortcut = null) {
+function startRoutine(id, scale = settings.scale, repeat = false, windDown = false) {
   if (quietReturn) endQuietReturn();
   unlockAudio();
-  if (shortcut) launchQuick(shortcut);
   wakeLock.on();
   pendingStart = { id, scale, windDown };
   (repeat ? replace : go)(`#/play/${id}`);
@@ -1464,7 +1383,6 @@ function finish(s, at = Date.now()) {
   const cues = s.windDown && reward ? breathCues(settings) : undefined;
   if (s.quietFinish) {
     beginQuietReturn();
-    if (reward && day === dayKey()) writeJSON(BONUS_SEEN, { day, cats: [...todaysCats(log, day)] });
   } else voiceGuide.say(t('say.done'));
   lastResult = { routine: s.routine, scale: s.scale, windDown: s.windDown, secs, moves: moveCount(s.routine), reward, shown: false };
   wakeLock.off();
@@ -1529,9 +1447,7 @@ const langSheet = $('#lang-sheet');
 reducedMotion.addEventListener('change', () => {
   if(!reducedMotion.matches)return;
   settingsButton.classList.remove('nudging');
-  cancelAnimationFrame(jumpFrame);
   for(const effect of $('.tabs').getAnimations({subtree:true}))effect.cancel();
-  tabFigure.draw(.85,Math.PI*.75);
 });
 $('#set-lang').innerHTML = LANGS.map((l, i) => `<button class="m3-item ripple" style="--i:${i}" data-v="${l.id}" role="radio" lang="${l.id}"><span class="li-text"><b>${l.label}</b></span><span class="m3-radio" aria-hidden="true"></span></button>`).join('');
 $('#lang-open').onclick = () => {
@@ -1767,7 +1683,7 @@ function homePath() {
   const tab = panel === 'settings' ? previousTab : panel;
   const path = [];
   if (tab !== 'today') path.push(tab);
-  if (tab === 'catalog') {
+  if (tab === 'today') {
     if (workouts.group) path.push(workouts.group);
     if (workouts.searching) path.push('search');
   }
@@ -1798,18 +1714,26 @@ function restoreHomePath(path) {
   if (!path?.length) return;
   unwinding = true;
   try {
-    const [tab, group] = path;
-    if (tab === 'catalog') {
-      if (catalog.hidden) showTab(tab);
-      workouts.restore(group, path.includes('search'));
-    } else if (tab === 'album') showTab(tab);
+    const [tab] = path;
+    if (tab === 'album') showTab(tab);
+    else if (tab !== 'settings' && tab !== 'dialog') {
+      if (catalog.hidden) showTab('today');
+      workouts.restore(tab === 'catalog' ? path[1] : tab, path.includes('search'));
+    }
     if (path.includes('settings')) showTab('settings');
   } finally { unwinding = false; }
 }
 function homeBack() {
   if (settingsButton.hasAttribute('aria-current')) exitSettings();
   else if (!catalog.hidden && workouts.back()) return;
-  else if (!catalog.hidden || !albumPage.hidden) showTab('today');
+  else if (!albumPage.hidden) {
+    if (workouts.group || workouts.searching) {
+      position.today = workouts.landingScroll;
+      workouts.reset();
+      workouts.render();
+    }
+    showTab('today');
+  }
   else if (isNative) native.exit();
 }
 function dismissTop(open) {
@@ -1932,7 +1856,10 @@ function route() {
   } else {
     const banked = endSession();
     if (pendingReload && !banked && safeToReload()) { location.reload(); return; }
-    if (currentView === 'done') showTab('today');
+    if (currentView === 'done') {
+      workouts.reset();
+      showTab('today');
+    }
     renderHome();
     show('home');
     if (history.state?.home && !homePath().length) {
@@ -2037,7 +1964,7 @@ function showFirstVisitNote() {
   openSafety();
 }
 function welcomeHome() {
-  if (!quietReturn && !$('#breathe').open && currentView === 'home') palWelcome();
+  if (!quietReturn && currentView === 'home' && !workouts.group && !workouts.searching) palWelcome();
 }
 $('#dlg-safety-ok').onclick = () => {
   try { localStorage.setItem(SAFETY_KEY, '1'); } catch { /* private browsing */ }
@@ -2058,6 +1985,7 @@ const dialogWatch = new MutationObserver(ms => {
 });
 document.querySelectorAll('dialog').forEach((d) => {
   dialogWatch.observe(d, { attributes: true, attributeFilter: ['open'] });
+  d.addEventListener('close', wakeFigures);
   d.addEventListener('close', refreshIfNewDay);
   d.addEventListener('close', showLevelNotice);
 });

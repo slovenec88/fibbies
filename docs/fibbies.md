@@ -2,28 +2,28 @@
 
 Fibbies are tiny cartoon muscle fibers. Someone opening the app should be able to start moving quickly, play with a friend, or find a familiar routine. Give the workout the clearest path. Let collecting friends make the next visit inviting.
 
-The current app is the visual reference. The names **3F** and **B6 at 40%** identify earlier approved designs. The behavior below should be understandable without those mockups.
+The current app is the visual reference. The behavior below should be understandable without those mockups.
 
-## The four tabs
+## The three tabs
 
 | Tab | What belongs here | What to preserve |
 | --- | --- | --- |
-| **Fibbies** | A living landscape, four daily suggestions, then recent and favorite workouts | One vertical scroll. Keep the scene visible without a second logo, large XP counter, chest banner or habitat link. |
-| **Workouts** · **Vadbe** | Choose a goal or body area, search, or browse all workouts | Keep breathing here. Keep filters with the catalog. No row of minute filters above quick starts. |
+| **Workouts** · **Vaje** | Daily habitat, goals and body areas, last workout, favorites and flexibility check | One vertical scroll. Keep search and filters in results, installation in Settings. |
 | **Album** | All discovered families and their forms, filters and available pairs | A full tab with a detail sheet for one Fibbie. Keep one collection rather than duplicating it in a journal. |
 | **Settings** · **Nastavitve** | Voice, language, length, backups and app info | Keep the bottom bar visible. Changes save immediately. |
 
-Keep the bottom bar anchored through scrolling, browser toolbar changes, resizing and Back, including Firefox on Android. Respect the bottom safe area and restore each tab’s scroll position. Use the animated mascot, moving exercise figure and Hippy and Zenny together on the Album tab. Show both first forms without frames. On selection they lean toward each other, Zenny following a beat later, then settle. Keep their labels and selected state readable without motion.
+Keep the bottom bar anchored through scrolling, browser toolbar changes, resizing and Back, including Firefox on Android. Respect the bottom safe area and restore each tab’s scroll position. Use the animated mascot on Workouts and Hippy and Zenny together on Album. Show both first forms without frames. On selection they lean toward each other, Zenny following a beat later, then settle. Keep their labels and selected state readable without motion.
 
-- Android Back and browser Back follow the visible navigation one step at a time. Dismiss the top sheet, step back through a flexibility check, leave search before the selected category, then return to Workouts and Today. Preserve filters, answers and scroll position. Confirm before ending a workout. Return Home after a reward without reopening a finished session on Back.
-- Settings is the fourth tab. Jurček nudges the blue cog on selection. Show no back arrow or Done button in the tab. When opened from the workout preview or player, keep the full-screen layout with Done and system Back to return safely.
-- The first tab is **Fibbies** in every language. Its internal key is `today`. A tap from another tab returns to it. A tap while selected makes the mascot react and speak. Keep the bubble dismissible and prevent taps passing through it.
+- Android Back and browser Back follow the visible navigation one step at a time. Dismiss the top sheet, step back through a flexibility check, leave search before the selected category, then return to the goal tiles. Preserve filters, answers and scroll position. Confirm before ending a workout. Return Home after a reward without reopening a finished session on Back.
+- Settings is the third tab. Jurček nudges the blue cog on selection. Show no back arrow or Done button in the tab. When opened from the workout preview or player, keep the full-screen layout with Done and system Back to return safely.
+- The first tab is localized as **Workouts** in English and **Vaje** in Slovenian. Its internal key is `today`. A tap from another tab returns to it. A tap in a list returns to the goals. On the landing screen a tap makes the mascot react and speak. Keep the bubble dismissible and prevent taps passing through it.
 - Show up to four recent, distinct owned forms. Tap for details. Drag to a prepared spot and let the friends hop into place or swap. An interrupted drag restores the arrangement. Keep names in the detail sheet. When the collection is empty, the guest Fibbie still leads to the album.
-- **Hiter začetek** offers a two-by-two grid of warm-up, strength, cool-down and relaxation. Rotate suggestions daily within their group. Show the purpose, duration and figure. A tap opens the routine preview and launch interaction. The card reflects activity across its whole group.
-- **Moje vadbe** puts the latest qualifying routine first, then every favorite without duplicates. Four friends is a limit on the scene only. Keep the distinct play and repeat buttons for one-tap starts, plus access to history and favorite editing.
+- Show the next chest in the landscape with a gentle wiggle. Tap to open Rewards or drag to swap with a friend. Keep streak and level together in a small stats button. Daily activity changes the bonus in Rewards, never the intensity of home animations.
+- **Kaj imaš v mislih?** and **Vse vaje** share a wrapping row. Show six goal tiles in a stable order above **Kateri del telesa?**. Leave suggestions inside categories.
+- **Zadnja vadba** shows the last qualifying routine. **Priljubljene** shows every other favorite in saved order. Use the same preview rows with a right-hand figure and minute badge as the catalog. Keep access to history and favorite editing.
 - Use one blue palette (OKLCH hue 262) for **Umirjanje** cards. All workout catalog cards use the same rounded minute badge with `min` below the number. Keep exact times in previews and countdowns, including 1:04 for box breathing.
 - Workouts opens on six illustrated goals and eight body areas. Keep the flexibility check on that screen. A body area can include both stretches and strength exercises. Search covers the entire catalog in the current language, including standalone breathing. Closing search restores the previous filters and scroll position.
-- Keep the goal artwork proportional, with gentle scenery and Fibbie motion unless reduced motion is enabled. For goals and body areas, show a featured pick above the grouped list. In All workouts, go straight from filters to grouped rows. Omit the featured pick and shuffle button even when filtering down to one match. Match search, duration, filters and the next suggestion action to the featured workout’s category color. Align the pick title, section headings and row titles on one left edge. Animate the instructor alone in the movement preview. The illustrated goal tiles keep their Fibbies and breathing keeps its own artwork. Another pick cycles through the matches. Keep every workout, including the suggestion, in its usual group in stable order. For one match show just the pick. The entire pick and each row open previews. Keep only the title and description below the featured artwork. Time filters use the rounded minute badges. Returning from a preview keeps the pick. Tapping the active Workouts tab returns to the goals.
+- Use proportional instructor figures on solid goal tiles. Animate one at a time when visible, with static poses for reduced motion. For goals and body areas, show a featured pick above the grouped list. In All workouts, go straight from filters to grouped rows. Omit the featured pick and shuffle button even when filtering down to one match. Match search, duration, filters and the next suggestion action to the featured workout’s category color. Align the pick title, section headings and row titles on one left edge. Animate the instructor alone in the movement preview. Breathing keeps its own artwork. Another pick cycles through the matches. Keep every workout, including the suggestion, in its usual group in stable order. For one match show just the pick. The entire pick and each row open previews. Keep only the title and description below the featured artwork. Time filters use the rounded minute badges. Returning from a preview keeps the pick. Tapping the active Workouts tab returns to the goals.
 - Keep **Nagrade** easy to find. Explain the current chest cycle, next step, daily bonus, group counts and habitat odds there. Avoid repeating the workout buttons or calling the persistent trail “today’s chests”.
 
 ## A tiny world with two scales
@@ -32,7 +32,7 @@ Use the shared scenery in [garden.js](../js/garden.js). A droplet, leaf vein, pe
 
 | Context | Habitat source | Framing |
 | --- | --- | --- |
-| Fibbies tab and routine overview | Daily habitat, the home of all eligible Originals | Close-up, with Fibbies among natural details |
+| Workouts tab and routine overview | Daily habitat, the home of all eligible Originals | Close-up, with Fibbies among natural details |
 | Launch | Same habitat as the preview | Pull back through the same scenery layers to reveal the instructor |
 | Individual move, active workout and guided breathing | Current habitat at entry | Wide view with clear limb contrast and room for the timer |
 | Reward and optional closing breaths | Habitat captured when the workout began | Keep the session consistent across the day boundary |
@@ -46,13 +46,13 @@ The local day changes at **02:00**. Refresh the scenery in an open preview. Pres
 
 Use the routine’s primary color for the **Začni** button. Keep the play icon, label and exact duration visible. The animated mascot from the first tab peeks over the play icon. A tap on the button or mascot automatically plays the complete wind-up and launch. Empty space beside the mascot stays available for scrolling.
 
-Holding is optional. The mascot looks up to the right and winds up for a higher, wider jump. Play four ascending tones starting at 350 ms and ending near 900 ms. For a quick tap, play all four tones and launch at full strength. For a hold past the first tone, launch on release, with no repeating tones. Start the workout clock and first voice cue only once the instructor is revealed. Keep direct shortcuts immediate. Movement alone never triggers a tone. Enter and Space follow the same tap and hold behavior. Moving off the control, Escape, cancellation, lost capture, blur or backgrounding cancels the hold. Start exactly once, independently of audio, motion preferences or animation failures.
+Holding is optional. The mascot looks up to the right and winds up for a higher, wider jump. Play four ascending tones starting at 350 ms and ending near 900 ms. For a quick tap, play all four tones and launch at full strength. For a hold past the first tone, launch on release, with no repeating tones. Start the workout clock and first voice cue only once the instructor is revealed. Movement alone never triggers a tone. Enter and Space follow the same tap and hold behavior. Moving off the control, Escape, cancellation, lost capture, blur or backgrounding cancels the hold. Start exactly once, independently of audio, motion preferences or animation failures.
 
 ## What earns what
 
 Use [app.js](../js/app.js) for session eligibility and [rewards.js](../js/rewards.js) for the calculation. Keep history, copy, graphics and tests consistent.
 
-- **Chest trail.** A qualifying workout earns one chest, including repeats, short routines and workouts outside the four suggestions. At least half the planned session counts. Use actual unpaused time capped at the planned duration, before rounding. There is no five-minute minimum.
+- **Chest trail.** A qualifying workout earns one chest, including repeats, short routines and workouts outside the four bonus groups. At least half the planned session counts. Use actual unpaused time capped at the planned duration, before rounding. There is no five-minute minimum.
 - **Order.** Wooden → rare → epic → legendary → repeat. The trail survives overnight. More than 18 minutes of active time awards a legendary chest even below half completion. This replaces the regular chest and advances just one position. Exactly 18 minutes has no special upgrade.
 - **Daily fibers.** Each distinct qualifying group adds 25% for subsequent workouts, up to 2×. A repeat keeps the multiplier and still earns its chest. The group indicator follows the half-completion rule. Keep the daily multiplier separate from streak and consistency bonuses. Only the better of those last two applies. A day with several workouts still counts as one active day.
 - **Collection.** A chest opens after three lid pulls, or four for legendary. A friend can escape even though the chest opened. Show that friend in Rewards and bring it back on the next qualifying workout. Preserve discoveries, copy counts and catch history separately. Merging two identical forms consumes the pair, creates one next form and leaves earlier discoveries visible. A cancelled or failed merge must leave progress intact.
@@ -69,8 +69,6 @@ For motion references, look at [Settings in Voice](https://github.com/PaulWoitas
 | Moment | Desired motion |
 | --- | --- |
 | Ordinary interaction | Follow Settings. Use a press response, moving selection fill, changing icon or short local reveal. Aim for 150–240 ms, easing out. Keep the hit area, text and focus steady. |
-| Unfinished suggestion | Quiet background. No completion effect, even when the exercise is popular or recommended. |
-| First through fourth completed group | Build up in completion order. Preserve B6 with `BLOOM = 0.4` in [challenge.js](../js/challenge.js). Keep the glow behind the figure, with room for the title and time. |
 | Rewards sheet | Show opened and next states. Opened chests have more life. Build toward legendary, still quieter than the actual opening. |
 | Chest opening and merge | Reserve the strongest motion for the payoff. Reuse stretching fibers, bands, stars, hearts and light from the reward art. Avoid unrelated crystals, constant flashes or a large aura. |
 
@@ -101,7 +99,7 @@ The [full-body shaking review](somatic-practices.md) lives in Mindfulness. Use l
 1. **Repeat the same warm-up four times** from an empty trail. Expect four chests of increasing rarity, one lit group and a daily multiplier of 1.25×. Pick a different warm-up from the catalog and the same group stays lit.
 2. **Cross 02:00** with two trail steps earned. The next ordinary chest is epic. The new day starts with a fresh group bonus. A workout already running keeps its original habitat.
 3. **Visit a moon friend on a reef day.** Switch between discovered forms and merge a pair. The album stays in the moon forest. Returning to the dashboard still shows the reef.
-4. **Pin seven favorites** including the last workout. All seven remain reachable with the recent routine shown once. A suggestion opens the preview. The explicit play button starts directly.
+4. **Pin seven favorites** including the last workout. All seven remain reachable with the recent routine shown once. Tap a row to preview it. Drag the chest onto a friend and verify that the two swap without opening either sheet.
 5. **Interrupt a launch.** Cancel a hold by moving off the button, try a quick tap, then background the app during the zoom. Check for one paused workout, working controls and no leftover flight or invisible input blocker. Resume and listen for exactly one preparation cue.
 
 6. **Choose Hips.** Tight Hips appears first and in the full list of four across stretching and strength. Cycle through all four. Set the default length to Standard and the time filter to about five minutes. Tight Hips (5:14) still matches. Search for Core, then return to the filtered Hips list.

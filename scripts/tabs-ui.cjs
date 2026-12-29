@@ -36,7 +36,9 @@ async function run(browser) {
     assert.ok(result.samples.every(n => Math.abs(n) <= 1), JSON.stringify(result));
     assert.equal(result.rootScroll, 0, 'Only the list should scroll under the tab bar');
   };
-  await tab('catalog');
+  assert.deepEqual(await page.locator('.tabs [data-panel]').evaluateAll(tabs => tabs.map(b => b.dataset.panel)),
+    ['today', 'album', 'settings']);
+  assert.ok(await page.isVisible('#progress-card'));
   await page.click('[data-goal=strength]');
   await page.mouse.move(160, 360);
   await page.mouse.wheel(0, 410);
@@ -66,13 +68,13 @@ async function run(browser) {
     await page.locator('#set-voice').focus();
     assert.ok(await page.locator('#set-voice').evaluate(el =>
       el.getBoundingClientRect().top >= document.querySelector('.settings-head').getBoundingClientRect().bottom));
-    if (panel === 'today') await page.keyboard.press('Escape');
+    if (!motion) await page.keyboard.press('Escape');
     else await tab(panel);
     await page.waitForSelector('#sheet-settings', {state:'hidden'});
     assert.equal(await page.locator('.tabs [aria-current]').getAttribute('data-panel'), panel);
   };
   const saved = await top();
-  await closeSettings('catalog', true);
+  await closeSettings('today', true);
   assert.ok(Math.abs((await top()) - saved) < 2, 'Settings preserves workout scroll');
   const album = page.locator('#btn-album');
   const buddies = album.locator('.album-buddy');
@@ -94,9 +96,9 @@ async function run(browser) {
   assert.deepEqual(motion, [[[780, 0, 1]], [[780, 105, -1]]], 'both lean inward with a stagger');
   assert.equal(await album.getAttribute('aria-current'), 'page');
   await check();
-  await tab('catalog');
+  await tab('today');
   assert.ok(Math.abs((await top()) - saved) < 2, 'tab position restored');
-  await tab('catalog');
+  await tab('today');
   await check();
   assert.ok((await top()) >= 0);
   await page.click('[data-goal=strength]');
@@ -104,7 +106,7 @@ async function run(browser) {
   await routine.evaluate(el => el.scrollIntoView({ block: 'center' }));
   const beforeDetail = await top();
   assert.ok(beforeDetail < -80);
-  await closeSettings('catalog', true);
+  await closeSettings('today', true);
   await routine.click();
   await page.waitForSelector('#dt-start');
   assert.equal(await page.isVisible('.tabs'), false);
@@ -114,7 +116,7 @@ async function run(browser) {
   assert.ok(Math.abs((await top()) - beforeDetail) < 2, 'Back restores the selected routine');
   assert.equal(await settings.locator('.settings-cog').evaluate(el => el.getAnimations().length), 0,
     'Back from a workout must not replay the settings animation');
-  await closeSettings('catalog', true);
+  await closeSettings('today', true);
   const pal = page.locator('.tabs .pal');
   const note = page.locator('.pal-note.show');
   const waving = () => pal.evaluate(el => el.getAnimations({ subtree: true })
@@ -143,7 +145,7 @@ async function run(browser) {
   assert.ok(!(await page.locator('.tabs').ariaSnapshot()).includes(nextLine.slice(0, 10)));
   await closeSettings('album', true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await tab('catalog');
+  await tab('today');
   await album.tap();
   assert.equal(await album.getAttribute('aria-current'), 'page');
   assert.equal(await buddies.locator('svg').evaluateAll(nodes => nodes.flatMap(n => n.getAnimations()).length), 0);
@@ -152,6 +154,14 @@ async function run(browser) {
   await pal.click();
   assert.equal(await note.count(), 1);
   assert.equal(await waving(), false);
+  await page.click('[data-goal=all]');
+  assert.equal(await note.count(), 0, 'workout navigation dismisses the greeting');
+  await tab('today');
+  await page.focus('[data-goal=quick]');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await check();
+  assert.ok(await page.isVisible('[data-goal=quick]:focus'));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await closeSettings('today', false);
   assert.equal(await note.count(), 0);
   await page.emulateMedia({ reducedMotion: 'no-preference' });

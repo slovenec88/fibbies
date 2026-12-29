@@ -78,8 +78,12 @@ async function run(browser) {
   };
   const guest = page.locator('.camp .wild');
   assert.equal(await slots.count(), 0);
-  const start = await point(guest);
-  await drag(start, { x: 86, y: start.y });
+  const chest = page.locator('.camp #prize');
+  await drag(await point(chest), await point(guest));
+  assert.equal(await chest.getAttribute('data-slot'), '0');
+  await chest.tap();
+  await page.waitForSelector('#sheet-home .daily-chests');
+  await click('#sheet-home .sheet-done');
   assert.equal(await guest.getAttribute('data-slot'), '1');
   await guest.tap();
   await page.waitForSelector('#album');
@@ -125,13 +129,13 @@ async function run(browser) {
   assert.deepEqual(await keys('button.friends-tile'), ['g_8@1']);
   await filter('pairs');
   assert.deepEqual(await keys('button.friends-tile'), ['hippy@1']);
-  await click('[data-panel=catalog]');
+  await click('[data-panel=today]');
   await click('[data-goal=before]');
   await click('#btn-album');
   assert.deepEqual(await keys('button.friends-tile'), ['hippy@1']);
   assert.ok(await page.isVisible('#btn-album[aria-current=page]'));
   assert.equal(await page.locator('#catalog:visible, #progress-card:visible, dialog[open]').count(), 0);
-  await click('[data-panel=catalog]');
+  await click('[data-panel=today]');
   assert.ok(await page.isVisible('#hits [data-open="runner-warmup"]:not(.widePick)'));
   await click('#btn-album');
   await click('button.friends-tile');
@@ -181,6 +185,7 @@ async function run(browser) {
   await filter('all');
   assert.deepEqual(await keys('button.friends-tile'), ['hippy@2', 'g_8@1', 'quaddy@1']);
   await click('[data-panel=today]');
+  await click('[data-act=back]');
   assert.deepEqual(await keys('.camp [data-fib]'), ['hippy@2', 'g_8@1', 'quaddy@1']);
   await slots.first().tap();
   await page.waitForSelector('.fs-forms [data-fib="hippy@2"][aria-pressed=true]');
@@ -207,6 +212,14 @@ async function run(browser) {
     assert.equal(await octi.getAttribute('data-slot'), '1');
     await drag(b, a, true);
     assert.equal(await lumi.getAttribute('data-slot'), '0');
+    await drag(await point(chest), await point(octi));
+    assert.equal(await chest.getAttribute('data-slot'), '1');
+    assert.equal(await octi.getAttribute('data-slot'), '4');
+    await drag(await point(chest), await point(lumi), true);
+    assert.equal(await chest.getAttribute('data-slot'), '1');
+    await chest.tap();
+    await page.waitForSelector('#sheet-home .daily-chests');
+    await click('#sheet-home .sheet-done');
     await lumi.tap();
     await page.waitForSelector('#sheet-fib[open]');
     await habitat('reef');
@@ -253,10 +266,10 @@ async function run(browser) {
   await click('#fib-close');
 
   // A device clock reset to the Unix epoch starts on the previous workout day.
-  // Keep the quick starts available and advance album and meadow together at 02:00.
+  // Keep the goals available and advance album and meadow together at 02:00.
   await page.clock.setFixedTime(new Date(1970, 0, 1, 1, 59));
   await seed({});
-  assert.equal(await page.locator('#quick-starts [data-open]').count(), 4);
+  assert.equal(await page.locator('.places [data-goal]').count(), 6);
   await click('#btn-album');
   const tomorrow = await page.locator('.region').nth(1).getAttribute('data-region');
   await page.clock.setFixedTime(new Date(1970, 0, 1, 2, 1));
@@ -272,7 +285,7 @@ async function run(browser) {
     await seed({ escaped, fibs: [{ k, at: 1 }] });
     await click('#btn-album');
     await filter('pairs');
-    await click('[data-panel=catalog]');
+    await click('[data-panel=today]');
     await click('[data-goal=before]');
     await click('#hits [data-open="runner-warmup"]:not(.widePick)');
     await page.waitForSelector('#view-detail.active #dt-start');

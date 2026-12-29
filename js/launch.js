@@ -1,8 +1,7 @@
 import { palBody } from './pal.js';
-import { sprites, starOf } from './fx-engine.js';
 import { fx, unlockAudio } from './audio.js';
 import { quiet } from './pull.js';
-import { openCamera, LAUNCH_MS } from './camera.js';
+import { openCamera } from './camera.js';
 import { t } from './i18n.js';
 
 const launchPal = () => `<svg viewBox="0 14 120 102">
@@ -224,79 +223,4 @@ let flightLayer;
 export function cancelFlight() {
   flightLayer?.remove();
   flightLayer = null;
-}
-
-// Recent and favourite workouts launch directly from their play buttons.
-export function launchQuick(button) {
-  if (quiet() || document.hidden) return;
-  const b = button.getBoundingClientRect();
-  const width = Math.min(94, innerWidth * 0.25);
-  const left = Math.max(6, Math.min(innerWidth - width - 6, b.left + (b.width - width) / 2));
-  fly({ left, top: b.top + b.height / 2 - width * 0.42, width }, true);
-}
-
-// The workout starts on release. The pal and its trail share a single, short
-// flight over the transition and leave the middle of the pose clear.
-function fly(b, quick = false) {
-  cancelFlight();
-  const layer = (flightLayer = document.createElement('div'));
-  try {
-    animateFlight(layer, b, quick);
-  } catch {
-    // Missing canvas or animation support must never prevent starting a workout.
-    cancelFlight();
-  }
-}
-
-function animateFlight(layer, b, quick) {
-  layer.className = 'launch-flight';
-  layer.setAttribute('aria-hidden', 'true');
-  layer.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px`;
-  layer.innerHTML = launchPal();
-  const pal = layer.firstElementChild;
-  document.body.append(layer);
-  fx.boing();
-
-  const dx = quick
-    ? (b.left + b.width / 2 < innerWidth / 2 ? 1 : -1) * b.width * 0.55
-    : Math.min(innerWidth * 0.3, 144);
-  const dy = Math.max(0, b.top - Math.max(76, innerHeight * (quick ? 0.13 : 0.24)));
-  const position = (p) => `translate(${dx * Math.sin(p * 2.2)}px, ${-dy * (2 * p - p * p)}px)`;
-  const duration = quick ? 720 : LAUNCH_MS * 0.78;
-  const flight = pal.animate(
-    [
-      { transform: `scaleY(${quick ? 0.75 : b.height / (b.width * 0.85)})`, transformOrigin: '50% 0%' },
-      { transform: position(0.17) + ' rotate(9deg) scale(.73,1.15)', offset: 0.17 },
-      { transform: position(0.46) + ' rotate(-12deg) scale(.85)', offset: 0.46 },
-      { transform: position(0.76) + ' rotate(10deg) scale(.94)', opacity: 1, offset: 0.76 },
-      { transform: position(1) + ' rotate(18deg) scale(.28)', opacity: 0 },
-    ],
-    { duration, fill: 'both' },
-  );
-
-  const s = sprites();
-  const trail = [s.fibers[0], s.bands[3], starOf('#ffc44a'), s.fibers[1], s.bands[0], s.twinkle, s.hearts[0]];
-  for (let i = 0; i < 10; i++) {
-    const bit = document.createElement('canvas');
-    bit.width = bit.height = 64;
-    bit.getContext('2d').drawImage(trail[i % trail.length], 0, 0, 64, 64);
-    layer.append(bit);
-    const p = i / 13;
-    const spread = (i % 2 ? 1 : -1) * (22 + (i % 4) * 11);
-    bit.animate(
-      [
-        { transform: position(p) + ' scale(.15)', opacity: 0 },
-        {
-          transform: position(p) + ` translate(${spread * 0.6}px, 0) rotate(${spread}deg)`,
-          opacity: 0.94,
-          offset: 0.4,
-        },
-        { transform: position(p) + ` translate(${spread}px, 24px) rotate(${spread * 2}deg) scale(.35)`, opacity: 0 },
-      ],
-      { duration: duration * 0.41, delay: duration * 0.76 * p, fill: 'both' },
-    );
-  }
-  flight.onfinish = flight.oncancel = () => {
-    if (layer === flightLayer) cancelFlight();
-  };
 }
