@@ -73,9 +73,9 @@ async function run(browser) {
   await launch();
   for (const colorScheme of ['dark', 'light']) {
     await page.emulateMedia({ colorScheme });
-    assert.ok(await page.locator('#pl-upnext b').evaluate(el =>
-      getComputedStyle(el).color === getComputedStyle(el.closest('#pl-upnext')).color),
-      'The next move should use the habitat foreground in ' + colorScheme + ' mode');
+    assert.equal(await page.locator('#pl-upnext, .up-next').count(), 0);
+    assert.ok(await page.locator('#pl-time').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 36));
+    assert.ok(await page.locator('.player-controls').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
   }
   await page.waitForTimeout(1400);
   assert.equal(await page.isVisible('#snackbar.show'), false);
@@ -222,6 +222,18 @@ async function run(browser) {
   assert.ok(await page.isVisible('#player.paused'));
   await click('#dlg-keep');
   assert.ok(await page.isVisible('#player.paused'));
+  await page.setViewportSize({ width: 320, height: 701 });
+  await page.evaluate(() => localStorage.setItem('limber.settings', '{"lang":"es","voice":false}'));
+  await page.goto(origin + '/?compact#/r/top5-before');
+  await launch();
+  await click('#pl-play');
+  await page.waitForSelector('#player.paused');
+  assert.equal(await page.locator('#pl-upnext').count(), 0);
+  assert.ok(await page.evaluate(() => {
+    const rect = selector => document.querySelector(selector).getBoundingClientRect();
+    return rect('#pl-stage').bottom <= rect('.player-info').top &&
+      rect('#pl-preview').bottom <= innerHeight && rect('#pl-fig').height > 90;
+  }));
   assert.deepEqual(errors, []);
   console.log('Passed: level notice, Settings, Back, voice, background, half-completion and legendary threshold');
 }

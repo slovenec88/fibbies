@@ -179,8 +179,7 @@ async function run(browser) {
   await click('#pl-play');
   await click('#pl-next');
   assert.match(await page.innerText('#pl-badge'), /4:08/); // 4:16 minus the skipped preparation
-  assert.match(await page.innerText('#pl-upnext'), /right leg/i);
-  assert.doesNotMatch(await page.innerText('#pl-upnext'), /swing/i);
+  assert.match(await page.innerText('#pl-side'), /left leg/i);
   const pose = () => page.locator('#pl-fig path').first().getAttribute('d');
   const frozen = await pose();
   await click('#pl-preview');
@@ -199,6 +198,7 @@ async function run(browser) {
   await click('#pl-next');
   assert.equal(await page.isEnabled('#pl-preview'), true);
   assert.match(await page.innerText('#pl-badge'), /3:40/);
+  assert.match(await page.innerText('#pl-side'), /right leg/i);
   await click('#pl-prev');
   await click('#pl-sound');
   await other.click('#set-scale [data-v="1.25"]');

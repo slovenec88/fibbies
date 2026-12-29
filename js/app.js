@@ -508,7 +508,7 @@ function renderProgress(p) {
       <div class="daily-bonus"><strong>${t('todayBonus')}</strong><b>×${fmtX(dailyBonus(done))}</b></div>
       <p>${t(done.size === 4 ? 'fullBonus' : 'rewardRules')}</p>
       <ul class="bonus-groups">${groups}</ul>
-      ${habitatNote(dailyHabitat(day), p.escaped)}`);
+      ${habitatNote(dailyHabitat(day), p)}`);
     lightChests(homeSheet);
     wakeFigures();
   };
@@ -1082,7 +1082,6 @@ movePreview.addEventListener('close', () => {
 let session = null;
 let stageFig = null;
 let stageAnim = null;
-let nextFig = null;
 const RING = 2 * Math.PI * 52;
 
 function startRoutine(id, scale = settings.scale, repeat = false, windDown = false) {
@@ -1191,25 +1190,6 @@ function renderStep(s) {
   $('#pl-name').textContent = stretch.name;
   $('#pl-cue').textContent = stretch.cues[0];
 
-  // up next card
-  let nextMove = null;
-  for (let k = s.i + 1; k < s.steps.length; k++) {
-    const x = s.steps[k];
-    if (x.kind === 'hold' && x.move !== move) { nextMove = x.move; break; }
-  }
-  const un = $('#pl-upnext');
-  if (st.kind === 'hold' && nextMove) {
-    const swap = nextMove.id === move.id && nextMove.side && nextMove.side !== move.side;
-    const label = swap ? `${t('thenSide')} <b>${getLang() === 'sl' ? sideLabel(nextMove).toLowerCase() : sideLabel(nextMove)}</b>`
-      : `${t('nextLabel')} <b>${esc(nextMove.stretch.name)}</b>${nextMove.side ? ' · ' + sideLabel(nextMove) : ''}`;
-    un.innerHTML = `<div class="un-thumb"></div><span>${label}</span><span class="un-time">${nextMove.secs}${t('sec')}</span>`;
-    nextFig = staticFig(nextMove.stretch, 0.5, { mirror: nextMove.side === 'R' });
-    un.querySelector('.un-thumb').appendChild(nextFig);
-  } else if (st.kind === 'hold') {
-    un.innerHTML = '<span aria-hidden="true" class="ms filled" style="color:var(--primary);margin-left:8px">flag</span><span>' + t('lastOne') + '</span>';
-  } else {
-    un.innerHTML = `<span aria-hidden="true" class="ms" style="margin-left:8px">timer</span><span>${esc(move.stretch.target)}</span><span class="un-time">${move.secs}${t('sec')}</span>`;
-  }
   // segments
   const segs = $('#pl-segments').children;
   const curIdx = st.kind === 'hold' ? st.index : s.moves.indexOf(st.next);

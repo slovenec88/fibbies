@@ -302,25 +302,89 @@ export function mergeFibbies(p, key) {
 }
 
 // ---------- Drops ----------
-export const originalsOnly = tier => tier >= 2;
+// Permanent discoveries survive merges, even when no base copies remain.
+function completed(p, sp) {
+  for (let stage = 1; stage <= MAX_STAGE; stage++) {
+    if (!(keyOf(sp, stage) in p.dex)) return false;
+  }
+  return true;
+}
+
+// Both spellings occur in older albums. Preserve the stored key for merges.
+function wildAlias(sp) {
+  if (!sp.startsWith('g') || isClassic(sp)) return null;
+  const alias = sp.startsWith('g_') ? 'g' + sp.slice(2) : 'g_' + sp.slice(1);
+  return isClassic(alias) ? null : alias;
+}
+
+function premiumDrop(tier, p, counts, rand, habitat) {
+  const legendary = tier === 3;
+  const waiting = p.escaped;
+  const pairs = sp => counts.get(sp) % 2 === 1;
+  const unseen = sp => !(keyOf(sp, 1) in p.dex);
+  const locals = FIBBIES.filter(f => (!habitat || f.habitat === habitat) && !completed(p, f.id)).map(f => f.id);
+  if (locals.length) {
+    // An escaped Original can still cross habitats, subject to the same priorities.
+    if (isClassic(waiting) && !completed(p, waiting) && !locals.includes(waiting)) locals.push(waiting);
+    const newFriends = locals.filter(unseen);
+    const matches = locals.filter(pairs);
+    const pool = legendary
+      ? (newFriends.length ? newFriends : matches.length ? matches : locals)
+      : [...locals, ...matches];
+    return pool.includes(waiting) ? waiting : pick(rand, pool);
+  }
+
+  const eligible = sp => {
+    if (isClassic(sp) || completed(p, sp)) return false;
+    const alias = wildAlias(sp);
+    if (alias && completed(p, alias)) return false;
+    return !legendary || speciesOf(sp).rarity >= 2;
+  };
+  if (waiting && eligible(waiting)) return waiting;
+  const wild = [...counts.keys()].filter(eligible);
+  const matches = wild.filter(pairs);
+  if (matches.length && !legendary && rand() < 0.75) return pick(rand, matches);
+  if (wild.length && rand() < 0.5) return pick(rand, wild);
+
+  // Advance the seed on collisions, even with a constant random source.
+  const want = rollRarity(tier, rand);
+  const mixed = rand() < 0.35;
+  let seed = Math.floor(rand() * 4294967296) >>> 0;
+  for (;; seed = (seed + 1) >>> 0) {
+    if (rarityOf(seed) !== want) continue;
+    const sp = mixed ? 'w_' + seed.toString(36) : seedToSp(seed);
+    const alias = wildAlias(sp);
+    if (alias && (!unseen(alias) || counts.has(alias))) continue;
+    if (unseen(sp) && !counts.has(sp)) return sp;
+  }
+}
 
 // Chance of each rarity for a brand-new species, by chest tier (wooden, rare, epic, legendary).
-const NEW_RARITY = [[0.78, 0.22, 0, 0], [0.45, 0.45, 0.1, 0], [0.15, 0.45, 0.35, 0.05], [0, 0.25, 0.5, 0.25]];
+const NEW_RARITY = [[0.78, 0.22, 0, 0], [0.45, 0.45, 0.1, 0], [0.15, 0.45, 0.35, 0.05], [0, 0, 2 / 3, 1 / 3]];
+
+function rollRarity(tier, rand) {
+  const odds = NEW_RARITY[tier];
+  let x = rand();
+  let want = 0;
+  while (want < 3 && x >= odds[want]) { x -= odds[want]; want++; }
+  return want;
+}
 
 /** Pick the chest's Fibbie: sometimes a copy of one you own (to merge), otherwise a new species. */
 export function dropFibbie(tier, p, rand = Math.random, habitat) {
+  if (tier < 2 && p.escaped) return p.escaped;
   const counts = new Map();
   for (const f of p.fibs) {
     const { sp, stage } = parseKey(f.k);
     // Evolved species still need fresh base copies. Only base copies affect pair weighting.
     counts.set(sp, (counts.get(sp) || 0) + (stage === 1 ? 1 : 0));
   }
+  if (tier >= 2) return premiumDrop(tier, p, counts, rand, habitat);
   // Choose the group before picking a copy. Hundreds of wild discoveries
   // should never drown out a handful of local families waiting for a pair.
   const locals = [], visitors = [];
   for (const [sp, n] of counts) {
     const original = classicById(sp);
-    if (!original && originalsOnly(tier)) continue;
     if (original && habitat && original.habitat !== habitat) continue;
     const f = original || speciesOf(sp);
     // Rare chests can still complete pairs for high-rarity wilds from older saves.
@@ -335,15 +399,10 @@ export function dropFibbie(tier, p, rand = Math.random, habitat) {
     return pool.find(f => f.ceiling >= draw).sp;
   }
   // New species of a rolled rarity.
-  const odds = NEW_RARITY[tier] || NEW_RARITY[0];
-  let x = rand();
-  let want = 0;
-  while (want < 3 && x >= odds[want]) { x -= odds[want]; want++; }
+  const want = rollRarity(tier, rand);
   // Keep the rolled rarity even when its last local original is discovered.
   const originals = FIBBIES.filter(f => (!habitat || f.habitat === habitat) && f.rarity === want);
   const unseen = originals.filter(f => !p.dex[keyOf(f.id, 1)]);
-  // Every habitat has all four rarities. A completed set still yields mergeable copies.
-  if (originalsOnly(tier)) return pick(rand, unseen.length ? unseen : originals).id;
   if (unseen.length && rand() < (habitat ? 0.6 : 0.35)) return pick(rand, unseen).id;
   const mixed = rand() < 0.35;
   const wildKey = seed => mixed ? 'w_' + seed.toString(36) : seedToSp(seed);

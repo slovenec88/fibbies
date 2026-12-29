@@ -1,7 +1,7 @@
 // Daily workout bonuses and a chest trail that continues across days.
 
 import { t, getLang, numLocale } from './i18n.js';
-import { fibbie, keyOf, countOf, dropFibbie, isClassic, originalsOnly, addFibbie, migrateProfile } from './fibbies.js';
+import { fibbie, keyOf, countOf, dropFibbie, addFibbie, migrateProfile } from './fibbies.js';
 import { readJSON, writeJSON, profileSchema } from './storage.js';
 
 export const FIBERS_PER_SEC = 1337;
@@ -192,10 +192,9 @@ export function computeReward(o, rand = Math.random) {
   const trail = profile.chestTrail ?? [];
   // finish() has checked eligibility. Repeats and short routines advance the same trail.
   const tier = secs > LONG_SECS ? 3 : trail.length;
-  const guaranteed = originalsOnly(tier);
-  const returning = !!profile.escaped && (!guaranteed || isClassic(profile.escaped));
-  const fib = fibbie(returning ? profile.escaped : dropFibbie(tier, profile, rand, o.habitat), 1);
-  const ranAway = !guaranteed && profile.chests >= 2 && !returning && !profile.lastRanAway && rand() < RUN_AWAY[tier];
+  const fib = fibbie(dropFibbie(tier, profile, rand, o.habitat), 1);
+  const returning = fib.sp === profile.escaped;
+  const ranAway = tier < 2 && profile.chests >= 2 && !returning && !profile.lastRanAway && rand() < RUN_AWAY[tier];
   const copies = countOf(profile, fib.key) + (ranAway ? 0 : 1);
   const before = levelProgress(profile.xp);
   const after = levelProgress(profile.xp + total);
@@ -214,7 +213,7 @@ export function applyReward(profile, r) {
   if (!r.chest) return profile;
   profile.chests += 1;
   profile.chestTrail = r.chestTrail;
-  // Keep a waiting wild visitor across any number of guaranteed Original rewards.
+  // A friend waits until a chest can award its type.
   if (r.ranAway) profile.escaped = r.fibbie.sp;
   else if (r.returning) profile.escaped = null;
   profile.lastRanAway = !!r.ranAway;

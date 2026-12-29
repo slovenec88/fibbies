@@ -664,7 +664,7 @@ await test('regularity counts active days once and never stacks with a daily str
     const third = run('before', ['before'], saved);
     assert.deepEqual([third.chest, third.returning, third.tier], [true, false, 2]);
   });
-  await test('guaranteed Originals survive upgrades, full albums and a waiting wild visitor', async () => {
+  await test('guaranteed Originals survive upgrades, all base forms and a waiting wild visitor', async () => {
     const { FIBBIES, addFibbie } = await import(new URL('fibbies.js', root));
     const p = { ...prof(), escaped: 'w_8', chestTrail: [0, 1] };
     for (const f of FIBBIES) addFibbie(p, f.id + '@1');
@@ -686,6 +686,58 @@ await test('regularity counts active days once and never stacks with a daily str
     applyReward(restored, next);
     assert.equal(restored.escaped, null);
     assert.equal(restored.fibs.filter(f => f.k === 'w_8@1').length, 1);
+  });
+  await test('epic and legendary chests switch to wild only after the last local evolution', async () => {
+    const { FIBBIES, MAX_STAGE, addFibbie, keyOf, mergeFibbies, rng } = await import(new URL('fibbies.js', root));
+    const { habitats } = await import(new URL('rewards.js', root));
+    const rand = rng(42);
+    for (const habitat of habitats) {
+      const p = prof();
+      const locals = FIBBIES.filter(f => f.habitat === habitat);
+      const last = locals.at(-1).id;
+      for (const { id } of locals) {
+        for (let stage = 1; stage <= MAX_STAGE; stage++) {
+          if (id !== last || stage !== MAX_STAGE) p.dex[keyOf(id, stage)] = 1;
+        }
+        addFibbie(p, keyOf(id, 1));
+      }
+      const draw = (profile, zone = habitat, secs = 60) => computeReward({
+        holdSecs: secs, secs, ratio: 1, skips: 0, priorToday: new Set(), profile, habitat: zone,
+      }, rand);
+      p.chestTrail = [0, 1];
+      assert.equal(draw(p).fibbie.sp, last);
+      assert.equal(draw(p, habitat, 1081).fibbie.sp, last);
+      const pair = keyOf(last, MAX_STAGE - 1);
+      addFibbie(p, pair);
+      addFibbie(p, pair);
+      mergeFibbies(p, pair);
+      assert.ok(!p.fibs.some(f => f.k === pair));
+      assert.equal(draw(p, habitats.find(id => id !== habitat)).fibbie.classic, true);
+      assert.equal(draw(p).fibbie.classic, false);
+      addFibbie(p, 'w_8@1');
+      for (let stage = 1; stage <= MAX_STAGE; stage++) addFibbie(p, keyOf('w_7', stage));
+      for (const [trail, secs, tier] of [[[0,1], 60, 2], [[0,1,2], 60, 3], [[], 1081, 3]]) {
+        p.chestTrail = trail;
+        for (let i = 0; i < 30; i++) {
+          const r = draw(p, habitat, secs);
+          assert.deepEqual([r.tier, r.fibbie.classic, r.ranAway], [tier, false, false]);
+          assert.notEqual(r.fibbie.sp, 'w_7');
+          if (tier === 3) assert.ok(r.fibbie.rarity >= 2);
+        }
+      }
+      p.chestTrail = [0, 1];
+      p.escaped = 'w_8';
+      const visitor = draw(p);
+      assert.ok(visitor.returning && visitor.fibbie.sp === 'w_8');
+      applyReward(p, visitor);
+      assert.equal(p.escaped, null);
+      p.escaped = last;
+      const legendary = draw(p);
+      assert.ok(!legendary.returning && !legendary.fibbie.classic);
+      applyReward(p, legendary);
+      assert.equal(p.escaped, last);
+      assert.equal(draw(p).fibbie.sp, last);
+    }
   });
   await test('chests: old history carries its last active day across midnight and rejects corrupt backup fields', () => {
     const old = [{ day: '2026-12-23', cat: 'after', secs: 1100 }, { day: '2026-12-23', cat: 'before', secs: 100 },
@@ -736,18 +788,54 @@ await test('regularity counts active days once and never stacks with a daily str
     }
   });
 
-  await test('habitats: a large wild collection cannot crowd evolved originals out of the repeat pool', async () => {
-    const { addFibbie, dropFibbie, rng, mergeFibbies } = await import(new URL('fibbies.js', root));
+  await test('legendary prioritizes discoveries, then pairs, then remaining forms even with many wilds', async () => {
+    const { FIBBIES, addFibbie, dropFibbie, rng, mergeFibbies } = await import(new URL('fibbies.js', root));
     const p = prof(), rand = rng(58);
-    addFibbie(p, 'svilka@1');
-    addFibbie(p, 'svilka@1');
-    mergeFibbies(p, 'svilka@1');
     for (let i = 1; i <= 200; i++) addFibbie(p, 'w_' + i.toString(36) + '@1');
-    const draws = Array.from({ length: 500 }, () => dropFibbie(3, p, rand, 'moon'));
-    const owls = draws.filter(id => id === 'svilka').length;
-    assert.ok(owls > 270 && owls < 360, owls);
-    assert.equal(dropFibbie(3, p, () => 0, 'moon'), 'svilka');
-    assert.notEqual(dropFibbie(3, p, () => 0, 'reef'), 'svilka');
+    const [missing, pair, evolved, ...done] = FIBBIES.filter(f => f.habitat === 'moon').map(f => f.id);
+    for (const id of done) for (let n = 1; n <= 4; n++) addFibbie(p, id + '@' + n);
+    addFibbie(p, pair + '@1');
+    addFibbie(p, evolved + '@1');
+    addFibbie(p, evolved + '@1');
+    mergeFibbies(p, evolved + '@1');
+    const draw = tier => dropFibbie(tier, p, rand, 'moon');
+    for (let i = 0; i < 50; i++) assert.equal(draw(3), missing);
+    for (let n = 1; n <= 4; n++) addFibbie(p, missing + '@' + n);
+    for (let i = 0; i < 50; i++) assert.equal(draw(3), pair);
+    const epic = Array.from({ length: 500 }, () => draw(2));
+    assert.deepEqual(new Set(epic), new Set([pair, evolved]));
+    assert.ok(epic.filter(sp => sp === pair).length > 290);
+    for (let n = 2; n <= 4; n++) addFibbie(p, pair + '@' + n);
+    assert.equal(draw(3), evolved);
+    p.escaped = pair;
+    assert.equal(draw(2), evolved);
+    assert.equal(draw(3), evolved);
+  });
+
+  await test('completed habitats favor wild pairs and only give epic or legendary wilds in legendary chests', async () => {
+    const { FIBBIES, addFibbie, dropFibbie, rng, speciesOf } = await import(new URL('fibbies.js', root));
+    const p = prof(), rand = rng(37);
+    for (const f of FIBBIES.filter(f => f.habitat === 'reef')) {
+      for (let n = 1; n <= 4; n++) p.dex[f.id + '@' + n] = 1;
+    }
+    addFibbie(p, 'w_8@1');
+    addFibbie(p, 'w_3@1');
+    addFibbie(p, 'w_3@1');
+    const draws = Array.from({ length: 500 }, () => dropFibbie(2, p, rand, 'reef'));
+    assert.ok(draws.filter(sp => sp === 'w_8').length > 350);
+    p.escaped = 'w_8';
+    assert.equal(dropFibbie(3, p, () => 0, 'reef'), 'w_3');
+    for (let n = 2; n <= 4; n++) p.dex['w_3@' + n] = 1;
+    for (let n = 1; n <= 4; n++) p.dex['g3@' + n] = 1;
+    addFibbie(p, 'g3@4');
+    const rolls = [0.6, 0.5, 3 / 4294967296];
+    assert.notEqual(dropFibbie(3, p, () => rolls.shift(), 'reef'), 'g_3');
+    addFibbie(p, 'g_3@1');
+    assert.notEqual(dropFibbie(3, p, () => 0, 'reef'), 'g_3');
+    for (const roll of [0, .1, .9, .999]) {
+      const id = dropFibbie(3, p, () => roll, 'reef');
+      assert.ok(speciesOf(id).rarity >= 2 && !p.dex[id + '@1']);
+    }
   });
 
   await test('a returning friend crosses habitats exactly once, including after a backup', () => {
@@ -905,10 +993,16 @@ await test('regularity counts active days once and never stacks with a daily str
     assert.deepEqual(S.readBackupCode(S.makeBackupCode()).data, S.snapshotProgress());
   });
 
-  await test('chests: a species with only evolved copies stays eligible through all four stages', () => {
+  await test('chests: a species with only evolved copies stays eligible through all four stages', async () => {
+    const { FIBBIES } = await import(new URL('fibbies.js', root));
     for (const sp of ['hippy', 'g_8', 'w_3', 'w_7', 'shelly', 'kivi', 'w_8', 'methi', 'rozi', 'bistri', 'citra', 'iskra']) {
       const p = empty();
       catchOne(p, sp);
+      if (isClassic(sp)) {
+        for (const f of FIBBIES) if (f.id !== sp) {
+          for (let n = 1; n <= 4; n++) p.dex[keyOf(f.id, n)] = 1;
+        }
+      }
       for (let i = 1; i < 8; i++) {
         p.chestTrail = [0];
         const secs = isClassic(sp) ? 1200 : 300;
@@ -931,7 +1025,7 @@ await test('regularity counts active days once and never stacks with a daily str
     mergeFibbies(p, 'hippy@1');
     catchOne(p, 'quaddy');
     assert.equal(dropFibbie(0, p, () => 0.1), 'hippy');
-    assert.equal(dropFibbie(3, p, () => 0.1), 'goldie');
+    assert.ok(!p.dex[keyOf(dropFibbie(3, p, () => 0.1), 1)]);
     assert.equal(dropFibbie(0, p, () => 0.4), 'quaddy');
     const rolls = [0.5, 0, 0, 0];
     assert.ok(!p.dex[keyOf(dropFibbie(0, p, () => rolls.shift()), 1)]);

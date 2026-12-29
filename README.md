@@ -56,7 +56,7 @@ Tap the chest beside your Fibbies to see your progress across the four workout g
 
 Every completed workout earns a chest, including repeats. The path from wooden to rare, epic and legendary carries over to tomorrow. Every chest advances one step. More than 18 minutes of active time upgrades that workout’s chest to legendary, even on a repeat. Lift and release the lid three times, or four for a legendary chest.
 
-Explore eight habitats, including the Amethyst Cave where five friends grow crystals as they evolve. The album groups all 42 Originals by habitat. Silhouettes show who’s still hiding, and each habitat shows when it returns. You can catch Originals only in their home habitat, including repeat catches. Epic and legendary chests always give you an Original to keep. Wild Fibbies can visit any habitat in wooden or rare chests. Escaped friends wait in **Rewards**. Originals return in the next chest, wild friends in the next wooden or rare chest.
+Explore eight habitats, including the Amethyst Cave where five friends grow crystals as they evolve. The album groups all 42 Originals by habitat. Silhouettes show who’s still hiding, and each habitat shows when it returns. You can catch Originals only in their home habitat, including repeat catches. Wild Fibbies can visit any habitat. Escaped friends wait in **Rewards**. They return in the next chest that can hold their type.
 
 ### Collect and evolve
 

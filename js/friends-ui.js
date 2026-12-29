@@ -102,7 +102,9 @@ export function albumHTML(p, filter, today) {
   const families = [...rows.values()];
   const pairs = families.filter(row => row.pair).length;
   const filters = { all: 'focus.all', original: 'friendsOriginal', wild: 'friendsWild', pairs: 'friendsPairs' };
-  const summary = filter === 'original' ? t('localTip') : filter === 'wild' ? t('wildTip')
+  const found = families.filter(row => row.original).length;
+  const summary = filter === 'original' ? t('albumOriginals', { n: found, of: originals.size })
+    : filter === 'wild' ? t('albumWild', { n: families.length - found })
     : `${t('friendsCount', { n: rows.size })} · ${t('formsCount', { n: formCount })}`;
   const nav = `<div class="friends-stats">${summary}</div>
     <div class="friends-filters">${Object.entries(filters).map(([id, label]) =>
