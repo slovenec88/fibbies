@@ -341,7 +341,7 @@ const groupName = cat => cat === 'before' ? t('warmupLabel') : catOf(cat).label;
 
 const catalog = $('#catalog');
 const workouts = createWorkouts({
-  catalog, homeScroll, settings, saveSetting, beginQuietReturn, currentHabitat, durationBadge, movesText, heroStretch, staticFig,
+  catalog, homeScroll, navigationChanged: syncHomeHistory, settings, saveSetting, beginQuietReturn, currentHabitat, durationBadge, movesText, heroStretch, staticFig,
   animate, wakeFigures, revealChange,
 });
 const albumPage = $('#album');
@@ -428,6 +428,7 @@ function showTab(next) {
     if(tab.dataset.panel===next)animateTab(tab);
   }
   homeScroll.scrollTop = active.dataset.panel === next || (next === 'album' && pendingCatch) ? 0 : position[next] || 0;
+  syncHomeHistory();
   if (next === 'album' && pendingCatch) {
     // A catch can belong to yesterday's habitat if the workout crossed 02:00.
     const tile = $('#album-body [data-fib^="' + pendingCatch.sp + '@"]');
@@ -1511,13 +1512,13 @@ function renderDone() {
         </div>
       </div></div>`;
     $('#rw-again').onclick = again;
-    $('#rw-home').onclick = () => replace('#/');
+    $('#rw-home').onclick = returnHome;
     return;
   }
   const st = streak();
   rewardPlayer = playReward(v, res.reward, {
     stats: [[fmtTime(res.secs), t('statActive')], [String(res.moves), t(r.cat === 'strength' ? 'exercisesWord' : 'stretchesWord', { n: res.moves })], [String(st), t('statStreak', { n: st })]],
-    onHome: () => replace('#/'),
+    onHome: returnHome,
     onAgain: again,
   });
 }
@@ -1586,7 +1587,7 @@ function syncLanguage() {
 let resumeAfterSettings = null;
 function openSettings() {
   if (!settingsView.hidden) return;
-  window.history.pushState({ d: depth()+1, settings: true }, '', location.href);
+  window.history.pushState({ ...history.state, d: depth()+1, settings: true }, '', location.href);
   enterSettings();
 }
 let settingsDepth;
@@ -1734,8 +1735,15 @@ $('#set-scale').onclick = (e) => {
 // ---------- Router ----------
 // pushState-based navigation; state.d is our depth so in-app "back" can pop real history.
 const depth = () => (window.history.state && window.history.state.d) || 0;
+function pushRoute(hash) {
+  // Retain the caller even when restoring the player after a cancelled Back.
+  const fromDetail = location.hash.startsWith('#/r/');
+  history.pushState({ d: depth() + 1, fromDetail }, '', hash);
+}
 function go(hash) {
-  window.history.pushState({ d: depth() + 1 }, '', hash);
+  // A routine opened from Favorites or History replaces the transient sheet.
+  if (history.state?.home?.at(-1) === 'dialog') return replace(hash);
+  pushRoute(hash);
   route();
 }
 function replace(hash) {
@@ -1746,17 +1754,113 @@ function back() {
   if (depth() > 0) window.history.back();
   else replace('#/');
 }
+function returnHome() {
+  // Don't leave the finished workout underneath Today.
+  if (depth()) history.go(-depth());
+  else replace('#/');
+}
+// Tabs and the workout finder share one URL. Give each visible level a real
+// Back step, including in WebViews that fall back to browser navigation.
+let unwinding = false;
+function homePath() {
+  const panel = $('[data-panel][aria-current]').dataset.panel;
+  const tab = panel === 'settings' ? previousTab : panel;
+  const path = [];
+  if (tab !== 'today') path.push(tab);
+  if (tab === 'catalog') {
+    if (workouts.group) path.push(workouts.group);
+    if (workouts.searching) path.push('search');
+  }
+  if (panel === 'settings') path.push('settings');
+  if (topDialog()) path.push('dialog');
+  return path;
+}
+function syncHomeHistory() {
+  if (unwinding || currentView !== 'home' || (location.hash || '#/') !== '#/') return;
+  const path = homePath();
+  const level = history.state?.home?.length || 0;
+  if (level > path.length) {
+    // The on-screen arrow, Escape or a tab change already updated the UI.
+    unwinding = true;
+    history.go(path.length - level);
+    return;
+  }
+  if (level && history.state.home.join('/') !== path.slice(0, level).join('/')) {
+    history.replaceState({ d: depth(), home: path.slice(0, level) }, '', location.href);
+  }
+  for (let i = level; i < path.length; i++) {
+    history.pushState({ d: depth() + 1, home: path.slice(0, i + 1) }, '', location.href);
+  }
+}
+// Forward and reload can restore a destination, but never reopen a modal
+// or put search text into the browser's persisted session history.
+function restoreHomePath(path) {
+  if (!path?.length) return;
+  unwinding = true;
+  try {
+    const [tab, group] = path;
+    if (tab === 'catalog') {
+      if (catalog.hidden) showTab(tab);
+      workouts.restore(group, path.includes('search'));
+    } else if (tab === 'album') showTab(tab);
+    if (path.includes('settings')) showTab('settings');
+  } finally { unwinding = false; }
+}
+function homeBack() {
+  if (settingsButton.hasAttribute('aria-current')) exitSettings();
+  else if (!catalog.hidden && workouts.back()) return;
+  else if (!catalog.hidden || !albumPage.hidden) showTab('today');
+  else if (isNative) native.exit();
+}
+function dismissTop(open) {
+  if (open === saveDialog && session?.finished) return;
+  if (open === fibSheet && merging) return;
+  if (open === flexSheet && flexStep > 0) goFlex(flexStep - 1);
+  else open.close();
+}
+flexSheet.addEventListener('cancel', e => {
+  if (flexStep > 0) { e.preventDefault(); dismissTop(flexSheet); }
+});
+const saveDialog = $('#dlg-save');
+saveDialog.addEventListener('cancel', e => { if (session?.finished) e.preventDefault(); });
+
 window.addEventListener('popstate', event => {
+  const sameScreen = (location.hash || '#/') === shownHash;
+  if (unwinding) {
+    unwinding = false;
+    if (sameScreen) return syncHomeHistory();
+  }
+  if (currentView === 'done' && !sameScreen && (depth() || (location.hash || '#/') !== '#/')) {
+    return returnHome();
+  }
+  if (currentView === 'home' && sameScreen) {
+    const target = event.state?.home || [];
+    const level = homePath().length;
+    if (target.length < level) {
+      const open = topDialog();
+      if (open) dismissTop(open);
+      else homeBack();
+    } else if (target.length > level) {
+      restoreHomePath(target);
+    }
+    syncHomeHistory();
+    return;
+  }
+  // Back from a demonstration or the end prompt only dismisses that layer.
+  if (!sameScreen && (movePreview.open || dlgEnd.open)) {
+    pushRoute(shownHash);
+    dismissTop(topDialog());
+    return;
+  }
   if (settingsButton.hasAttribute('aria-current')) {
     topDialog()?.close();
     showTab(previousTab);
   }
-  const sameScreen = (location.hash || '#/') === shownHash;
   if (!settingsView.hidden) {
     const nested = topDialog();
     if (sameScreen && depth() === settingsDepth - 1 && !event.state?.settings) {
       if (nested) {
-        window.history.pushState({ d: settingsDepth, settings: true }, '', location.href);
+        window.history.pushState({ ...history.state, d: settingsDepth, settings: true }, '', location.href);
         nested.close();
       } else leaveSettings();
       return;
@@ -1792,12 +1896,12 @@ function route() {
 
   // Back must not detach a pending save from its player and reward screen.
   if (currentView === 'player' && session?.finished && saveDialog.open) {
-    window.history.pushState({ d: depth() + 1 }, '', `#/play/${session.routine.id}`);
+    pushRoute(`#/play/${session.routine.id}`);
     return;
   }
   // Leaving a running session via the back button: confirm first.
   if (currentView === 'player' && session && !session.finished && view !== 'play' && !allowLeave) {
-    window.history.pushState({ d: depth() + 1 }, '', `#/play/${session.routine.id}`);
+    pushRoute(`#/play/${session.routine.id}`);
     confirmEnd();
     return;
   }
@@ -1817,8 +1921,10 @@ function route() {
         openPlayer(routineById(id), scale, windDown);
       } else show('player');
     } else {
-      // reload on player URL: go to the routine page instead (needs a tap to start audio)
-      replace(`#/r/${id}`);
+      // Audio needs a fresh tap. Reuse the existing preview on reload.
+      if (!currentView && history.state?.fromDetail) {
+        history.go(history.state.settings ? -2 : -1);
+      } else replace(`#/r/${id}`);
     }
   } else if (view === 'done') {
     show('done');
@@ -1829,6 +1935,10 @@ function route() {
     if (currentView === 'done') showTab('today');
     renderHome();
     show('home');
+    if (history.state?.home && !homePath().length) {
+      restoreHomePath(history.state.home);
+      syncHomeHistory();
+    }
     setTimeout(welcomeHome, 700);
   }
 }
@@ -1940,7 +2050,12 @@ let dialogSeq = 0;
 function topDialog() {
   return [...document.querySelectorAll('dialog[open]')].sort((a, b) => (Number(a.dataset.seq) || 0) - (Number(b.dataset.seq) || 0)).pop();
 }
-const dialogWatch = new MutationObserver((ms) => ms.forEach((m) => { if (m.target.open) { hidePalNote(); m.target.dataset.seq = String(++dialogSeq); } }));
+const dialogWatch = new MutationObserver(ms => {
+  for (const { target } of ms) {
+    if (target.open) { hidePalNote(); target.dataset.seq = String(++dialogSeq); }
+  }
+  syncHomeHistory();
+});
 document.querySelectorAll('dialog').forEach((d) => {
   dialogWatch.observe(d, { attributes: true, attributeFilter: ['open'] });
   d.addEventListener('close', refreshIfNewDay);
@@ -1970,7 +2085,6 @@ window.addEventListener('storage', (e) => {
   }
   if (e.key === null || e.key.startsWith('limber.')) refreshDashboard();
 });
-const saveDialog = $('#dlg-save');
 function retrySave(retry, cancel) {
   saveDialog.returnValue = '';
   saveDialog.onclose = () => {
@@ -2040,7 +2154,13 @@ function backupNote(text) {
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 if (isNative) document.documentElement.classList.add('native');
 else requestPersistence(); // ask the browser not to clear the site's data when space runs low
-if (!history.state || history.state.settings) history.replaceState({ d: 0 }, '', location.href);
+if (!history.state) history.replaceState({ d: 0 }, '', location.href);
+// A direct link still needs a parent for the same Back behavior as a tap.
+if (!depth() && /^#\/(r|play)\//.test(location.hash)) {
+  const target = location.href;
+  history.replaceState({ d: 0 }, '', '#/');
+  history.pushState({ d: 1 }, '', target);
+}
 if (settings.lang !== getLang()) setLang(settings.lang);
 localizeContent();
 translateDom();
@@ -2054,6 +2174,7 @@ try {
 } catch { /* ignore */ }
 setSoundIcon();
 route();
+if (currentView && history.state?.settings) enterSettings();
 showFirstVisitNote();
 window.__booted = true;
 native.hideSplash();
@@ -2076,16 +2197,11 @@ document.addEventListener('visibilitychange', () => {
 native.onBackButton(() => {
   // The most recently opened dialog is the one on top (DOM order says nothing about that).
   const open = topDialog();
-  if (open) { if (!(open === fibSheet && merging)) open.close(); return; }
+  if (open) { dismissTop(open); return; }
   if (!settingsView.hidden) { exitSettings(); return; }
   if (currentView === 'player' && session && !session.finished) { confirmEnd(); return; }
-  if (currentView === 'home') {
-    if (!catalog.hidden && workouts.back()) return;
-    if (!catalog.hidden || !albumPage.hidden) showTab('today');
-    else native.exit();
-    return;
-  }
-  if (currentView === 'done') { replace('#/'); return; }
+  if (currentView === 'home') return homeBack();
+  if (currentView === 'done') return returnHome();
   back();
 });
 $('#boot-fail').hidden = true; // in case the safety net fired during a slow load

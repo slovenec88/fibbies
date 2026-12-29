@@ -156,16 +156,17 @@ async function run(browser) {
   assert.equal(await note.count(), 0);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.waitForFunction(() => document.querySelector('.pal-arm-r').getAnimations().length > 0);
-  // Forward from the Settings tab should leave its nested dialog behind.
+  // Settings is a real destination. Back closes only its topmost layer.
   await tab('settings');
   await page.click('#lang-open');
-  await page.goForward();
-  await page.waitForSelector('#view-detail.active');
-  assert.ok(await page.isHidden('#lang-sheet'));
   await page.goBack();
-  await page.waitForSelector('#view-home.active');
+  assert.ok(await page.isHidden('#lang-sheet'));
+  assert.ok(await page.isVisible('#sheet-settings'));
+  await page.goBack();
+  await page.waitForSelector('[data-panel=today][aria-current]');
+  await page.goForward();
+  await page.waitForSelector('#sheet-settings');
   assert.ok(await page.isVisible('.tabs'));
-  await tab('settings');
   await page.locator('#set-scale [aria-checked=true]').press('ArrowRight');
   assert.equal(await page.getAttribute('#set-scale [aria-checked=true]:focus', 'data-v'), '1.25');
   await page.click('#lang-open');

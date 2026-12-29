@@ -88,6 +88,7 @@ const icon = (glyph, label, act) =>
 export function createWorkouts({
   catalog,
   homeScroll,
+  navigationChanged,
   settings,
   saveSetting,
   beginQuietReturn,
@@ -323,6 +324,7 @@ export function createWorkouts({
     render();
     homeScroll.scrollTop = scroll;
     revealChange(find('#hits') || find('.places'));
+    navigationChanged();
     find(focus)?.focus({ preventScroll: true });
   }
   function reset() {
@@ -409,5 +411,14 @@ export function createWorkouts({
   reduced.addEventListener('change', () => {
     if (group && !search) renderList();
   });
-  return { render, reset, back };
+  function restore(goal, searching) {
+    const valid = goal === 'all' || Object.hasOwn(areas, goal) || goals.some(([id]) => id === goal);
+    if (group !== (valid ? goal : '')) {
+      reset();
+      if (valid) group = goal;
+    }
+    search = searching;
+    render();
+  }
+  return { render, reset, back, restore, get group() { return group; }, get searching() { return search; } };
 }
