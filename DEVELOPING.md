@@ -61,7 +61,9 @@ With the same setup, run `node scripts/challenge-ui.cjs` for the dashboard, favo
 
 Run `node scripts/workouts-ui.cjs` for the six goals, body areas, featured pick, search, length filters and launch. Repeat with `BROWSER=firefox`.
 
-Run `node scripts/zen-ui.cjs` for workout launches, landscapes and breathing. Run `node scripts/audio-ui.cjs` to check the first hold, cancellation, and synchronization of the recorded breathing cues in all seven languages. Run `node scripts/offline-ui.cjs` to verify playback after the first visit with the server and network both offline.
+Run `node scripts/shaking-ui.cjs` for the guided movement player and repeat with `BROWSER=firefox`. Set `FILE` to an absolute file URL to exercise a standalone preview. The test checks playback and cancellation of English Azure recordings and intercepts device speech for fallback checks. Run `node scripts/movement-voice-ui.cjs` to play the seated cue and decode every movement clip against its timing in all seven languages. Listen separately on the target device.
+
+Run `node scripts/zen-ui.cjs` for workout launches, landscapes and breathing. Run `node scripts/humming-ui.cjs` to check Petal and Humming at both paces. Set `FILE` to test an offline HTML export. Run `node scripts/breathing-ui.cjs` for all lengths, the dim view, guidance preferences and tone cancellation. Set `BROWSER=firefox` to repeat in Firefox. On hosts without an audio device, `NO_AUDIO_DEVICE=1` checks the unavailable-sound message and visual fallback instead of tone playback. Run `node scripts/audio-ui.cjs` to check the first pull, cancellation, and synchronization of the Petal tracks with the visual guide in all seven languages. Run `node scripts/offline-ui.cjs` to verify playback after the first visit with the server and network both offline.
 
 Use the same daily habitat for the home scene, reward odds, previews, workouts and breathing. Keep the habitat selected at workout start for the entire session, including its reward and closing breaths, even across the 2 AM reset. A replay starts a new session.
 
@@ -118,7 +120,7 @@ See [Releasing Fibbies](docs/releasing.md) for GitHub releases, localized store 
 
 The voice guide plays recordings made with Azure neural text-to-speech, one gentle female voice per language. Lines without a recording use the device's own voice: the nicest one it has (`js/voice-pick.js`).
 
-Breathing uses the same Azure voices, rate and Ogg Opus format as the workout guide. Record inhale, exhale and hold in every language. The flower and voice follow the same clock. If any required clip is unavailable, the flower keeps guiding the exercise visually. Never substitute a different voice mid-breath or queue a cue for a phase that has passed.
+Paced breathing uses Petal and Humming uses its own sustained humming guide. Play one complete track per cycle, starting at the inhale. If a track is unavailable, the flower keeps guiding the exercise visually. Drop late cues. Keep workout speech independent of the Guide sound switch.
 
 - `js/voice-lines.js` lists every line the app can say, built from the same texts the app speaks.
 - `voice/voices.json` sets the Azure voice and pace for each language.

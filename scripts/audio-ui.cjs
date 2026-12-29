@@ -89,7 +89,7 @@ async function run(browser) {
   await page.close();
 }
 
-// Listen at the Web Audio output so the test covers real Ogg decoding, start
+// Listen at the Web Audio output so the test covers real Petal decoding, start
 // offsets and cancellations, including the first breath after a workout.
 async function breathing(browser, locale, mode) {
   const ending = mode === 'ending';
@@ -104,17 +104,15 @@ async function breathing(browser, locale, mode) {
   });
   await page.addInitScript(() => {
     localStorage.setItem('fibbies.safety-seen', '1');
+    localStorage.setItem('limber.settings', JSON.stringify({ breathGuidance: 'voice' }));
     window.played = [];
     window.late = [];
-    window.sources = new Map();
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (at, offset = 0) {
-      if (sources.has(this.buffer)) {
-        const first = this.buffer.getChannelData(0).findIndex(x => Math.abs(x) > 0.0015);
+      if (document.querySelector("#breathe[open]") && this.buffer?.duration > 5) {
         played.push({
           phase: document.querySelector('#br-action')?.textContent,
-          text: sources.get(this.buffer),
-          lead: first / this.buffer.sampleRate - offset,
+          offset,
           duration: this.buffer.duration,
         });
         window.lastSource = this;
@@ -124,27 +122,15 @@ async function breathing(browser, locale, mode) {
     };
   });
   await page.goto('http://localhost/');
-  // Identify each real buffer through the app's cache without initiating playback.
-  const labels = await page.evaluate(async () => {
+  const inhale = await page.evaluate(async () => {
     const { t } = await import('/js/i18n.js');
     const { voiceGuide } = await import('/js/audio.js');
-    const { prepareCue, clipFor, hasClips } = await import('/js/voice-clips.js');
-    await hasClips();
-    const ctx = new AudioContext();
-    const labels = [t('inhale'), t('exhale'), t('holdBreath')];
-    for (const label of labels) {
-      const file = clipFor(label);
-      if (!file) throw new Error('Missing recording ' + label);
-      const cue = await prepareCue(ctx, file);
-      sources.set(cue.buffer, label);
-    }
-    await ctx.close();
     const say = voiceGuide.say.bind(voiceGuide);
     voiceGuide.say = (...args) => {
       if (window.finished) late.push(args[0]);
       say(...args);
     };
-    return labels;
+    return t('inhale');
   });
   if (ending) {
     await page.evaluate(() => { location.hash = '#/r/top5-after'; });
@@ -168,24 +154,24 @@ async function breathing(browser, locale, mode) {
   await page.waitForFunction(() => played.length === 1);
   const resume = mode === 'box' && locale === 'sl';
   if (resume) {
-    await page.waitForFunction(() => played.length === 2);
+    await page.waitForFunction(() => document.querySelectorAll('.br-steps span')[1].hasAttribute('aria-current'));
     await page.click('.br-go');
     await page.waitForFunction(() => window.stopped);
     await page.evaluate(() => lastSource.context.suspend());
     await page.click('.br-go');
   }
-  const pattern = mode === 'box' ? [0, 2, 1, 2] : ending ? [0, 1, 0, 1, 0, 1] : [0, 1];
-  if (resume) pattern.unshift(0, 2); // returning from a hold starts again with an inhale
-  const count = pattern.length;
+  const count = ending ? 3 : resume ? 2 : 1;
+  const duration = { slow: 6, long: 10, box: 16, ending: 8 }[mode];
   await page.waitForFunction(n => played.length >= n, count, { timeout: 27000 });
   const result = await page.evaluate(() => ({ played, late }));
-  assert.deepEqual(result.played.map(p => p.text), pattern.map(i => labels[i]));
+  assert.equal(result.played.length, count);
   for (const p of result.played) {
-    assert.equal(p.phase, p.text);
-    assert.ok(p.duration < 3 && p.lead >= 0 && p.lead < .05, 'audio alignment');
+    assert.equal(p.phase, inhale);
+    assert.ok(Math.abs(p.duration - duration) < .1 && p.offset >= 0 && p.offset <= .75, 'audio alignment');
   }
   if (ending) {
     assert.deepEqual(result.late, [], 'old workout prompt overlapped breathing');
+    await page.click('#breathe[data-state=done] .br-skip', { timeout: 11000 });
     await page.waitForSelector('.rw-chest');
   } else {
     await page.click('.br-x');

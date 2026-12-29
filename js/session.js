@@ -143,7 +143,7 @@ export class Session {
     const whole = Math.ceil(rem);
     if (whole !== this.lastWhole) {
       this.lastWhole = whole;
-      if (whole <= 3 && whole >= 1) {
+      if (whole <= 3 && whole >= 1 && !(this.quietFinish && this.i === this.steps.length - 1)) {
         sfx.tick();
         haptics.buzz(25);
       }
@@ -208,8 +208,11 @@ export class Session {
     if (!this.paused) this.activeMs += now() - this.resumedWall;
     this.finished = true;
     clearInterval(this.timer);
-    sfx.complete();
-    haptics.buzz([80, 80, 80, 80, 200]);
+    if (this.quietFinish) haptics.stop();
+    else {
+      sfx.complete();
+      haptics.buzz([80, 80, 80, 80, 200]);
+    }
     voiceGuide.stop();
     this.onDone?.(this);
   }

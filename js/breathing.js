@@ -1,6 +1,6 @@
-import { exercises, ending, currentBreath } from './breath-patterns.js';
+import { lengths, practice, defaultPace, ending, currentBreath } from './breath-patterns.js';
 import { t } from './i18n.js';
-import { unlockAudio, voiceGuide } from './audio.js';
+import { petalGuide, warmMinuteBell, unlockAudio, voiceGuide, ringMinuteBell, stopBreathNotes } from './audio.js';
 import { critterSVG } from './critter.js';
 import { fibbie } from './fibbies.js';
 import { quiet } from './pull.js';
@@ -22,6 +22,25 @@ function lotus(cool = false) {
   return `<svg viewBox="-70 -70 140 140" aria-hidden="true">${layer(36, 17, 31, cool ? '#7bd5c3' : '#f7a2a3', 0)}${layer(29, 16, 26, cool ? '#c8f3ee' : '#ffd89c', 18)}<circle r="32" fill="#fff7cd"/></svg>`;
 }
 
+// Zenny rests on a flower. Only the petals and the surrounding breath ring
+// expand, so the character stays at the same scale throughout the cycle.
+function restingFlower(cool) {
+  const edge = cool ? '#89dcd3' : '#f3a5a9';
+  const face = cool ? '#d4fff2' : '#ffded1';
+  return `<svg viewBox="0 0 200 68" aria-hidden="true">
+    <ellipse cx="100" cy="55" rx="83" ry="9" fill="#153c4840"/>
+    <path d="M100 54Q19 68 3 26Q47 15 100 48Q155 15 197 26Q181 68 100 54" fill="#51a58b"/>
+    <path d="M7 27Q52 32 91 51M193 27Q148 32 109 51" fill="none" stroke="#adf3ba" stroke-width="2"/>
+    ${[1,-1].map(side => `<g transform="translate(100 0) scale(${side} 1)">
+      <path d="M0 54Q-61 61 -75 6Q-25 7 0 54" fill="${edge}"/>
+      <path d="M0 55Q-46 66 -62 22Q-24 13 0 55" fill="${face}"/>
+      <path d="M0 55Q-39 63 -43 34Q-20 27 0 55" fill="#fff5da"/>
+    </g>`).join('')}
+    <ellipse cx="100" cy="41" rx="32" ry="9" fill="#ffdd91"/>
+    <ellipse cx="100" cy="39" rx="26" ry="5" fill="#ffefbb"/>
+  </svg>`;
+}
+
 function square() {
   return `<svg class="br-square" viewBox="0 0 110 110" aria-hidden="true">
     <g fill="none" stroke="#fff9dc70" stroke-width="3">
@@ -33,149 +52,299 @@ function square() {
 
 const secondsLabel = seconds => seconds + t('sec');
 
-export function breathingCard(id, durationBadge) {
-  const { phases, duration, title } = exercises[id];
-  const meta = id === 'box' ? '4 × ' + secondsLabel(4)
-    : phases.map(p => t(p.key) + ' ' + secondsLabel(p.seconds)).join(' · ');
-  const card = document.createElement('button');
-  card.className = 'routine-card ripple';
-  card.dataset.breath = id;
-  card.dataset.hue = '';
-  card.setAttribute('aria-haspopup', 'dialog');
-  card.innerHTML = `<span class="rc-thumb" aria-hidden="true">${id === 'box' ? square() : lotus(id === 'long')}${critterSVG(fibbie('zenny', 1))}</span>
-    <span><span class="rc-title">${t(title)}</span><span class="rc-meta">${meta}</span></span>
-    ${durationBadge(duration)}`;
-  return card;
+function guidance(settings, focus, hum) {
+  if (hum) return settings.breathHum ?? 'petal';
+  if (focus) return settings.focusGuidance ?? 'pings';
+  return settings.breathGuidance ?? 'petal';
 }
 
-export function startBreathing(id, habitat) {
-  if (voiceGuide.enabled) unlockAudio();
-  const exercise = exercises[id];
-  openSession(exercise, habitat, null, breathCues(exercise));
+export function guidancePicker(host, settings, save, focus = false, change = () => {}, hum = false) {
+  host.innerHTML = `<label class="br-switch">${t(focus ? 'brMinuteBell' : 'brGuideSound')}<input class="switch" type="checkbox" role="switch"></label>
+    <small role="alert" hidden>${t('settingsFailed')}</small>`;
+  const input = host.querySelector('input');
+  input.checked = guidance(settings, focus, hum) !== 'silent';
+  input.onchange = () => {
+    const key = hum ? 'breathHum' : focus ? 'focusGuidance' : 'breathGuidance';
+    const saved = save(key, input.checked ? (focus ? 'pings' : 'petal') : 'silent');
+    host.querySelector('small').hidden = saved;
+    input.checked = guidance(settings, focus, hum) !== 'silent';
+    if (saved) change();
+  };
 }
 
-export function breathCues(exercise = ending) {
-  const keys = [...new Set(exercise.phases.map(p => p.key))];
-  return voiceGuide.prepareCues(keys.map(key => t(key))).then(play => play && (key => play(keys.indexOf(key))));
+function phaseLabel(hum, key) {
+  return t(hum && key === 'exhale' ? 'humSoftly' : key);
 }
 
-// A completed workout is already saved before its optional closing exercise starts.
-export function openBreathing(zone, onClose, cues) {
-  openSession(ending, zone, onClose, cues);
+function cardMeta(id, phases) {
+  return id === 'focus' ? t('ownRhythm') : id === 'box' ? '4 × ' + secondsLabel(phases[0].seconds)
+    : phases.map(p => phaseLabel(id === 'hum', p.key) + ' ' + secondsLabel(p.seconds)).join(' · ');
 }
 
-// Standalone breathing never changes the log, streak or reward.
-function openSession(exercise, zone, onClose, cues) {
-  // close() queues its event. Let the previous run clean up before reusing this dialog.
+export function breathingInfo(id, settings) {
+  const { phases, duration, title } = practice(id, settings.scale, settings.breathPace?.[id]);
+  return { id, title: t(title), duration, meta: cardMeta(id, phases) };
+}
+
+export function breathingThumb(id) {
+  const art = id === 'box' ? square() : id === 'focus' ? '' : lotus(id === 'long');
+  return art + critterSVG(fibbie('zenny', 1));
+}
+
+export function startBreathing(id, zone, settings, save, updateCard) {
+  if (guidance(settings, id === 'focus', id === 'hum') !== 'silent') unlockAudio();
+  openBreathing({ id, zone, settings, save, updateCard });
+}
+
+export function breathCues(settings, exercise = ending) {
+  const mode = guidance(settings, !exercise.phases.length, exercise.title === 'humming');
+  if (mode === 'petal') return petalGuide(exercise);
+  if (mode === 'pings') {
+    warmMinuteBell();
+    return ringMinuteBell;
+  }
+  return null;
+}
+
+// Workout callers save before opening and decide where to go after dismissal.
+export function openBreathing({ id, zone, settings: shared, save: persist, onClose, reward, cues, workoutTitle, updateCard }) {
   if (dialog.open || dialog.onclose) return;
-  const closing = exercise === ending;
-  const box = exercise === exercises.box;
-  const { phases, duration, title, rounds } = exercise;
-  let playCue, lastCue;
-  cues.then(play => { playCue = play; });
+  // Another tab can change defaults. Keep the open player's timing and audio together.
+  const settings = { ...shared };
+  function save(key, value) {
+    if (!persist(key, value)) return false;
+    settings[key] = value;
+    return true;
+  }
+  const closing = !!onClose, focus = id === 'focus', box = id === 'box', hum = id === 'hum';
+  let exercise = closing ? ending : practice(id, settings.scale, settings.breathPace?.[id]);
+  const { title } = exercise;
+  const adjustable = !closing && !focus;
+  let scale = settings.scale, paceChanged = false;
+  const patternAt = value => practice(id, value, settings.breathPace?.[id]);
+  let playCue, lastCue, frame, mode, startedAt, elapsed = 0, repeated = 0;
+  let soundFailed = false, showReward = false;
+  dialog.dataset.hue = '';
   dialog.toggleAttribute('data-end', closing);
+  dialog.removeAttribute('data-dim');
   dialog.innerHTML = `<div class="br-header"><button aria-label="${t('close')}" class="br-x ms">close</button><b id="br-heading">${t(title)}</b><span id="br-count"></span></div>
 <div class="br-scene"><div class="br-title"><span id="br-phase"></span><h2 id="br-action" aria-live="polite"></h2></div>
-<div class="br-orbit">${box ? square() : ''}<div id="br-flower">${lotus(exercise === exercises.long)}<div>${critterSVG(fibbie('zenny', 1))}</div></div></div>
+<div class="br-orbit">${box ? square() : ''}
+<div class="br-halo"></div><div id="br-flower">${restingFlower(id === 'long')}</div>${critterSVG(fibbie('zenny', 1))}</div>
 <div id="br-guide"></div></div>
 <div class="br-controls">
-<div class="br-steps" ${closing ? 'hidden' : ''}>${phases.map(p => `<span>${t(p.key)}<b>${secondsLabel(p.seconds)}</b></span>`).join('')}</div>
+<div class="br-steps"></div>
+<div class="lengths" role="group" aria-label="${t('thisLength')}">${closing ? '' : lengths.map((l, i) =>
+  `<button data-length="${i}">${t(l.label)}<b></b></button>`).join('')}</div>
+<div class="br-pace br-modes" role="group" aria-label="${t('brPace')}">
+  <button data-pace="steady">${t('brSteady')}</button><button data-pace="slower">${t(hum ? 'brRelaxed' : 'brSlower')}</button>
+</div>
+<div class="br-tools"><div class="br-picker"></div>
+<button class="br-dim" aria-pressed="false">${t('brDim')}</button></div>
+<small class="br-error" role="alert" hidden>${t('settingsFailed')}</small>
 <button class="br-go"></button><button class="br-skip"></button></div>`;
   const find = s => dialog.querySelector(s);
   const count = find('#br-count'), phase = find('#br-phase'), action = find('#br-action'),
-    guide = find('#br-guide'), bud = find('#br-flower'), track = find('.br-track'),
-    steps = find('.br-steps'), primary = find('.br-go'), secondary = find('.br-skip');
-  setLandscape(find('.br-scene'), zone);
-  let frame, mode, startedAt, elapsed = 0, repeated = 0;
+    guide = find('#br-guide'), bud = find('#br-flower'), halo = find('.br-halo'), track = find('.br-track'),
+    steps = find('.br-steps'), primary = find('.br-go'), secondary = find('.br-skip'),
+    picker = find('.br-picker'), sizes = find('.lengths');
+  const scene = find('.br-scene'), pace = find('.br-pace'),
+    error = find('.br-error'), shape = find('.br-square') ?? halo;
+  setLandscape(scene, zone);
+  const sound = () => guidance(settings, focus, hum);
   function setText(el, text) {
     if (el.textContent !== text) el.textContent = text;
   }
-  function rest() {
-    cancelAnimationFrame(frame);
-    voiceGuide.stop();
-    wakeLock.off();
-    lastCue = undefined;
-    steps.querySelector('[aria-current]')?.removeAttribute('aria-current');
-    bud.style.transform = bud.firstElementChild.style.transform = '';
+  function state(next) {
+    // Keep Zenny in place when the phase controls disappear at the end.
+    if (next === 'done' && mode === 'play') scene.style.maxHeight = scene.offsetHeight + 'px';
+    else scene.style.maxHeight = '';
+    if (next === 'setup' || !mode) steps.innerHTML = exercise.phases.map(p =>
+      `<span>${phaseLabel(hum, p.key)}<b>${secondsLabel(p.seconds)}</b></span>`).join('');
+    dialog.dataset.state = mode = next;
+    sizes.hidden = mode !== 'setup';
+    steps.hidden = !adjustable || mode === 'done' || mode === 'setup';
+    pace.hidden = !adjustable || mode !== 'setup';
+    secondary.hidden = mode === 'setup' || (mode === 'done' && closing && !reward);
+    find('.br-tools').hidden = mode === 'done';
+    picker.hidden = mode !== 'setup' && mode !== 'pause';
+    error.hidden = true;
+    dialog.scrollTop = 0;
+  }
+  function resetShape() {
+    bud.style.transform = shape.style.transform = '';
+    shape.style.removeProperty('--breath-light');
     track?.setAttribute('stroke-dashoffset', '4');
   }
+  function unavailable() {
+    soundFailed = true;
+    guide.textContent = t('brSoundError');
+  }
+  function stopAudio() {
+    soundFailed = false;
+    stopBreathNotes();
+    voiceGuide.stop();
+  }
+  guidancePicker(picker, settings, save, focus, () => {
+    stopAudio();
+    if (sound() !== 'silent') unlockAudio();
+    playCue = breathCues(settings, exercise);
+    hint();
+  }, hum);
+  function hint() {
+    guide.textContent = mode === 'pause' ? t(focus ? 'naturalBreath' : 'brResumeHint') : hum ? t('humGuide') : focus ?
+      sound() === 'silent' ? '' : t('bellMinute') : t(exercise.phases.length > 2 ? 'boxGuide' : 'breathGuide');
+  }
+  find('.br-dim').onclick = e => {
+    const dim = dialog.toggleAttribute('data-dim');
+    e.currentTarget.setAttribute('aria-pressed', dim);
+    e.currentTarget.lastChild.textContent = t(dim ? 'brBright' : 'brDim');
+  };
+  function rest() {
+    cancelAnimationFrame(frame);
+    stopAudio();
+    wakeLock.off();
+    if (!focus) lastCue = undefined;
+    steps.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    resetShape();
+  }
+  sizes.onclick = e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    scale = lengths[button.dataset.length].scale;
+    exercise = patternAt(scale);
+    setup();
+  };
+  pace.onclick = e => {
+    const value = e.target.dataset.pace;
+    if (!value) return;
+    error.hidden = save('breathPace', { ...shared.breathPace, [id]: value });
+    if (!error.hidden) return;
+    exercise = patternAt(scale);
+    playCue = breathCues(settings, exercise);
+    paceChanged = true;
+    setup();
+  };
+  function showSetupTitle() {
+    if (box) {
+      // Present the same four labelled sides before the first breath.
+      action.innerHTML = steps.innerHTML;
+    } else action.textContent = focus ? t('ownRhythm') : cardMeta(id, exercise.phases);
+  }
   function setup() {
-    mode = 'setup';
+    rest();
+    state('setup');
     elapsed = repeated = 0;
-    count.textContent = clock(duration);
-    phase.textContent = t('habitats')[zone];
-    action.textContent = t('timeForYou');
-    guide.textContent = t(box ? 'boxGuide' : 'breathGuide');
-    steps.hidden = false;
-    primary.textContent = t('start') + ' · ' + clock(duration);
+    lastCue = undefined;
+    for (const b of pace.querySelectorAll('button'))
+      b.setAttribute('aria-pressed', b.dataset.pace === (settings.breathPace?.[id] ?? defaultPace(id)));
+    for (const b of sizes.children) {
+      const value = lengths[b.dataset.length].scale;
+      b.setAttribute('aria-pressed', value === scale);
+      b.querySelector('b').textContent = clock(patternAt(value).duration);
+    }
+    count.textContent = clock(exercise.duration);
+    phase.textContent = '';
+    showSetupTitle();
+    hint();
+    primary.textContent = t('start') + ' · ' + clock(exercise.duration);
     secondary.hidden = true;
   }
   function begin() {
-    mode = 'play';
+    stopAudio();
+    state('play');
     startedAt = performance.now() - elapsed;
     primary.textContent = t('pause');
     secondary.hidden = false;
     secondary.textContent = t(closing ? 'skip' : 'end');
-    // The app may have gone into the background during the workout's save or final delay.
     if (document.hidden) return pause();
     wakeLock.on();
+    if (focus) {
+      phase.textContent = '';
+      action.textContent = t('ownRhythm');
+      guide.textContent = '';
+    }
     tick(performance.now());
   }
   function pause() {
     rest();
-    mode = 'pause';
-    // Resume standalone exercises on a fresh inhale, never halfway through a hold.
-    if (!closing) {
+    state('pause');
+    if (!focus) {
+      // Always rejoin at an inhale, even halfway through closing breaths.
       const partial = elapsed % (exercise.cycle * 1000);
       repeated += partial;
       elapsed -= partial;
     }
-    count.textContent = clock(Math.ceil(duration - elapsed / 1000));
-    phase.textContent = t(title);
+    count.textContent = clock(Math.ceil(exercise.duration - elapsed / 1000));
+    phase.textContent = '';
     action.textContent = t('paused');
-    guide.textContent = t('naturalBreath');
+    hint();
     primary.textContent = t('resume');
   }
-  function complete() {
-    if (closing) return dialog.close();
+  function complete(natural = false) {
     rest();
-    mode = 'done';
-    count.textContent = clock(Math.floor((repeated + Math.min(elapsed, duration * 1000)) / 1000));
-    phase.textContent = t(title);
-    action.textContent = t('done');
+    state('done');
+    primary.focus({ preventScroll: true });
+    if (natural && sound() === 'pings') ringMinuteBell(true);
+    count.textContent = closing ? '' : clock(Math.floor((repeated + Math.min(elapsed, exercise.duration * 1000)) / 1000));
+    phase.textContent = '';
+    action.textContent = t('brRest');
     guide.textContent = t('naturalBreath');
-    steps.hidden = true;
     primary.textContent = t('done');
-    secondary.textContent = t('again');
+    secondary.hidden = closing && !reward;
+    secondary.textContent = t(closing ? 'brReward' : 'again');
   }
   function tick(now) {
-    if (!dialog.open) return;
+    if (!dialog.open || mode !== 'play') return;
     elapsed = Math.max(0, now - startedAt);
     const s = elapsed / 1000;
-    const current = currentBreath(exercise, s);
-    if (!current) return complete();
-    const { size, index, fraction, round, remaining, key, age } = current;
-    if (!quiet()) {
-      bud.style.transform = 'scale(' + (0.63 + 0.37 * size) + ')';
-      bud.firstElementChild.style.transform = 'rotate(' + 18 * size + 'deg)';
-      track?.setAttribute('stroke-dashoffset', 4 - index - fraction);
+    if (s >= exercise.duration) return complete(true);
+    setText(count, clock(Math.ceil(exercise.duration - s)));
+    if (focus) {
+      const minute = Math.floor(s / 60);
+      if (minute && minute !== lastCue && s % 60 < .15 && playCue?.()) lastCue = minute;
+    } else {
+      paced(s);
     }
-    setText(count, clock(Math.ceil(duration - s)));
-    setText(phase, t('breathCount') + ' ' + (round + 1) + ' / ' + rounds + ' · ' + secondsLabel(remaining));
-    setText(action, t(key));
+    frame = requestAnimationFrame(tick);
+  }
+  function stepHint({ key, index }) {
+    if (key === 'holdBreath') return t(index === 1 ? 'brNextOut' : 'brNextIn');
+    if (key === 'inhale') return t('noseIn');
+    return t(hum ? 'humRelease' : 'mouthOut');
+  }
+  function drawBreath({ size, index, fraction, key }) {
+    if (!quiet()) {
+      bud.style.transform = 'scale(' + (0.73 + 0.27 * size) + ')';
+      shape.style.transform = 'scale(' + (0.72 + 0.28 * size) + ')';
+      shape.style.setProperty('--breath-light', .33 + .6 * size);
+      track?.setAttribute('stroke-dashoffset', 4 - 4 * (index + fraction) / exercise.phases.length);
+    }
+    setText(action, phaseLabel(hum, key));
+  }
+  function paced(s) {
+    const breath = currentBreath(exercise, s);
+    const { index, round, remaining, key, age } = breath;
+    drawBreath(breath);
+    setText(phase, t('breathCount') + ' ' + (round + 1) + ' / ' + exercise.rounds + ' · ' + secondsLabel(remaining));
     if (!steps.children[index].hasAttribute('aria-current')) {
       steps.querySelector('[aria-current]')?.removeAttribute('aria-current');
       steps.children[index].setAttribute('aria-current', 'step');
     }
-    // Never queue a late cue after a slow download or a stalled animation frame.
-    const cue = round * phases.length + index;
-    // If audio arrives mid-cycle, the first audible instruction must still be an inhale.
-    if (cue !== lastCue && age < 0.15 && (key === 'inhale' || cue === lastCue + 1) && playCue?.(key)) lastCue = cue;
-    setText(guide, t(key === 'inhale' ? 'noseIn' : key === 'exhale' ? 'mouthOut' : 'boxGuide'));
-    frame = requestAnimationFrame(tick);
+    if (key === 'inhale' && round !== lastCue && age < .15) {
+      lastCue = round;
+      soundFailed = false;
+      if (playCue && !playCue(unavailable)) unavailable();
+    }
+    setText(guide, soundFailed ? t('brSoundError') : stepHint(breath));
   }
   function visibility() {
-    if (document.hidden && mode === 'play') pause();
+    if (!document.hidden) return;
+    if (mode === 'play') pause();
+    else {
+      stopAudio();
+      if (mode !== 'done') hint();
+    }
   }
   document.addEventListener('visibilitychange', visibility);
   dialog.onclose = () => {
@@ -183,22 +352,33 @@ function openSession(exercise, zone, onClose, cues) {
     document.removeEventListener('visibilitychange', visibility);
     dialog.onclose = null;
     dialog.replaceChildren();
-    onClose?.();
+    if (paceChanged) updateCard();
+    onClose?.(showReward);
   };
   find('.br-x').onclick = () => dialog.close();
   primary.onclick = () => {
     if (mode === 'done') dialog.close();
     else if (mode === 'play') pause();
     else {
-      if (voiceGuide.enabled) unlockAudio();
+      if (sound() !== 'silent') unlockAudio();
       begin();
     }
   };
   secondary.onclick = () => {
-    if (mode === 'done') setup();
-    else complete();
+    if (mode !== 'done') complete();
+    else if (!closing) setup();
+    else {
+      showReward = true;
+      dialog.close();
+    }
   };
   dialog.showModal();
+  // A quiet finish can also open directly on the rest screen, without closing breaths.
+  if (closing && cues === undefined) {
+    find('#br-heading').textContent = workoutTitle;
+    return complete();
+  }
+  playCue = closing ? cues : breathCues(settings, exercise);
   if (closing) begin();
   else setup();
 }

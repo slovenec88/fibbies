@@ -8,7 +8,7 @@ const sl = require('../voice/sl/index.json');
 const host = '127.0.0.2';
 const types = {
   html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json',
-  ogg: 'audio/ogg', webmanifest: 'application/manifest+json', woff2: 'font/woff2', svg: 'image/svg+xml', png: 'image/png',
+  wav: 'audio/wav', mp3: 'audio/mpeg', ogg: 'audio/ogg', webmanifest: 'application/manifest+json', woff2: 'font/woff2', svg: 'image/svg+xml', png: 'image/png',
 };
 
 // Hold the worker until the first spoken cue is requested, as on a slow first install.
@@ -49,6 +49,10 @@ async function run(browser) {
   await page.click('[data-goal=breath]');
   await page.evaluate(() => Promise.all(['unrelated-cache', 'fibbies-v1'].map(key => caches.open(key))));
   await page.click('[data-breath=slow]');
+  await page.evaluate(async () => {
+    const { hasClips, clipFor } = await import('./js/voice-clips.js');
+    if (await hasClips()) await fetch(clipFor('Vdih'));
+  });
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   const ready = await page.evaluate(async count => {
     const cache = await caches.open('fibbies-voice');
@@ -105,6 +109,19 @@ async function run(browser) {
     await ctx.close();
     return durations;
   });
+  await page.click('[data-breath=slow]');
+  assert.ok(await page.isChecked('.br-switch input'));
+  await page.evaluate(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    window.tones = [];
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer?.duration > 3) window.tones.push(this.playbackRate.value);
+      return start.apply(this, args);
+    };
+  });
+  await page.click('.br-go');
+  await page.waitForFunction(() => window.tones.length > 0);
+  await page.click('.br-x');
   await page.click('[data-panel=today]');
   await page.locator('.mission').first().click();
   await page.waitForSelector('#dt-start .launch-buddy');

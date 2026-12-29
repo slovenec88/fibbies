@@ -1,0 +1,198 @@
+// Exercise the real dialog and Web Audio graph with an independently advanced practice clock.
+const { chromium, firefox } = require('playwright-core');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+async function run(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'en', serviceWorkers: 'block' });
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://localhost') return route.abort();
+    return route.fulfill({ path: path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname) });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('fibbies.safety-seen', '1');
+    if (!localStorage.getItem('limber.settings'))
+      localStorage.setItem('limber.settings', '{"voice":false,"scale":1.25}');
+    const start = AudioBufferSourceNode.prototype.start;
+    const stop = AudioBufferSourceNode.prototype.stop;
+    window.tones = [];
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer?.duration > 3) tones.push({ rate: this.playbackRate.value, note: this });
+      return start.apply(this, args);
+    };
+    AudioBufferSourceNode.prototype.stop = function (...args) {
+      const current = tones.find(t => t.note === this);
+      if (current && !args.length) current.cancelled = true;
+      return stop.apply(this, args);
+    };
+  });
+  await page.goto('http://localhost/');
+  const click = selector => page.click(selector);
+  const shot = async name => {
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'practice-' + name + '.png') });
+  };
+  await click('[data-panel=catalog]');
+  await click('[data-goal=breath]');
+  await click('[data-breath=box]');
+  assert.equal(await page.innerText('.lengths [aria-pressed=true] b'), '2:08');
+  assert.ok(await page.isChecked('.br-switch input'));
+  assert.equal(await page.locator('.br-audio, .br-preview, [data-guide], #br-options').count(), 0);
+  assert.equal(await page.evaluate(() => tones.length), 0);
+  const unavailable = process.env.NO_AUDIO_DEVICE === '1';
+  await click('.br-go');
+  if (unavailable) {
+    await page.waitForFunction(() => document.querySelector('#br-guide').textContent.includes('Sound unavailable'));
+  } else await page.waitForFunction(() => tones.length === 1);
+  await click('.br-go');
+  if (!unavailable) assert.ok(await page.evaluate(() => tones[0].cancelled));
+  await page.uncheck('.br-switch input');
+  await click('.br-go');
+  await click('.br-dim');
+  await shot('dim');
+  assert.ok(await page.locator('.br-orbit').isVisible());
+  await click('.br-go');
+  await page.check('.br-switch input');
+  await click('.br-x');
+  await page.reload();
+  await click('[data-panel=catalog]');
+  await click('[data-goal=breath]');
+  await page.evaluate(() => {
+    const frame = window.requestAnimationFrame;
+    let tick, now = 0;
+    window.requestAnimationFrame = fn => fn.name === 'tick' ? (tick = fn, 0) : frame(fn);
+    performance.now = () => now;
+    window.advance = ms => tick(now += ms);
+  });
+  const advance = ms => page.evaluate(delta => window.advance(delta), ms);
+  const checkTones = async n => assert.equal(await page.evaluate(() => tones.length), unavailable ? 0 : n);
+  for (const id of ['slow', 'long', 'box', 'focus']) {
+    await click('[data-breath=' + id + ']');
+    const durations = id === 'box' ? ['0:32', '1:04', '2:08', '3:12'] : ['2:00', '5:00', '10:00', '15:00'];
+    assert.ok(await page.isChecked('.br-switch input'));
+    for (const [i, time] of durations.entries()) {
+      await click('[data-length="' + i + '"]');
+      assert.equal(await page.innerText('.lengths [aria-pressed=true] b'), time);
+      assert.ok((await page.innerText('.br-go')).endsWith(time));
+    }
+    await click('[data-length="0"]');
+    await shot(id + '-ready');
+    await page.evaluate(() => { tones.length = 0; });
+    await click('.br-go');
+    if (!unavailable && id !== 'focus') await page.waitForFunction(() => tones.length === 1);
+    await shot(id + '-start');
+    if (id === 'box') {
+      for (let i = 0; i < 3; i++) await advance(4000);
+      await checkTones(1);
+      await advance(20000);
+      await checkTones(1);
+    } else if (id === 'focus') {
+      await advance(59999);
+      await checkTones(0);
+      await advance(1);
+      await click('.br-go');
+      await click('.br-go');
+      await checkTones(1);
+      await advance(60000);
+      await checkTones(3);
+    } else {
+      const first = id === 'slow' ? 3000 : 4000;
+      await advance(first);
+      await shot(id + '-exhale');
+      await advance(120000 - first);
+      await checkTones(1);
+    }
+    assert.equal(await page.getAttribute('#breathe', 'data-state'), 'done');
+    await shot(id + '-done');
+    await click('.br-go');
+    await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
+  }
+  for (const id of ['slow', 'long', 'box']) {
+    await click('[data-breath=' + id + ']');
+    assert.equal(await page.locator('#breathe select').count(), 0);
+    assert.equal(await page.isVisible('#br-options'), false);
+    await click('[data-pace=slower]');
+    await click('[data-length="1"]');
+    assert.equal(await page.innerText('.lengths [aria-pressed=true] b'), id === 'box' ? '1:36' : '5:00');
+    await shot(id + '-slower');
+    await click('.br-go');
+    await click('.br-dim');
+    await page.waitForTimeout(800);
+    const shape = () => page.locator(id === 'box' ? '.br-orbit .br-square' : '.br-halo').evaluate(el =>
+      [el.getBoundingClientRect().width, Number(getComputedStyle(el).opacity)]);
+    const small = await shape();
+    await shot(id + '-dim-small');
+    await advance(id === 'slow' ? 5000 : 6000);
+    const large = await shape();
+    await shot(id + '-dim-large');
+    assert.ok(large[0] > small[0] && large[1] > small[1]);
+    if (id === 'box') {
+      await advance(6000);
+      assert.deepEqual(await shape(), large);
+    }
+    await advance(id === 'slow' ? 5000 : id === 'box' ? 6000 : 9000);
+    assert.deepEqual(await shape(), small);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.breath), id);
+    await click('[data-breath=' + id + ']');
+    assert.equal(await page.getAttribute('[data-pace=slower]', 'aria-pressed'), 'true');
+    await click('[data-pace=steady]');
+    await click('.br-x');
+    await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
+  }
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await click('[data-breath=box]');
+  await shot('compact');
+  for (const [width, height] of [[720,390], [568,320], [568,280], [320,568]]) {
+    await page.setViewportSize({ width, height });
+    assert.equal(await page.locator('#br-action > span:visible').count(), 4);
+    assert.ok(await page.evaluate(() => document.querySelector('#br-action').getBoundingClientRect().bottom <=
+      document.querySelector('.br-orbit').getBoundingClientRect().top));
+    assert.ok(await page.locator('#breathe').evaluate(el => el.scrollHeight <= el.clientHeight + 1));
+  }
+  await page.uncheck('.br-switch input');
+  await page.evaluate(() => { tones.length = 0; });
+  await click('.br-go');
+  await advance(4000);
+  await advance(124000);
+  await checkTones(0);
+  assert.deepEqual(await page.evaluate(() => {
+    const { voice, scale, breathGuidance } = JSON.parse(localStorage['limber.settings']);
+    return [voice, scale, breathGuidance, localStorage.getItem('limber.history')];
+  }), [false, 1.25, 'silent', null]);
+  await click('.br-go');
+  await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
+  await click('[data-breath=slow]');
+  await page.check('.br-switch input');
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage['limber.settings']);
+    saved.breathPace.slow = 'slower';
+    saved.breathGuidance = 'silent';
+    localStorage['limber.settings'] = JSON.stringify(saved);
+    dispatchEvent(new StorageEvent('storage', { key: 'limber.settings', storageArea: localStorage }));
+  });
+  await click('[data-length="0"]');
+  assert.equal(await page.getAttribute('[data-pace=steady]', 'aria-pressed'), 'true');
+  assert.ok(await page.isChecked('.br-switch input'));
+  await click('.br-go');
+  if (!unavailable) await page.waitForFunction(() => tones.some(t => Math.abs(t.note.buffer.duration - 6) < .1));
+  await click('.br-x');
+  await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
+  await click('[data-breath=slow]');
+  assert.equal(await page.getAttribute('[data-pace=slower]', 'aria-pressed'), 'true');
+  assert.equal(await page.isChecked('.br-switch input'), false);
+  assert.deepEqual(errors, []);
+  console.log('Passed lengths, preferences, silence, dim view and',
+    unavailable ? 'visual fallback without an audio device' : 'pause cancellation, focus bells and full cycles');
+}
+
+(async () => {
+  const browser = process.env.BROWSER === 'firefox' ? await firefox.launch()
+    : await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  try { await run(browser); } finally { await browser.close(); }
+})();

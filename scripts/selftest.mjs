@@ -25,12 +25,114 @@ async function test(name, fn) {
 const profile = (xp) => JSON.stringify({ xp, fibers: xp, chests: 1, fibs: [], dex: {} });
 const reset = (data) => { mem.clear(); for (const [k, v] of Object.entries(data)) mem.set(k, v); };
 
+await test('shaking: stage boundaries, stable supports and stillness', async () => {
+  const { sequences, stageAt, total, shakePose } = await import(new URL('shake-motion.js', root));
+  const sample = index => Array.from({ length: 600 }, (_, i) => shakePose(index, i / 30, 40, false));
+  const shaking = sample(1);
+  const heights = shaking.map(p => p.h[1]);
+  assert.ok(Math.max(...heights) - Math.min(...heights) > 8);
+  assert.ok(shaking.some(p => p.hN[0] < p.h[0]));
+  assert.ok(sample(3).some(p => Math.max(p.hN[1], p.hF[1]) < 38));
+  assert.deepEqual(sequences.map(total), [180, 380, 840, 1200]);
+  for (const row of sequences) {
+    let time = 0;
+    for (const [index, duration] of row.entries()) {
+      assert.equal(stageAt(row, time).index, index);
+      assert.equal(stageAt(row, time + duration - .001).index, index);
+      time += duration;
+      for (const seated of [true, false]) {
+        const at = seconds => shakePose(index, seconds, duration, seated);
+        const initial = at(0);
+        assert.deepEqual(at(duration), initial);
+        for (let frame = 1; frame <= 180; frame++) {
+          const pose = at(frame / 30);
+          assert.deepEqual(pose.fN, initial.fN);
+          assert.deepEqual(pose.fF, initial.fF);
+          if (seated) assert.deepEqual(pose.h, initial.h);
+          if ([0, 2, 4].includes(index)) assert.deepEqual(pose, initial);
+        }
+      }
+    }
+    assert.equal(stageAt(row, time), null);
+  }
+});
+
+await test('shaking: room for speech, real stillness and a music-led dance', async () => {
+  const { sequences, stageAt, cuesFor, shakePose } = await import(new URL('shake-motion.js', root));
+  const { t, getLang, setLang } = await import(new URL('i18n.js', root));
+  const previous = getLang();
+  setLang('en');
+  const copy = t('shaking');
+  setLang(previous);
+  assert.deepEqual([0, 8, 248, 286, 366].map(s => stageAt(sequences[1], s).index), [0, 1, 2, 3, 4]);
+  for (const row of sequences) for (const [index, duration] of row.entries()) {
+    for (const seated of [true, false]) {
+      const cues = cuesFor(index, duration, copy, seated);
+      assert.equal(cues[0].at, 0);
+      for (const [i, cue] of cues.entries()) {
+        const gap = (cues[i + 1]?.at ?? duration) - cue.at;
+        assert.ok(gap > 1 + .43 * cue.text.split(' ').length, cue.text);
+      }
+      if (index === 1) assert.equal(cues.at(-1).at, duration - 10);
+      if (index === 2 && duration === 38) assert.deepEqual(cues.map(c => c.at), [0, 6, 32]);
+      if (index === 3) assert.ok(cues[1].at > duration / 2);
+    }
+  }
+  const demo = Array.from({ length: 210 }, (_, i) => shakePose(3, i / 30, 7, false));
+  assert.ok(demo.some(p => Math.max(p.hN[1], p.hF[1]) < 38));
+});
+
+await test('movement: every language guides both postures in its own words', async () => {
+  const { LANGS, getLang, setLang, t } = await import(new URL('i18n.js', root));
+  const { cuesFor, sequences } = await import(new URL('shake-motion.js', root));
+  const before = getLang();
+  setLang('en');
+  const english = t('shaking');
+  try {
+    for (const { id } of LANGS) {
+      setLang(id);
+      const copy = t('shaking');
+      assert.equal(copy.titles.length, 5);
+      if (id !== 'en') assert.notEqual(copy.invitation, english.invitation);
+      for (const seated of [true, false]) for (const [phase, seconds] of sequences[1].entries()) {
+        const cues = cuesFor(phase, seconds, copy, seated);
+        assert.equal(cues.length, [1, 10, 3, 3, 2][phase]);
+        assert.ok(cues.every(cue => typeof cue.text === 'string' && cue.text.trim()));
+      }
+    }
+  } finally { setLang(before); }
+});
+
+await test('breathing: slower pace preserves session minutes or whole box rounds', async () => {
+  const { practice, lengths, currentBreath } = await import(new URL('breath-patterns.js', root));
+  for (const { scale, boxes, minutes } of lengths) {
+    for (const [id, times] of [['slow', [5, 5]], ['long', [6, 9]], ['box', [6, 6, 6, 6]]]) {
+      const p = practice(id, scale, 'slower');
+      assert.deepEqual(p.phases.map(x => x.seconds), times);
+      assert.equal(p.duration, id === 'box' ? boxes * 24 : minutes * 60);
+      assert.equal(p.duration % p.cycle, 0);
+      assert.deepEqual(practice(id, scale, 'steady'), practice(id, scale));
+      if (id === 'box') {
+        assert.equal(currentBreath(p, 8).size, 1);
+        assert.equal(currentBreath(p, 21).size, 0);
+      }
+    }
+  }
+});
+
 await test('breathing: exact phase boundaries, whole breaths and total time', async () => {
-  const { currentBreath, exercises, ending } = await import(new URL('breath-patterns.js', root));
-  for (const [pattern, duration, times] of [
-    [exercises.slow, 300, [3, 3]], [exercises.long, 300, [4, 6]],
-    [exercises.box, 64, [4, 4, 4, 4]], [ending, 24, [4, 4]],
-  ]) {
+  const { currentBreath, practice, ending } = await import(new URL('breath-patterns.js', root));
+  const cases = [[ending, 24, [4, 4]]];
+  for (const [scale, seconds, boxSeconds] of [[.8, 120, 32], [1, 300, 64], [1.25, 600, 128], ['flex', 900, 192]]) {
+    cases.push([practice('hum', scale), seconds, [5, 7]], [practice('hum', scale, 'steady'), seconds, [4, 6]]);
+    cases.push([practice('slow', scale), seconds, [3, 3]], [practice('long', scale), seconds, [4, 6]],
+      [practice('box', scale), boxSeconds, [4, 4, 4, 4]]);
+    const focus = practice('focus', scale);
+    assert.equal(focus.duration, seconds);
+    assert.deepEqual(focus.phases, []);
+  }
+  for (const [pattern, duration, times] of cases) {
+    assert.equal(pattern.duration, duration);
     let second = 0;
     for (let round = 0; second < duration; round++) {
       for (const [index, time] of times.entries()) {

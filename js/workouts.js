@@ -1,6 +1,6 @@
 import { ROUTINES, FOCUS, routineSeconds } from './data.js';
-import { exercises } from './breath-patterns.js';
-import { breathingCard, startBreathing } from './breathing.js';
+import { breathingInfo, breathingThumb, startBreathing } from './breathing.js';
+import { shakingInfo, shakingThumb, startShaking } from './shaking.js';
 import { critterSVG, esc } from './critter.js';
 import { fibbie } from './fibbies.js';
 import { Figure } from './figure.js';
@@ -24,6 +24,7 @@ const areas = {
   feet: 'happy-feet strong-feet calf-sos',
   full: 'head-to-toe full-warmup full-cooldown full-body full-circuit full-endurance top5-strength',
 };
+const goalName = key => key === 'breath' ? t('mindfulnessTitle') : t('workouts')[key];
 const art = ([k, id, bg, c, ink, theme], index) => {
   const sceneArt = {
     sun: '<circle cx="32" cy="57" r="13" fill="#fff9cd"/><path class="drift" d="M7 67q0-6 7-5 5-12 15 0 7 0 7 5" fill="white"/>',
@@ -38,7 +39,7 @@ const art = ([k, id, bg, c, ink, theme], index) => {
       '<g class="bubbles" stroke="white" stroke-width="2" fill="#ffffff38"><circle cx="38" cy="51" r="8"/><circle cx="19" cy="65" r="5"/><circle cx="55" cy="66" r="3"/></g>',
   }[theme];
   return `<button class="place" data-goal="${k}" style="--delay:-${index * 0.8}s;--wash:${bg};--hill:${c};--ink:${ink}">
-    <b>${esc(t('workouts')[k])}</b>
+    <b>${esc(goalName(k))}</b>
     <svg class="land" aria-hidden="true" viewBox="0 0 160 110" preserveAspectRatio="xMidYMax meet">
       ${sceneArt}
       <path opacity=".34" d="M0 87Q30 69 70 80T160 62V110H0Z"/>
@@ -88,6 +89,8 @@ export function createWorkouts({
   catalog,
   homeScroll,
   settings,
+  saveSetting,
+  beginQuietReturn,
   currentHabitat,
   durationBadge,
   movesText,
@@ -119,7 +122,7 @@ export function createWorkouts({
     search = false,
     landingScroll = 0,
     searchScroll = 0;
-  const label = (key) => t('workouts')[key] ?? t('focus.' + key);
+  const label = (key) => goalName(key) ?? t('focus.' + key);
   const category = (r) => (r.cat === 'strength' ? 'power' : r.cat === 'breath' ? 'breath' : 'stretch');
 
   function section(r) {
@@ -133,12 +136,9 @@ export function createWorkouts({
   function results() {
     const query = normalize(term);
     const words = query.split(' ');
-    const breathing = Object.entries(exercises).map(([id, e]) => ({
-      id,
-      title: t(e.title),
-      cat: 'breath',
-      duration: e.duration,
-    }));
+    const breathing = ['slow', 'long', 'box', 'hum', 'focus'].map(id => breathingInfo(id, settings));
+    breathing.push(shakingInfo(settings));
+    for (const r of breathing) r.cat = 'breath';
     const rows = [];
     for (const r of [...ROUTINES, ...breathing]) {
       let rank;
@@ -146,7 +146,8 @@ export function createWorkouts({
         const aliases = Object.keys(areas)
           .filter((key) => areas[key].includes(r.id))
           .map(label);
-        const keywords = [r.title, label(r.id), label(r.cat), label(category(r)), ...aliases, sectionForSearch(r)];
+        const keywords = [r.title, r.meta ?? label(r.id), label(r.cat), label(category(r)), ...aliases, sectionForSearch(r)];
+        if (['slow', 'long', 'box'].includes(r.id)) keywords.push(label(r.id));
         if (r.focus) keywords.push(label(r.focus));
         const haystack = normalize(keywords.join(' '));
         if (!words.every((w) => haystack.includes(w))) continue;
@@ -169,16 +170,25 @@ export function createWorkouts({
   }
 
   function sectionForSearch(r) {
-    if (r.cat === 'breath') return t('mindfulnessTitle');
+    if (r.cat === 'breath') return t('workouts').breath;
     return r.cat === 'strength' ? label('strength') : t('stretchingTitle');
   }
 
   function card({ r, seconds }, wide = false) {
     const breath = r.cat === 'breath';
-    const b = breath ? breathingCard(r.id, durationBadge) : document.createElement('button');
-    if (!breath) {
-      b.className = 'routine-card ripple';
-      b.dataset.hue = '';
+    const b = document.createElement('button');
+    b.className = 'routine-card ripple';
+    b.dataset.hue = '';
+    if (breath) {
+      b.dataset.breath = r.id;
+      b.setAttribute('aria-haspopup', 'dialog');
+      b.innerHTML = `<span class="rc-thumb" aria-hidden="true"></span>
+        <span><span class="rc-title">${esc(r.title)}</span><span class="rc-meta">${esc(r.meta)}</span></span>
+        ${durationBadge(seconds)}`;
+      const thumb = b.querySelector('.rc-thumb');
+      if (r.id === 'shake') thumb.append(shakingThumb());
+      else thumb.innerHTML = breathingThumb(r.id);
+    } else {
       b.style.setProperty('--h', r.hue);
       b.dataset.open = r.id;
       const caption = search ? label(category(r)) + ' · ' + movesText(r) : label(r.id);
@@ -204,7 +214,7 @@ export function createWorkouts({
       b.replaceChildren(mount);
       b.insertAdjacentHTML(
         'beforeend',
-        `<span class="intro"><b>${esc(r.title)}</b><span>${esc(label(r.id))}</span></span>`,
+        `<span class="intro"><b>${esc(r.title)}</b><span>${esc(r.meta ?? label(r.id))}</span></span>`,
       );
     }
     return b;
@@ -340,7 +350,16 @@ export function createWorkouts({
     if (!button) return;
     const { act, goal, sub: choice, breath } = button.dataset;
     if (breath) {
-      startBreathing(breath, currentHabitat());
+      const dialog = document.querySelector('#breathe');
+      if (dialog.open || dialog.onclose) return;
+      beginQuietReturn();
+      if (breath === 'shake') startShaking(currentHabitat(), settings, saveSetting);
+      else startBreathing(breath, currentHabitat(), settings, saveSetting, () => {
+        renderList();
+        const selector = '[data-breath="' + breath + '"]';
+        const kind = button.classList.contains('widePick') ? '.widePick' : ':not(.widePick)';
+        (find(selector + kind) ?? find(selector) ?? find('[data-act=back]')).focus({ preventScroll: true });
+      });
       return;
     }
     if (goal) {

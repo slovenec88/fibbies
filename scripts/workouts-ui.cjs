@@ -149,14 +149,14 @@ async function run(browser, locale) {
   await click(back);
   await click('[data-goal=all]');
   const all = await ids();
-  assert.equal(all.length, 53);
-  assert.equal(new Set(all).size, 52);
+  assert.equal(all.length, 56);
+  assert.equal(new Set(all).size, 55);
   await fits('all');
   await click('[data-sub=power]');
   assert.equal((await ids()).length, 24);
   await click('[data-sub=breath]');
   await checkAccent();
-  assert.equal((await ids()).length, 4);
+  assert.equal((await ids()).length, 7);
   await click(back);
   await click('[data-goal=strength]');
   await fits('strength');
@@ -169,6 +169,12 @@ async function run(browser, locale) {
   await click('[data-goal=neck]');
   await fits('neck');
   await click('[data-act=search]');
+  if (locale === 'en') {
+    for (const [term, id] of [['slower', 'long'], ['equal phases', 'box'], ['humming', 'hum'], ['shaking', 'shake']]) {
+      await page.fill('#finder input', term);
+      assert.ok((await ids()).includes(id));
+    }
+  }
   const word = await page.evaluate(async () => (await import('/js/i18n.js')).t('workouts').hips);
   await page.fill('#finder input', word);
   assert.ok((await ids()).includes('tight-hips'));

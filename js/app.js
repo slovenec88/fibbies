@@ -7,7 +7,7 @@ import { macro } from './garden.js';
 import { closeCamera } from './camera.js';
 import { launchControl, launchQuick, cancelFlight } from './launch.js';
 import { createWorkouts } from './workouts.js';
-import { openBreathing, breathCues, canWindDown, windDownSeconds } from './breathing.js';
+import { guidancePicker, openBreathing, breathCues, canWindDown, windDownSeconds } from './breathing.js';
 import { Figure } from './figure.js';
 import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
 import { wakeLock } from './wakelock.js';
@@ -34,6 +34,12 @@ setupInstallPrompt();
 // ---------- Storage ----------
 // All reads and writes go through js/storage.js (unreadable data is rescued, failed writes reported).
 const settingChecks = {
+  shakeGuidance: value => ['voice', 'music', 'pings', 'silent'].includes(value),
+  breathPace: value => value && typeof value === 'object' && !Array.isArray(value) &&
+    Object.entries(value).every(([id, pace]) => ['slow', 'long', 'box', 'hum'].includes(id) && ['steady', 'slower'].includes(pace)),
+  breathHum: value => ['petal', 'silent'].includes(value),
+  breathGuidance: value => ['petal', 'voice', 'pings', 'silent'].includes(value),
+  focusGuidance: value => ['pings', 'silent'].includes(value),
   voice: value => typeof value === 'boolean',
   scale: value => [0.8, 1, 1.25, 'flex', '0.8', '1', '1.25'].includes(value),
   lang: value => LANGS.some(l => l.id === value),
@@ -46,6 +52,10 @@ const settingsSchema = {
 };
 function readSettings() {
   const saved = readJSON('limber.settings', {}, settingsSchema);
+  delete saved.shakeMusic;
+  delete saved.breathSound;
+  if (['pings', 'silent'].includes(saved.shakeGuidance)) saved.shakeGuidance = 'music';
+  if (['voice', 'pings'].includes(saved.breathGuidance)) saved.breathGuidance = 'petal';
   if (typeof saved.scale === 'string' && saved.scale !== 'flex') saved.scale = Number(saved.scale);
   return saved;
 }
@@ -53,7 +63,7 @@ const defaults = { voice: true, scale: 1, lang: getLang() };
 const settings = { ...defaults, ...readSettings() };
 // Sound cues and vibration are always on, and the look follows the phone (light/dark) in the app's
 // own colour: these were settings once, so drop any saved choice.
-for (const k of ['sound', 'haptics', 'mode', 'hue']) delete settings[k];
+for (const k of ['sound', 'haptics', 'mode', 'hue', 'breathTimings']) delete settings[k];
 // Session history. Streaks are counted from it, so keep plenty: 3000 entries is years of use (~250 KB).
 const HISTORY_MAX = 3000;
 const readLog = () => readJSON('limber.history', [], historySchema);
@@ -135,7 +145,7 @@ function frame(ts) {
   lastFrame = ts;
   framePending = false;
   if (!settingsView.hidden) return;
-  let running = currentView === 'home' && drawCards(ts);
+  let running = currentView === 'home' && !quietReturn && drawCards(ts);
   for (const a of animated) {
     if (!a.fig.svg.isConnected) { animated.delete(a); continue; }
     if (a.paused?.() || a.fig.svg.closest('.view:not(.active)')) continue;
@@ -177,7 +187,7 @@ function snackbar(msg) {
 // Wait for an unobstructed home screen, including after a direct link to a routine.
 let levelNoticePending = false;
 function showLevelNotice() {
-  if (!levelNoticePending || currentView !== 'home' || document.hidden || !safeToReload()) return;
+  if (quietReturn || !levelNoticePending || currentView !== 'home' || document.hidden || !safeToReload()) return;
   levelNoticePending = false;
   try { localStorage.setItem('limber.levels-v2', '1'); } catch { /* device storage unavailable */ }
   snackbar(t('levelsRebalanced'));
@@ -206,6 +216,7 @@ document.addEventListener('pointerdown', (e) => {
 
 // ---------- Views ----------
 let currentView = null;
+let quietReturn = false;
 let pendingReload = false; // a new app version is waiting for a safe moment to load
 // Nothing in progress that a reload would lose: a session, the chest show, or any open sheet or dialog.
 const safeToReload = () => settingsView.hidden && !session && !rewardPlayer && !document.querySelector('dialog[open]');
@@ -247,7 +258,7 @@ function show(name) {
     closeCamera();
     cancelFlight();
   }
-  if (name !== 'player' && document.startViewTransition && currentView && currentView !== name) {
+  if (!quietReturn && name !== 'player' && document.startViewTransition && currentView && currentView !== name) {
     const vt = document.startViewTransition(swap);
     vt.ready?.catch(() => {});
     viewTransition = vt;
@@ -330,7 +341,7 @@ const groupName = cat => cat === 'before' ? t('warmupLabel') : catOf(cat).label;
 
 const catalog = $('#catalog');
 const workouts = createWorkouts({
-  catalog, homeScroll, settings, currentHabitat, durationBadge, movesText, heroStretch, staticFig,
+  catalog, homeScroll, settings, saveSetting, beginQuietReturn, currentHabitat, durationBadge, movesText, heroStretch, staticFig,
   animate, wakeFigures, revealChange,
 });
 const albumPage = $('#album');
@@ -620,13 +631,30 @@ function bonusSeen() {
   return new Set(v && v.day === dayKey() && Array.isArray(v.cats) ? v.cats : []);
 }
 const freshCats = (done, seen) => [...done].filter((c) => !seen.has(c) && QUESTS.some((q) => q.cat === c));
+// Keep automatic home effects out of the return from a quiet session.
+
+function beginQuietReturn() {
+  quietReturn = true;
+  clearTimeout(bonusTimer);
+  $('#app').classList.add('quiet-return');
+}
+function endQuietReturn() {
+  quietReturn = false;
+  $('#app').classList.remove('quiet-return');
+  wakeFigures();
+}
+function resumeInteraction() {
+  if (quietReturn && currentView !== 'player' && !$('#breathe').open) endQuietReturn();
+}
+document.addEventListener('pointerdown', resumeInteraction, true);
+document.addEventListener('keydown', resumeInteraction, true);
 let bonusTimer = 0;
 function celebrateBonus(done) {
   clearTimeout(bonusTimer); // the card was redrawn: only the latest one celebrates
   const day = dayKey();
   // Save the celebration for a visible workout picker.
   bonusTimer = setTimeout(() => {
-    if (currentView !== 'home' || $('#progress-card').hidden || day !== dayKey()) return;
+    if (quietReturn || $('#breathe').open || currentView !== 'home' || $('#progress-card').hidden || day !== dayKey()) return;
     if (document.hidden) { document.addEventListener('visibilitychange', () => celebrateBonus(todaysCats(log, dayKey())), { once: true }); return; }
     const seen = bonusSeen();
     const fresh = freshCats(done, seen);
@@ -1030,7 +1058,7 @@ function renderDetail(r, override = null, windDown = false) {
       <span class="ms" aria-hidden="true">spa</span>
       <span><b>${t('threeBreaths')}</b><small>${t('afterLast')} · +${windDownSeconds}${t('sec')}</small></span>
       <input type="checkbox" class="switch" id="zen-check" ${windDown ? 'checked' : ''}>
-    </label>` : ''}
+    </label><div id="closing-guide" ${windDown ? '' : 'hidden'}></div>` : ''}
     <div class="detail-tip"><span aria-hidden="true" class="ms">volume_up</span><span>${t('soundTip')}</span></div>
     <div class="move-list"><h3>${t('whatYoullDo')}</h3></div>
     <div class="start-bar">
@@ -1040,7 +1068,14 @@ function renderDetail(r, override = null, windDown = false) {
   detailLandscape(v.querySelector('.detail-hero'), habitat);
   scheduleDayRefresh();
   const ending = v.querySelector('#zen-check');
-  if (ending) ending.onchange = () => { windDown = ending.checked; };
+  if (ending) {
+    const picker = $('#closing-guide');
+    guidancePicker(picker, settings, saveSetting);
+    ending.onchange = () => {
+      windDown = ending.checked;
+      picker.hidden = !windDown;
+    };
+  }
   const ml = v.querySelector('.move-list');
   const times = [];
   const addRow = ([id, secs, rest]) => {
@@ -1130,6 +1165,7 @@ let nextFig = null;
 const RING = 2 * Math.PI * 52;
 
 function startRoutine(id, scale = settings.scale, repeat = false, windDown = false, shortcut = null) {
+  if (quietReturn) endQuietReturn();
   unlockAudio();
   if (shortcut) launchQuick(shortcut);
   wakeLock.on();
@@ -1172,6 +1208,7 @@ function openPlayer(r, scale, windDown) {
   // Keep the displayed drop bonus even if the workout crosses the 2 AM reset.
   session.habitat = habitat;
   session.windDown = windDown && canWindDown(r);
+  session.quietFinish = session.windDown || r.cat === 'evening';
   // segments: one per hold
   $('#pl-segments').innerHTML = session.moves.map(() => '<div class="seg"><i></i></div>').join('');
   wakeLock.on();
@@ -1330,7 +1367,7 @@ $('#dlg-end-ok').onclick = () => dlgEnd.close('end');
 // A finished session left before the chest screen: say what was banked.
 function announceBanked() {
   clearTimeout(doneTimer);
-  if (!lastResult || lastResult.shown || !lastResult.reward) return false;
+  if (quietReturn || !lastResult || lastResult.shown || !lastResult.reward) return false;
   lastResult.shown = true;
   const rw = lastResult.reward;
   const msg = !rw.chest ? t('fibersStretched', { x: `+${fmtBig(rw.total)}` })
@@ -1341,6 +1378,10 @@ function announceBanked() {
 /** Ends the current session. Returns true when a "chest banked" message was queued. */
 function endSession() {
   if (!session) return false;
+  if (session.quietFinish) {
+    beginQuietReturn();
+    if (session.finished && lastResult) lastResult.shown = true;
+  }
   const banked = session.finished && announceBanked();
   session.destroy();
   session = null;
@@ -1398,9 +1439,11 @@ function finish(s, at = Date.now()) {
   }
   // Keep the normal return to home. Reveal the saved friend on the next visit to Album.
   if (reward?.chest && !reward.ranAway) pendingCatch = reward.fibbie;
-  // The completion line lasts longer than the delay before the first inhale.
-  const cues = s.windDown && reward ? breathCues() : null;
-  if (!cues) voiceGuide.say(t('say.done'));
+  const cues = s.windDown && reward ? breathCues(settings) : undefined;
+  if (s.quietFinish) {
+    beginQuietReturn();
+    if (reward && day === dayKey()) writeJSON(BONUS_SEEN, { day, cats: [...todaysCats(log, day)] });
+  } else voiceGuide.say(t('say.done'));
   lastResult = { routine: s.routine, scale: s.scale, windDown: s.windDown, secs, moves: moveCount(s.routine), reward, shown: false };
   wakeLock.off();
   clearTimeout(doneTimer);
@@ -1413,8 +1456,17 @@ function finish(s, at = Date.now()) {
       allowLeave = true;
       replace(`#/done/${s.routine.id}`);
     };
-    if (cues) openBreathing(s.habitat, showReward, cues);
-    else showReward();
+    if (!s.quietFinish) return showReward();
+    openBreathing({
+      zone: s.habitat, settings, save: saveSetting, cues, reward, workoutTitle: playerTitle(s.routine),
+      onClose(reveal) {
+        if (session !== s || currentView !== 'player') return;
+        if (reveal) {
+          endQuietReturn();
+          showReward();
+        } else leavePlayer();
+      },
+    });
   }, 900);
 }
 
@@ -1487,6 +1539,7 @@ const settingsError = $('#set-error');
 function saveSetting(key, value) {
   const error = key === 'scale' ? $('#scale-error') : settingsError;
   if (!writeJSON('limber.settings', { ...settings, [key]: value })) {
+    if (key.startsWith('breath') || key === 'focusGuidance' || key === 'shakeGuidance') return false;
     syncSettings();
     error.hidden = false;
     revealChange(error);
@@ -1853,7 +1906,7 @@ function showFirstVisitNote() {
   openSafety();
 }
 function welcomeHome() {
-  if (currentView === 'home') palWelcome();
+  if (!quietReturn && !$('#breathe').open && currentView === 'home') palWelcome();
 }
 $('#dlg-safety-ok').onclick = () => {
   try { localStorage.setItem(SAFETY_KEY, '1'); } catch { /* private browsing */ }

@@ -12,17 +12,11 @@ async function landscape(page, selector, habitat, wide) {
   await scene.locator('img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
 }
 
-// Force late audio and a mid-hold pause without depending on network or wall time.
+// Check elapsed time and a mid-hold pause without depending on network or wall time.
 async function interruptions(page) {
   const result = await page.evaluate(async () => {
-    const { voiceGuide } = await import('/js/audio.js');
-    const original = voiceGuide.prepareCues;
     const frame = window.requestAnimationFrame;
-    const calls = [];
-    let ready, next, time = 0;
-    voiceGuide.prepareCues = () => new Promise(resolve => {
-      ready = () => resolve(i => { calls.push(i); return true; });
-    });
+    let next, time = 0;
     window.requestAnimationFrame = fn => fn.name === 'tick' ? (next = fn, 0) : frame(fn);
     performance.now = () => time;
     const advance = ms => next(time = ms);
@@ -30,11 +24,8 @@ async function interruptions(page) {
     try {
       tap('[data-breath=box]');
       tap('.br-go');
-      ready();
-      await Promise.resolve();
-      await Promise.resolve();
       for (const ms of [500, 4000, 8000, 12000, 13000]) advance(ms);
-      const late = calls.slice();
+      const hold = document.querySelector('.br-steps [aria-current]').textContent;
       tap('.br-go');
       tap('.br-skip');
       const elapsed = document.querySelector('#br-count').textContent;
@@ -43,17 +34,19 @@ async function interruptions(page) {
       advance(17000);
       tap('.br-go');
       tap('.br-go');
+      const resumed = document.querySelector('.br-steps [aria-current]').textContent;
       advance(81000);
       const total = document.querySelector('#br-count').textContent;
       tap('.br-x');
-      return { late, elapsed, calls, total };
+      return { hold, elapsed, resumed, total };
     } finally {
       window.requestAnimationFrame = frame;
       delete performance.now;
-      voiceGuide.prepareCues = original;
     }
   });
-  assert.deepEqual(result, { late: [], elapsed: '0:13', calls: [0, 1, 0], total: '1:08' });
+  assert.notEqual(result.hold, result.resumed);
+  assert.equal(result.elapsed, '0:13');
+  assert.equal(result.total, '1:08');
   await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
 }
 
@@ -160,8 +153,8 @@ async function run(browser) {
     await click('#sheet-home .sheet-done');
     await click('[data-panel=catalog]');
     assert.equal(await page.locator('#progress-card + #mine').count(), 1);
-    const titles = { sl: 'Dihanje', de: 'Atmen', en: 'Breathe', es: 'Respirar',
-      fr: 'Respirer', it: 'Respirare', pt: 'Respirar' };
+    const titles = { sl: 'Umirjanje', de: 'Achtsamkeit', en: 'Mindfulness', es: 'Atención plena',
+      fr: 'Pleine conscience', it: 'Mindfulness', pt: 'Atenção plena' };
     assert.equal(await page.innerText('[data-goal=breath] b'), titles[locale]);
     await click('[data-goal=breath]');
     assert.ok(await page.locator('[data-breath=slow]').first().evaluate(b => b.scrollWidth <= b.clientWidth + 1));
@@ -184,11 +177,11 @@ async function run(browser) {
         return !dialog.open && !dialog.onclose;
       });
     }
-    assert.equal(await page.locator('#hits [data-breath]:not(.widePick)').count(), 3);
+    assert.equal(await page.locator('#hits [data-breath]:not(.widePick)').count(), 6);
     const dark = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
     const blue = dark ? 'oklch(0.37 0.085 262)' : 'oklch(0.9 0.07 262)';
-    for (const [mode, time, seconds] of [['slow', '5:00', [3, 3]], ['long', '5:00', [4, 6]], ['box', '1:04', [4, 4, 4, 4]]]) {
-      const card = page.locator('[data-breath="' + mode + '"]').first();
+    for (const [mode, time, seconds] of [['hum', '5:00', [5, 7]], ['slow', '5:00', [3, 3]], ['long', '5:00', [4, 6]], ['box', '1:04', [4, 4, 4, 4]]]) {
+      const card = page.locator('#hits .routine-card:not(.widePick)[data-breath="' + mode + '"]');
       const colors = await card.locator('.rc-thumb, .rc-dur').evaluateAll(nodes => nodes.map(el => getComputedStyle(el).backgroundColor));
       if (await card.evaluate(b => b.classList.contains('widePick'))) {
         assert.equal(await card.locator('.mount').evaluate(el => getComputedStyle(el).backgroundColor), blue);
@@ -200,8 +193,8 @@ async function run(browser) {
       assert.equal(await page.getAttribute('.br-scene', 'data-zen'), habitat);
       if (mode === 'slow') await landscape(page, '.br-scene', habitat, true);
       assert.equal(await page.innerText('#br-heading'), name);
-      assert.equal(await page.innerText('#br-count'), time);
-      assert.equal(await page.locator('[data-pace]').count(), 0);
+      assert.equal(await page.innerText('.lengths [aria-pressed=true] b'), time);
+      assert.equal(await page.locator('[data-pace]:visible').count(), 2);
       assert.deepEqual(await page.locator('.br-steps b').evaluateAll(nodes => nodes.map(n => parseInt(n.textContent))), seconds);
       await shot(mode);
       await click('.br-go');
@@ -211,7 +204,7 @@ async function run(browser) {
       assert.equal(await page.locator('.br-steps [aria-current]').count(), 1);
       await click('.br-skip');
       await click('.br-skip'); // replay
-      assert.equal(await page.innerText('#br-count'), time);
+      assert.equal(await page.innerText('.lengths [aria-pressed=true] b'), time);
       await click('.br-x');
       await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
     }
@@ -337,11 +330,21 @@ async function run(browser) {
         await click('.br-go');
         await page.waitForFunction(() => document.querySelector('#br-count').textContent === '0:23');
       }
-      assert.notEqual(await page.locator('.br-title').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
+      assert.equal(await page.locator('.br-title').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)');
       await shot('ending');
       if (locale === 'sl') await click('.br-skip');
-      else if (locale === 'fr') await page.keyboard.press('Escape');
-      else await page.waitForSelector('#breathe[open]', { state: 'hidden', timeout: 30000 });
+      else if (locale === 'fr') {
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#view-detail.active');
+        assert.equal(await page.locator('#view-done.active').count(), 0);
+        assert.deepEqual(await progress(), saved);
+        assert.deepEqual(errors, []);
+        await page.close();
+        continue;
+      }
+      await page.waitForSelector('#breathe[data-state=done]', { timeout: 30000 });
+      assert.equal(await page.locator('#view-done.active').count(), 0);
+      await click('.br-skip');
       await page.waitForSelector('.rw-chest');
       assert.deepEqual(await progress(), saved);
       if (locale === 'sl') {
@@ -358,6 +361,7 @@ async function run(browser) {
         assert.equal(JSON.parse(replayed[0]).length, 2);
         assert.equal(JSON.parse(replayed[1]).chests, 2);
         await click('.br-skip');
+        await click('.br-skip');
         await page.waitForSelector('#view-done.active');
         assert.deepEqual(await progress(), replayed);
         // Repeat directly from recent workouts without inheriting the last ending.
@@ -371,8 +375,12 @@ async function run(browser) {
         assert.equal(await page.evaluate(() => window.flights), 2);
         assert.equal(await page.innerText('#pl-routine'), 'Večerna sprostitev');
         await finish();
-        await page.waitForSelector('#view-done.active');
-        assert.equal(await page.locator('#breathe[open]').count(), 0);
+        await page.waitForSelector('#breathe[open][data-state=done]');
+        assert.equal(await page.innerText('#br-heading'), 'Večerna sprostitev');
+        await click('.br-go');
+        await page.waitForSelector('#view-home.active');
+        await page.waitForTimeout(900);
+        assert.equal(await page.locator('#snackbar.show, #view-done.active').count(), 0);
         assert.equal(JSON.parse((await progress())[0]).length, 3);
         assert.equal(JSON.parse((await progress())[1]).chests, 3);
       }

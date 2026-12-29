@@ -30,7 +30,7 @@ export function unlockAudio() {
   primeVoice();
 }
 
-function bell(freq, at = 0, dur = 0.6, gain = 0.22, type = 'sine') {
+function bell(freq, at = 0, dur = 0.6, gain = 0.22, type = 'sine', notes) {
   if (!ctx) return;
   if (ctx.state !== 'running') ctx.resume().catch?.(() => {});
   const t0 = ctx.currentTime + at;
@@ -44,6 +44,10 @@ function bell(freq, at = 0, dur = 0.6, gain = 0.22, type = 'sine') {
     v.gain.exponentialRampToValueAtTime(gain * g, t0 + 0.012);
     v.gain.exponentialRampToValueAtTime(0.0001, t0 + dur * (mult === 1 ? 1 : 0.5));
     o.connect(v).connect(master);
+    if (notes) {
+      notes.add(o);
+      o.onended = () => notes.delete(o);
+    }
     o.start(t0);
     o.stop(t0 + dur + 0.05);
   }
@@ -226,23 +230,6 @@ function primeVoice() {
 
 export const voiceGuide = {
   enabled: true,
-  // Timed cues must be ready as a set. Never queue a late instruction or switch
-  // voices halfway through an exercise if a recording is unavailable.
-  async prepareCues(texts) {
-    const lang = speechLang();
-    if (!this.enabled || !ctx || !(await hasClips()) || speechLang() !== lang) return;
-    const files = texts.map(clipFor);
-    if (!files.every(Boolean)) return;
-    try {
-      const clips = await Promise.all(files.map(file => prepareCue(ctx, file)));
-      return i => {
-        if (!this.enabled || speechLang() !== lang || ctx.state !== 'running') return;
-        this.stopDevice();
-        playClip(ctx, master, clips[i], true);
-        return true;
-      };
-    } catch { /* The visual guide still works offline without cached clips. */ }
-  },
   /**
    * Speaks `text`: the recorded neural voice when this line was recorded, otherwise the device voice.
    * `alt`: a name-free version of a line with a name in it (Fibbie names can't be recorded), used
@@ -259,8 +246,33 @@ export const voiceGuide = {
     if (interrupt) { stopClips(); this.sayDevice(text, true); }
     else afterClips(() => this.sayDevice(text, false)); // after any recorded line still playing
   },
-  sayDevice(text, interrupt) {
-    if (native.speak(text, interrupt, speechLang())) return;
+  async warmMovement(text) {
+    if (!ctx || !await hasClips()) return;
+    const clip = clipFor(text);
+    if (clip) await prepareCue(ctx, clip).catch(() => {});
+  },
+  // Movement has its own sound setting. Keep late or cancelled loads from
+  // speaking over a new phase, even when the device voice is needed.
+  async sayMovement(text, current, ended, unavailable) {
+    const start = performance.now();
+    const clip = ctx && await hasClips() && clipFor(text);
+    if (!current()) return;
+    if (clip) {
+      let prepared;
+      try { prepared = await prepareCue(ctx, clip); } catch { /* use the device voice */ }
+      if (!current()) return;
+      if (performance.now() - start > 1000) return ended();
+      if (prepared) {
+        this.stopDevice();
+        const played = await playClip(ctx, master, prepared, true);
+        if (!current()) return;
+        if (played) return ended();
+      }
+    }
+    if (!this.sayDevice(text, true, unavailable, ended)) unavailable();
+  },
+  sayDevice(text, interrupt, unavailable, ended) {
+    if (native.speak(text, interrupt, speechLang())) return true;
     if (!('speechSynthesis' in window)) return;
     if (!voice && voicesKnown) return; // no voice for this language on this device
     try {
@@ -271,8 +283,13 @@ export const voiceGuide = {
       u.rate = PACE.rate;
       u.pitch = PACE.pitch;
       u.volume = 1;
+      if (ended) u.onend = ended;
+      if (unavailable) u.onerror = e => {
+        if (e.error !== 'interrupted' && e.error !== 'canceled') unavailable();
+      };
       speechSynthesis.speak(u);
-    } catch { /* ignore */ }
+      return true;
+    } catch { return false; }
   },
   /** Resolves true/false for "this device has a voice for the app language", or null if unknown. */
   async hasVoice() {
@@ -317,3 +334,150 @@ export const haptics = {
     }
   },
 };
+
+// Stop a complete breath or both notes of the final bell on interruption.
+const breathNotes = new Set();
+// Decode on demand. A late download must never play through a pause or the next cue.
+let cueGeneration = 0;
+const samples = new Map();
+function sample(url) {
+  if (!samples.has(url)) {
+    const pending = fetch(url).then(response => response.arrayBuffer())
+      .then(bytes => ctx.decodeAudioData(bytes))
+      .catch(error => { samples.delete(url); throw error; });
+    samples.set(url, pending);
+  }
+  return samples.get(url);
+}
+
+// Each recording spans one whole breath, including the transitions and box holds.
+const breathTracks = {
+  humming: { 10: 'js/sounds/hum10.mp3', 12: 'js/sounds/hum12.mp3' },
+  slowBreathing: { 6: 'js/sounds/petal33.mp3', 10: 'js/sounds/petal55.mp3' },
+  longExhale: { 10: 'js/sounds/petal46.mp3', 15: 'js/sounds/petal69.mp3' },
+  boxBreathing: { 16: 'js/sounds/petalbox4.mp3', 24: 'js/sounds/petalbox6.mp3' },
+  threeBreaths: { 8: 'js/sounds/petal44.mp3' },
+};
+
+export function petalGuide({ title, cycle }) {
+  const url = breathTracks[title][cycle];
+  if (ctx) sample(url).catch(() => {});
+  return unavailable => {
+    if (!ctx) return false;
+    const generation = ++cueGeneration;
+    const start = performance.now();
+    sample(url).then(buffer => {
+      const age = (performance.now() - start) / 1000;
+      if (generation !== cueGeneration) return;
+      if (age > .75 || ctx.state !== 'running') return unavailable?.();
+      const note = ctx.createBufferSource();
+      note.buffer = buffer;
+      note.connect(master);
+      breathNotes.add(note);
+      note.onended = () => breathNotes.delete(note);
+      note.start(0, age);
+    }).catch(() => {
+      if (generation === cueGeneration) unavailable?.();
+    });
+    return true;
+  };
+}
+
+const minuteBell = 'js/sounds/glass.wav';
+
+export function warmMinuteBell() {
+  if (ctx) sample(minuteBell).catch(() => {});
+}
+
+export function stopBreathNotes() {
+  cueGeneration++;
+  for (const note of breathNotes) {
+    note.stop();
+    note.disconnect();
+  }
+  breathNotes.clear();
+}
+
+// The final bell has a second, higher note.
+export function ringMinuteBell(done = false) {
+  if (ctx?.state !== 'running') return false;
+  const pitch = done ? .89 : 1;
+  const generation = ++cueGeneration;
+  const start = ctx.currentTime;
+  sample(minuteBell).then(buffer => {
+    if (generation !== cueGeneration || ctx.currentTime - start > .5) return;
+    function strike(rate, delay, level, length) {
+      const note = ctx.createBufferSource(), gain = ctx.createGain();
+      const at = ctx.currentTime + delay;
+      note.buffer = buffer;
+      note.playbackRate.value = rate;
+      gain.gain.setValueAtTime(level, at);
+      gain.gain.setValueAtTime(level, at + length * .55);
+      gain.gain.linearRampToValueAtTime(0, at + length);
+      note.connect(gain).connect(master);
+      breathNotes.add(note);
+      note.onended = () => breathNotes.delete(note);
+      note.start(at);
+      note.stop(at + length);
+    }
+    strike(pitch, 0, 1, 2.95);
+    if (done) strike(1.33, .55, .63, 2.5);
+  }).catch(() => {
+    if (generation === cueGeneration && ctx.currentTime - start < .5) bell(440 * pitch, 0, 1.5, .08, 'sine', breathNotes);
+  });
+  return true;
+}
+
+// Use the movement clock as the offset, including on resume. Decode once per track.
+export function movementScore(failed, interrupted) {
+  let phase, source, volume, level, offset, generation = 0;
+  let movementReady = false;
+  function checkPlayback() {
+    if (ctx.state !== 'running') interrupted();
+  }
+  const shake = 'js/sounds/shake.mp3', movement = 'js/sounds/dance.mp3';
+  function pause() {
+    generation++;
+    phase = undefined;
+    ctx?.removeEventListener('statechange', checkPlayback);
+    source?.stop();
+    source?.disconnect();
+    volume?.disconnect();
+    source = volume = null;
+  }
+  return {
+    pause,
+    prepare(index) {
+      if (!ctx) return;
+      ctx.addEventListener('statechange', checkPlayback);
+      if (index === 0) sample(shake).catch(() => {});
+      if (index === 2) sample(movement).then(() => { movementReady = true; }, () => { movementReady = false; });
+    },
+    get ready() { return movementReady; },
+    play(index, age, gain) {
+      offset = age;
+      if (phase === index) {
+        if (volume && gain !== level) volume.gain.setTargetAtTime(gain, ctx.currentTime, gain < level ? .06 : .32);
+        level = gain;
+        return;
+      }
+      pause();
+      phase = index;
+      level = gain;
+      if (!master) return failed();
+      ctx.addEventListener('statechange', checkPlayback);
+      const request = generation;
+      sample(index === 1 ? shake : movement).then(buffer => {
+        if (generation !== request) return;
+        source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        volume = ctx.createGain();
+        volume.gain.value = 0;
+        volume.gain.setTargetAtTime(level, ctx.currentTime, .08);
+        source.connect(volume).connect(master);
+        source.start(0, offset % buffer.duration);
+      }).catch(() => { if (generation === request) failed(); });
+    },
+  };
+}

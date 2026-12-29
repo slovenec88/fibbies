@@ -314,7 +314,11 @@ export class Figure {
       }
       if (parts.includes('h')) p.t = -90 - Math.cos(theta) * 6;
     }
-    const j = solve(p, s.view);
+    this.drawPose(p, s.view, theta);
+  }
+
+  drawPose(p, view, theta = 0) {
+    const j = solve(p, view);
     this.armN.setAttribute('d', `M${fmt(j.neck)}L${fmt(j.shN)}L${fmt(j.eN)}L${fmt(j.wN)}`);
     this.armF.setAttribute('d', `M${fmt(j.neck)}L${fmt(j.shF)}L${fmt(j.eF)}L${fmt(j.wF)}`);
     this.legN.setAttribute('d', `M${fmt(j.hpN)}L${fmt(j.kN)}L${fmt(j.aN)}L${fmt(j.tN)}`);

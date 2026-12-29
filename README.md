@@ -36,15 +36,19 @@ On the **Fibbies** tab, tap a quick start to preview a routine. Pull the Fibbie 
 
 ### Take a breathing break
 
-In **Workouts**, scroll past **Strength** to **Mindfulness**. Zenny guides three timed exercises. Follow the flower or turn on the voice guide. Breathe gently and stop if you feel dizzy or uncomfortable.
+Open **Workouts → Mindfulness**. Choose a length and follow Zenny. For breathing and humming, turn off Guide sound to practice in silence. Breathe gently and stop if you feel dizzy or uncomfortable.
 
 - **Slow breathing** follows [one WHO exercise](https://www.emro.who.int/mhps/dealing_with_stress.html) with three seconds in and three seconds out.
 - **Longer exhale** uses [four seconds in and six seconds out](https://www.cht.nhs.uk/services/clinical-services/oncology/information-and-support/prehabilitation/breathlessness-and-relaxation).
 - **Box breathing** follows [four equal counts on each side of a square](https://www.sfh-tr.nhs.uk/media/1oddply1/clinical-psycology-breathing-exercises.pdf). Breathe in, hold, breathe out, then hold again. Only hold while comfortable.
 
-Fibbies runs the first two exercises for five minutes and the square for four rounds of 16 seconds. Pause at any time. Resuming a standalone exercise starts the current cycle again with an inhale.
+- **Humming** pairs the inhale with a gentle hum on the exhale.
+- **At your own pace** has an optional minute bell.
+- **Full-body shaking** has standing and seated guides, two music tracks and optional voice coaching in all seven languages.
 
-After-workout and evening routines also offer **Three calm breaths**. Turn it on before launching the routine for a 24-second wind-down. Progress is saved first, so skipping the wind-down keeps the same reward. Standalone breathing does not earn XP or chests.
+Each practice has four lengths. Breathing and humming offer two paces. After a pause, the current breath starts again with an inhale.
+
+After-workout and evening routines also offer **Three calm breaths**. Turn it on before launching the routine for a 24-second wind-down. Progress is saved first, so skipping the wind-down keeps the same reward. Standalone mindfulness practices do not earn XP or chests.
 
 ### Open a chest
 
