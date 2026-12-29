@@ -277,7 +277,7 @@ function refreshIfNewDay() {
   if (currentView === 'detail') {
     // Keep the selected length, wind-down and any gesture in progress.
     const habitat = currentHabitat();
-    const hero = $('.detail-hero');
+    const hero = $('#view-detail .detail-hero');
     if (hero.dataset.zen !== habitat) {
       detailLandscape(hero, habitat);
     }

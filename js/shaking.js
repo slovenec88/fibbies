@@ -4,7 +4,7 @@ import { critterSVG } from './critter.js';
 import { fibbie } from './fibbies.js';
 import { lengths } from './breath-patterns.js';
 import { sequences, total, stageAt, shakePose, cuesFor } from './shake-motion.js';
-import { setLandscape } from './landscape.js';
+import { practiceHeader } from './practice-header.js';
 import { wakeLock } from './wakelock.js';
 import { voiceGuide, unlockAudio, movementScore } from './audio.js';
 
@@ -59,10 +59,7 @@ export function startShaking(zone, settings, save) {
   dialog.removeAttribute('data-dim');
   dialog.dataset.hue = '';
   dialog.dataset.shaking = '';
-  dialog.innerHTML = `<div class="br-header">
-    <button class="ms br-x" aria-label="${t('close')}">close</button>
-    <b id="br-heading">${copy.name}</b><span id="br-count"></span></div>
-    <div class="br-scene">
+  dialog.innerHTML = `<div class="br-scene">
       <div class="br-title"><span id="br-phase"></span><small role="alert" hidden></small><h2 id="br-action"></h2></div>
       <div class="shake-stage"></div>
       <button class="shake-demo">${t('previewMove')}</button>
@@ -84,12 +81,12 @@ export function startShaking(zone, settings, save) {
       <div class="shake-actions"><button class="shake-end">${copy.rest}</button><button class="shake-next">${copy.next}</button></div>
     </div>`;
   const find = s => dialog.querySelector(s);
-  const count = find('#br-count'), title = find('#br-action'), phase = find('#br-phase');
+  const header = practiceHeader(dialog, zone, copy.name, copy.warning);
+  const count = header.count, title = find('#br-action'), phase = find('#br-phase');
   const caption = find('.shake-caption'), progress = find('.shake-progress'), primary = find('.br-go');
   const next = find('.shake-next'), end = find('.shake-end');
   const alert = find('small');
   const stage = find('.shake-stage'), demo = find('.shake-demo');
-  setLandscape(find('.br-scene'), zone);
   function message(text) {
     phase.hidden = !!text;
     alert.hidden = !text;
@@ -122,7 +119,8 @@ export function startShaking(zone, settings, save) {
   function controls(mode) {
     if (mode === 'done') find('.br-scene').style.maxHeight = find('.br-scene').offsetHeight + 'px';
     if (mode === 'setup') find('.br-scene').style.maxHeight = '';
-    state = dialog.dataset.state = mode;
+    state = mode;
+    header.state(mode);
     const editing = state === 'setup' || state === 'pause';
     demo.hidden = state !== 'setup' || reduced.matches;
     find('.lengths').hidden = state !== 'setup';
@@ -199,8 +197,8 @@ export function startShaking(zone, settings, save) {
     showInstructor();
     count.textContent = clock(duration());
     phase.textContent = '';
-    title.textContent = copy.summary;
-    caption.textContent = copy.warning;
+    title.textContent = caption.textContent = '';
+    header.facts([1, 3].map(i => copy.titles[i] + ' ' + clock(row()[i])));
   }
   function pause() {
     stop();
@@ -320,7 +318,6 @@ export function startShaking(zone, settings, save) {
     elapsed = part.start + part.duration;
     play();
   };
-  find('.br-x').onclick = () => dialog.close();
   find('.lengths').onclick = e => {
     const button = e.target.closest('button');
     if (!button) return;

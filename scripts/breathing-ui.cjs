@@ -47,6 +47,9 @@ async function run(browser) {
       const app = await page.locator('#app').boundingBox();
       assert.equal(header.x, app.x + (height <= 740 ? 8 : 16), id);
     }
+    assert.ok(await page.isVisible('.br-card .detail-hero #br-heading'));
+    assert.match(await page.innerText('.br-card .kicker'), /mindfulness/i);
+    assert.equal(await page.getAttribute('.br-x', 'aria-label'), 'Back');
     await shot(id + '-wide');
     await click('.br-x');
     await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
@@ -59,6 +62,8 @@ async function run(browser) {
   assert.equal(await page.evaluate(() => tones.length), 0);
   const unavailable = process.env.NO_AUDIO_DEVICE === '1';
   await click('.br-go');
+  assert.ok(await page.isVisible('.br-header #br-heading'));
+  assert.equal(await page.isVisible('.br-card .detail-hero'), false);
   if (unavailable) {
     await page.waitForFunction(() => document.querySelector('#br-guide').textContent.includes('Sound unavailable'));
   } else await page.waitForFunction(() => tones.length === 1);
@@ -165,8 +170,8 @@ async function run(browser) {
   await shot('compact');
   for (const [width, height] of [[720,390], [568,320], [568,280], [320,568]]) {
     await page.setViewportSize({ width, height });
-    assert.equal(await page.locator('#br-action > span:visible').count(), 4);
-    assert.ok(await page.evaluate(() => document.querySelector('#br-action').getBoundingClientRect().bottom <=
+    assert.equal(await page.locator('.br-card .stat-pill:visible').count(), 4);
+    assert.ok(await page.evaluate(() => document.querySelector('.br-card .detail-stats').getBoundingClientRect().bottom <=
       document.querySelector('.br-orbit').getBoundingClientRect().top));
     assert.ok(await page.locator('#breathe').evaluate(el => el.scrollHeight <= el.clientHeight + 1));
   }

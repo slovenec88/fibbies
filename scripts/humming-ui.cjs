@@ -48,7 +48,8 @@ const assert = require('node:assert/strict');
         await click('[data-pace=' + pace + ']');
         if (id === 'box') {
           const side = duration / 4;
-          assert.deepEqual(await page.locator('#br-action b').allTextContents(), Array(4).fill(side + 's'));
+          assert.deepEqual(await page.locator('.br-card .stat-pill').allTextContents(),
+            ['Breathe in', 'Hold', 'Breathe out', 'Hold'].map(label => label + ' ' + side + 's'));
           await shot('box-setup');
         }
         await page.evaluate(() => { notes.length = 0; });

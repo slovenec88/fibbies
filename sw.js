@@ -2,7 +2,7 @@
 // Every deploy bumps VERSION. A new worker downloads the whole app shell fresh
 // (bypassing the HTTP cache) before it takes over, and pages are always served
 // from one consistent cache, so old and new files can never be mixed.
-const VERSION = 'fibbies-v174';
+const VERSION = 'fibbies-v175';
 const SHELL = [
   'js/sounds/hum10.mp3',
   'js/sounds/hum12.mp3',
@@ -20,7 +20,7 @@ const SHELL = [
   'js/rewards.js', 'js/critter.js', 'js/reward-screen.js', 'js/native.js', 'js/i18n.js', 'js/localize.js', 'js/fibbies.js', 'js/flex.js', 'js/merge-fx.js', 'js/fx-canvas.js', 'js/fx-engine.js', 'js/fx-worker.js', 'js/storage.js', 'js/voice-pick.js', 'js/voice-clips.js',
   'js/lang/en-guides.js', 'js/lang/de.js', 'js/lang/es.js', 'js/lang/fr.js', 'js/lang/it.js', 'js/lang/pt.js', 'js/lang/sl.js',
   'fonts/fonts.css', 'fonts/material-symbols-rounded-fallback.woff2', 'fonts/atkinson-hyperlegible-next-latin.woff2', 'fonts/atkinson-hyperlegible-next-latin-ext.woff2',
-  'js/landscape.js', 'js/garden.js', 'js/cave.js', 'js/gems.js', 'js/ornaments.js', 'js/camera.js', 'js/breathing.js', 'js/shaking.js', 'js/shake-motion.js', 'js/breath-patterns.js', 'js/launch.js',
+  'js/landscape.js', 'js/garden.js', 'js/cave.js', 'js/gems.js', 'js/ornaments.js', 'js/camera.js', 'js/breathing.js', 'js/practice-header.js', 'js/shaking.js', 'js/shake-motion.js', 'js/breath-patterns.js', 'js/launch.js',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 

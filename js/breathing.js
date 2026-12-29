@@ -5,7 +5,7 @@ import { critterSVG } from './critter.js';
 import { fibbie } from './fibbies.js';
 import { quiet } from './pull.js';
 import { wakeLock } from './wakelock.js';
-import { setLandscape } from './landscape.js';
+import { practiceHeader } from './practice-header.js';
 
 export const canWindDown = (r) => !r.hiit && ['after', 'evening'].includes(r.cat);
 const dialog = document.querySelector('#breathe');
@@ -127,8 +127,7 @@ export function openBreathing({ id, zone, settings: shared, save: persist, onClo
   dialog.dataset.hue = '';
   dialog.toggleAttribute('data-end', closing);
   dialog.removeAttribute('data-dim');
-  dialog.innerHTML = `<div class="br-header"><button aria-label="${t('close')}" class="br-x ms">close</button><b id="br-heading">${t(title)}</b><span id="br-count"></span></div>
-<div class="br-scene"><div class="br-title"><span id="br-phase"></span><h2 id="br-action" aria-live="polite"></h2></div>
+  dialog.innerHTML = `<div class="br-scene"><div class="br-title"><span id="br-phase"></span><h2 id="br-action" aria-live="polite"></h2></div>
 <div class="br-orbit">${box ? square() : ''}
 <div class="br-halo"></div><div id="br-flower">${restingFlower(id === 'long')}</div>${critterSVG(fibbie('zenny', 1))}</div>
 <div id="br-guide"></div></div>
@@ -144,13 +143,14 @@ export function openBreathing({ id, zone, settings: shared, save: persist, onClo
 <small class="br-error" role="alert" hidden>${t('settingsFailed')}</small>
 <button class="br-go"></button><button class="br-skip"></button></div>`;
   const find = s => dialog.querySelector(s);
-  const count = find('#br-count'), phase = find('#br-phase'), action = find('#br-action'),
+  const description = t(hum ? 'humGuide' : focus ? 'ownRhythm' : box ? 'boxGuide' : 'breathGuide');
+  const header = practiceHeader(dialog, zone, t(title), description);
+  const count = header.count, phase = find('#br-phase'), action = find('#br-action'),
     guide = find('#br-guide'), bud = find('#br-flower'), halo = find('.br-halo'), track = find('.br-track'),
     steps = find('.br-steps'), primary = find('.br-go'), secondary = find('.br-skip'),
     picker = find('.br-picker'), sizes = find('.lengths');
   const scene = find('.br-scene'), pace = find('.br-pace'),
     error = find('.br-error'), shape = find('.br-square') ?? halo;
-  setLandscape(scene, zone);
   const sound = () => guidance(settings, focus, hum);
   function setText(el, text) {
     if (el.textContent !== text) el.textContent = text;
@@ -161,7 +161,8 @@ export function openBreathing({ id, zone, settings: shared, save: persist, onClo
     else scene.style.maxHeight = '';
     if (next === 'setup' || !mode) steps.innerHTML = exercise.phases.map(p =>
       `<span>${phaseLabel(hum, p.key)}<b>${secondsLabel(p.seconds)}</b></span>`).join('');
-    dialog.dataset.state = mode = next;
+    mode = next;
+    header.state(mode);
     sizes.hidden = mode !== 'setup';
     steps.hidden = !adjustable || mode === 'done' || mode === 'setup';
     pace.hidden = !adjustable || mode !== 'setup';
@@ -192,8 +193,10 @@ export function openBreathing({ id, zone, settings: shared, save: persist, onClo
     hint();
   }, hum);
   function hint() {
-    guide.textContent = mode === 'pause' ? t(focus ? 'naturalBreath' : 'brResumeHint') : hum ? t('humGuide') : focus ?
-      sound() === 'silent' ? '' : t('bellMinute') : t(exercise.phases.length > 2 ? 'boxGuide' : 'breathGuide');
+    if (mode === 'setup') {
+      header.facts(focus ? (sound() === 'silent' ? [] : [t('bellMinute')]) :
+        exercise.phases.map(p => phaseLabel(hum, p.key) + ' ' + secondsLabel(p.seconds)));
+    } else if (mode === 'pause') guide.textContent = t(focus ? 'naturalBreath' : 'brResumeHint');
   }
   find('.br-dim').onclick = e => {
     const dim = dialog.toggleAttribute('data-dim');
@@ -225,12 +228,6 @@ export function openBreathing({ id, zone, settings: shared, save: persist, onClo
     paceChanged = true;
     setup();
   };
-  function showSetupTitle() {
-    if (box) {
-      // Present the same four labelled sides before the first breath.
-      action.innerHTML = steps.innerHTML;
-    } else action.textContent = focus ? t('ownRhythm') : cardMeta(id, exercise.phases);
-  }
   function setup() {
     rest();
     state('setup');
@@ -245,7 +242,7 @@ export function openBreathing({ id, zone, settings: shared, save: persist, onClo
     }
     count.textContent = clock(exercise.duration);
     phase.textContent = '';
-    showSetupTitle();
+    action.textContent = guide.textContent = '';
     hint();
     primary.textContent = t('start') + ' · ' + clock(exercise.duration);
     secondary.hidden = true;
@@ -355,7 +352,6 @@ export function openBreathing({ id, zone, settings: shared, save: persist, onClo
     if (paceChanged) updateCard();
     onClose?.(showReward);
   };
-  find('.br-x').onclick = () => dialog.close();
   primary.onclick = () => {
     if (mode === 'done') dialog.close();
     else if (mode === 'play') pause();

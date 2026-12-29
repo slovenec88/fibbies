@@ -190,7 +190,7 @@ async function run(browser) {
       assert.equal(await badge.innerText(), (mode === 'box' ? '1' : '5') + '\nmin');
       const name = await card.locator('.rc-title, .intro b').innerText();
       await card.click();
-      assert.equal(await page.getAttribute('.br-scene', 'data-zen'), habitat);
+      assert.equal(await page.getAttribute('.br-card', 'data-zen'), habitat);
       if (mode === 'slow') await landscape(page, '.br-scene', habitat, true);
       assert.equal(await page.innerText('#br-heading'), name);
       assert.equal(await page.innerText('.lengths [aria-pressed=true] b'), time);
@@ -317,7 +317,7 @@ async function run(browser) {
         });
       }
       await page.waitForSelector('#breathe[open][data-end]');
-      assert.equal(await page.getAttribute('.br-scene', 'data-zen'), habitat);
+      assert.equal(await page.getAttribute('.br-card', 'data-zen'), habitat);
       const saved = await progress();
       assert.equal(JSON.parse(saved[0]).length, 1);
       if (locale === 'sl') {
@@ -356,7 +356,7 @@ async function run(browser) {
         const replayHabitat = await page.getAttribute('#player', 'data-zen');
         assert.notEqual(replayHabitat, habitat);
         await landscape(page, '#pl-stage', replayHabitat, true);
-        assert.equal(await page.getAttribute('.br-scene', 'data-zen'), replayHabitat);
+        assert.equal(await page.getAttribute('.br-card', 'data-zen'), replayHabitat);
         const replayed = await progress();
         assert.equal(JSON.parse(replayed[0]).length, 2);
         assert.equal(JSON.parse(replayed[1]).chests, 2);

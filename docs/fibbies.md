@@ -79,7 +79,7 @@ Honor reduced motion, keyboard controls, readable accessible names and stable to
 
 ## Coaching, breathing and language
 
-All Mindfulness players cover the viewport, including in landscape and dim mode. Keep the content aligned with the workout player and the catalog hidden at both edges.
+All Mindfulness players cover the viewport, including in landscape and dim mode. Keep the content aligned with the workout player and the catalog hidden at both edges. Before Start, use the workout detail card with the daily habitat, a back arrow, a prominent title, a short instruction and the selected timings. During practice, keep the compact title and countdown.
 
 - Keep the instructor legible throughout a full cycle. Show changes in hip height through the pose alone, without a separate dot or track. Preserve pose, side, timing and phase across previews and active moves. Pause for Settings and backgrounding. Respect manual pause on return. A paused demonstration can move without advancing the clock.
 - Use [breath-patterns.js](../js/breath-patterns.js) for complete cycles. Short, Standard, Long and Max use 2, 5, 10 and 15 minutes for slow breathing (3 in, 3 out), longer exhale (4 in, 6 out), humming and own-pace practice. Box breathing uses 2, 4, 8 or 12 rounds of 4 in, 4 hold, 4 out, 4 hold. Start from the regular length preference. Changing length here applies only to this practice.
