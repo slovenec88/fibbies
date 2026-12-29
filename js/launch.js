@@ -1,9 +1,8 @@
 import { palBody } from './pal.js';
 import { sprites, starOf } from './fx-engine.js';
 import { fx, unlockAudio } from './audio.js';
-import { bindPull, quiet } from './pull.js';
+import { quiet } from './pull.js';
 import { openCamera, LAUNCH_MS } from './camera.js';
-import { sprout } from './sprout.js';
 import { t } from './i18n.js';
 
 const launchPal = () => `<svg viewBox="0 14 120 102">
@@ -15,106 +14,194 @@ const launchPal = () => `<svg viewBox="0 14 120 102">
         </g>
       </svg>`;
 
-export function launchControl(button, start, habitat) {
+export function launchControl(button, start) {
   const time = button.querySelector('#dt-time');
   button.innerHTML = `
-    <span class="launch-buddy" aria-hidden="true">
-      ${launchPal()}
-    </span>
-    <svg viewBox="0 0 340 112" preserveAspectRatio="none" class="launch-elastic" aria-hidden="true">
-    </svg>
+    <span class="launch-buddy" aria-hidden="true"></span>
     <span class="launch-caption">
-      <span class="zen-label"><span class="launch-hint" aria-live="polite"></span>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
-      </span>
-      <span class="zen-total"></span>
+      <span class="play-disc" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 5.7Q6 2.4 8.9 4.1L20 10.5Q22.5 12 20 13.5L8.9 19.9Q6 21.6 6 18.3Z"/></svg></span>
+      <span class="launch-hint"></span>
+      <span class="zen-total"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
     </span>`;
   button.querySelector('.zen-total').append(time);
   const buddy = button.querySelector('.launch-buddy');
-  const label = button.querySelector('.launch-hint');
-  const art = button.querySelector('.launch-elastic');
-  let board = sprout(art, habitat);
-  let frame, lastDrawn, amount = 0;
-  function paint(q) {
-    if (q === lastDrawn) return;
-    lastDrawn = q;
-    board.bend(q);
-    const lean = board.tilt ? q : 0;
-    buddy.style.transform = `translate(${3.08 * lean}%,${31.5 * q}%) rotate(${5 * lean}deg) scale(${1 + .14 * q},${1 - .16 * q})`;
+  const mascot = document.querySelector('.tabs .nav-pal')?.cloneNode(true);
+  if (mascot) buddy.append(mascot);
+  else buddy.innerHTML = launchPal();
+  const caption = button.querySelector('.launch-caption');
+  const disc = button.querySelector('.play-disc');
+  function align() {
+    const d = disc.getBoundingClientRect();
+    button.style.setProperty('--origin', d.left + d.width / 2 - button.getBoundingClientRect().left + 'px');
   }
-
-  // Draw only the last position reported for each display frame. Always use
-  // the exact release position when handing the pal to the flight animation.
-  function draw(q) {
-    cancelAnimationFrame(frame);
-    amount = q;
-    if (q) frame = requestAnimationFrame(() => paint(amount));
-    else paint(0);
+  const observer = new ResizeObserver(align);
+  [button, time, button.querySelector('.launch-hint')].forEach((el) => observer.observe(el));
+  button.querySelector('.launch-hint').textContent = t('start');
+  button.setAttribute('aria-label', t('start'));
+  const controller = new AbortController();
+  const on = (el, event, handler) => el.addEventListener(event, handler, { signal: controller.signal });
+  let active = null,
+    step = 0,
+    timer,
+    done = false;
+  // The clock starts on release, even before the first optional charge tone.
+  function begin(id) {
+    if (active !== null || done) return;
+    active = id;
+    unlockAudio();
+    button.classList.add('dragging');
+    function advance() {
+      if (document.hidden) return cancel();
+      button.dataset.step = ++step;
+      try {
+        fx.knotTap(step);
+      } catch {}
+      if (step < 4) timer = setTimeout(advance, 183);
+    }
+    timer = setTimeout(advance, 350);
+  }
+  function cancel() {
+    clearTimeout(timer);
+    const id = active;
+    active = null;
+    if (typeof id === 'number' && button.hasPointerCapture(id)) button.releasePointerCapture(id);
+    button.classList.remove('dragging');
+    delete button.dataset.step;
+    step = 0;
   }
   function launch() {
-    cancelAnimationFrame(frame);
+    if (done || active === null || document.hidden) return cancel();
+    done = true;
+    clearTimeout(timer);
+    if (step)
+      try {
+        fx.boing();
+      } catch {}
+
     try {
       if (!quiet() && !document.hidden) {
-        paint(amount);
-        const bar = button.parentNode;
-        const box = bar.getBoundingClientRect();
-        const from = buddy.getBoundingClientRect();
+        const bar = button.parentNode,
+          box = bar.getBoundingClientRect();
+        const b = buddy.getBoundingClientRect();
+        const edge = caption.getBoundingClientRect().top;
         Object.assign(bar.style, {
-          position: 'fixed', margin: '0', bottom: 'auto',
-          left: box.x + 'px', top: box.y + 'px', width: box.width + 'px',
+          position: 'fixed',
+          margin: '0',
+          bottom: 'auto',
+          left: box.x + 'px',
+          top: box.y + 'px',
+          width: box.width + 'px',
         });
         button.classList.add('taking-off');
-        board.bounce(amount);
-        fly(from);
+        jump(b, edge, buddy.firstElementChild, step / 4);
         openCamera();
       }
     } catch {
-      // Canvas, SVG and Web Animations are optional. Start immediately even
-      // if the browser cannot draw the effect.
       cancelFlight();
     }
     start();
   }
-
-  const stop = bindPull(button, 'down', label, t('start'), draw, launch, {
-    travel: 38, threshold: 5 / 38, focus: false, tapTarget: button.querySelector('.launch-caption'),
-    onStart() {
-      clearTimeout(timer);
-      draw(0);
-      unlockAudio();
+  const inside = (e) => {
+    return [button, buddy].some((el) => {
+      const b = el.getBoundingClientRect();
+      return e.clientX >= b.left - 4 && e.clientX <= b.right + 4 && e.clientY >= b.top - 5 && e.clientY <= b.bottom + 4;
+    });
+  };
+  on(button, 'pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0 || active !== null) return;
+    e.preventDefault();
+    button.setPointerCapture(e.pointerId);
+    begin(e.pointerId);
+  });
+  on(button, 'pointermove', (e) => {
+    if (active === e.pointerId && !inside(e)) cancel();
+  });
+  on(button, 'pointerup', (e) => {
+    if (active === e.pointerId) inside(e) ? launch() : cancel();
+  });
+  for (const name of ['pointercancel', 'lostpointercapture'])
+    on(button, name, (e) => {
+      if (active === e.pointerId) cancel();
+    });
+  on(button, 'keydown', (e) => {
+    if (e.key === 'Escape') cancel();
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      if (!e.repeat) begin(e.code);
     }
   });
-  button.setAttribute('aria-label', t('start') + ' · ' + t('launchPal'));
-
-  // Hint once. Don't schedule repeating path redraws on an idle screen.
-  const timer = setTimeout(() => {
-    if (!buddy.isConnected || quiet() || document.hidden || document.querySelector('dialog[open]')) return;
-    const begin = performance.now();
-    function dip(now) {
-      if (!buddy.isConnected) return;
-      if (quiet() || document.hidden) return paint(0);
-      const p = Math.min(1, (now - begin) / 930);
-      const k = p < .62 ? .5 - .5 * Math.cos(Math.PI * p / .62) : .5 + .5 * Math.cos(Math.PI * (p - .62) / .38);
-      paint(k * .19);
-      if (p < 1) frame = requestAnimationFrame(dip);
+  on(button, 'keyup', (e) => {
+    if (active === e.code) {
+      e.preventDefault();
+      launch();
     }
-    frame = requestAnimationFrame(dip);
-  }, 850);
+  });
+  on(button, 'click', (e) => {
+    if (e.detail === 0 && active === null && !done) {
+      begin('assist');
+      launch();
+    }
+  });
+  on(window, 'blur', cancel);
+  on(button, 'blur', cancel);
+  on(document, 'visibilitychange', () => {
+    if (document.hidden) cancel();
+  });
   const cleanup = () => {
-    clearTimeout(timer);
-    cancelAnimationFrame(frame);
-    stop();
-  };
-  // The day can change while a pointer is captured on the button.
-  cleanup.setHabitat = id => {
-    if (art.dataset.place === id) return;
-    board = sprout(art, id);
-    lastDrawn = undefined;
-    paint(amount);
+    observer.disconnect();
+    controller.abort();
+    cancel();
   };
   return cleanup;
 }
 
+function jump(b, edge, svg, power) {
+  cancelFlight();
+  const layer = (flightLayer = document.createElement('div'));
+  layer.className = 'launch-flight vault';
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px;clip-path:inset(-150vh -110vw ${b.bottom - edge}px)`;
+  // Carry the actual lean and arm angles into the first frame of the flight.
+  const pose = getComputedStyle(svg).transform;
+  const arms = [...svg.querySelectorAll('.pal-arm')].map((el) => [el, getComputedStyle(el).rotate]);
+  layer.append(svg);
+  document.body.append(layer);
+  for (const [arm, angle] of arms)
+    if (angle !== 'none') arm.animate([{ rotate: angle }, { rotate: '0deg' }], { duration: 150, easing: 'ease-out' });
+  const duration = 650 + power * 280;
+  layer.style.setProperty('--flight', duration + 'ms');
+  const dx = innerWidth * (0.69 + 0.1 * power) - b.left - b.width / 2;
+  const dy = Math.max(112, b.top + b.height / 2 - innerHeight * 0.44);
+  const frames = [];
+  const smooth = (t) => t * t * (3 - 2 * t);
+  for (let i = 0; i <= 60; i++) {
+    const t = i / 60;
+    const u = Math.max(0, (t - 0.09) / 0.91);
+    const dip = Math.min(1, t / 0.09);
+    const crouch = Math.sin((dip * Math.PI) / 2) * (1 - Math.min(1, u * 7));
+    const stretch = Math.sin(Math.min(1, u * 3) * Math.PI);
+    const x = dx * (0.35 * u + 0.65 * smooth(u));
+    const y = (b.top + b.height * 0.84 - edge) * crouch - dy * u * (2.67 - 1.67 * u + 0.58 * power * (1 - u));
+    const k =
+      1 +
+      (1.02 + 0.32 * power) * Math.sin(Math.PI * Math.min(1, u * 1.14)) -
+      0.83 * smooth(Math.max(0, (u - 0.57) / 0.43));
+    const angle = -6 * crouch + (17 + power * 10) * Math.sin(u * Math.PI * 1.47);
+    frames.push({
+      transform: `translate3d(${x}px,${y}px,0) rotate(${angle}deg) scale(${k * (1 + 0.12 * crouch - 0.14 * stretch)},${k * (1 - 0.12 * crouch + 0.15 * stretch)})`,
+      opacity: 1 - smooth(Math.max(0, (u - 0.81) / 0.19)),
+    });
+  }
+  if (pose !== 'none') {
+    frames[0] = { transform: pose, opacity: 1, offset: 0 };
+    frames.splice(1, 4);
+    frames[1].offset = 5 / 60;
+  }
+  const flight = svg.animate(frames, { duration, fill: 'both' });
+  flight.onfinish = flight.oncancel = () => {
+    if (layer === flightLayer) cancelFlight();
+  };
+}
 let flightLayer;
 export function cancelFlight() {
   flightLayer?.remove();
@@ -125,16 +212,16 @@ export function cancelFlight() {
 export function launchQuick(button) {
   if (quiet() || document.hidden) return;
   const b = button.getBoundingClientRect();
-  const width = Math.min(94, innerWidth * .25);
+  const width = Math.min(94, innerWidth * 0.25);
   const left = Math.max(6, Math.min(innerWidth - width - 6, b.left + (b.width - width) / 2));
-  fly({ left, top: b.top + b.height / 2 - width * .42, width }, true);
+  fly({ left, top: b.top + b.height / 2 - width * 0.42, width }, true);
 }
 
 // The workout starts on release. The pal and its trail share a single, short
 // flight over the transition and leave the middle of the pose clear.
 function fly(b, quick = false) {
   cancelFlight();
-  const layer = flightLayer = document.createElement('div');
+  const layer = (flightLayer = document.createElement('div'));
   try {
     animateFlight(layer, b, quick);
   } catch {
@@ -152,18 +239,22 @@ function animateFlight(layer, b, quick) {
   document.body.append(layer);
   fx.boing();
 
-  const dx = quick ? (b.left + b.width / 2 < innerWidth / 2 ? 1 : -1) * b.width * .55
-    : Math.min(innerWidth * .30, 144);
-  const dy = Math.max(0, b.top - Math.max(76, innerHeight * (quick ? .13 : .24)));
-  const position = p => `translate(${dx * Math.sin(p * 2.2)}px, ${-dy * (2 * p - p * p)}px)`;
-  const duration = quick ? 720 : LAUNCH_MS * .78;
-  const flight = pal.animate([
-    { transform: `scaleY(${quick ? .75 : b.height / (b.width * .85)})`, transformOrigin: '50% 0%' },
-    { transform: position(.17) + ' rotate(9deg) scale(.73,1.15)', offset: .17 },
-    { transform: position(.46) + ' rotate(-12deg) scale(.85)', offset: .46 },
-    { transform: position(.76) + ' rotate(10deg) scale(.94)', opacity: 1, offset: .76 },
-    { transform: position(1) + ' rotate(18deg) scale(.28)', opacity: 0 },
-  ], { duration, fill: 'both' });
+  const dx = quick
+    ? (b.left + b.width / 2 < innerWidth / 2 ? 1 : -1) * b.width * 0.55
+    : Math.min(innerWidth * 0.3, 144);
+  const dy = Math.max(0, b.top - Math.max(76, innerHeight * (quick ? 0.13 : 0.24)));
+  const position = (p) => `translate(${dx * Math.sin(p * 2.2)}px, ${-dy * (2 * p - p * p)}px)`;
+  const duration = quick ? 720 : LAUNCH_MS * 0.78;
+  const flight = pal.animate(
+    [
+      { transform: `scaleY(${quick ? 0.75 : b.height / (b.width * 0.85)})`, transformOrigin: '50% 0%' },
+      { transform: position(0.17) + ' rotate(9deg) scale(.73,1.15)', offset: 0.17 },
+      { transform: position(0.46) + ' rotate(-12deg) scale(.85)', offset: 0.46 },
+      { transform: position(0.76) + ' rotate(10deg) scale(.94)', opacity: 1, offset: 0.76 },
+      { transform: position(1) + ' rotate(18deg) scale(.28)', opacity: 0 },
+    ],
+    { duration, fill: 'both' },
+  );
 
   const s = sprites();
   const trail = [s.fibers[0], s.bands[3], starOf('#ffc44a'), s.fibers[1], s.bands[0], s.twinkle, s.hearts[0]];
@@ -173,12 +264,21 @@ function animateFlight(layer, b, quick) {
     bit.getContext('2d').drawImage(trail[i % trail.length], 0, 0, 64, 64);
     layer.append(bit);
     const p = i / 13;
-    const spread = (i % 2 ? 1 : -1) * (22 + i % 4 * 11);
-    bit.animate([
-      { transform: position(p) + ' scale(.15)', opacity: 0 },
-      { transform: position(p) + ` translate(${spread * .6}px, 0) rotate(${spread}deg)`, opacity: .94, offset: .4 },
-      { transform: position(p) + ` translate(${spread}px, 24px) rotate(${spread * 2}deg) scale(.35)`, opacity: 0 },
-    ], { duration: duration * .41, delay: duration * .76 * p, fill: 'both' });
+    const spread = (i % 2 ? 1 : -1) * (22 + (i % 4) * 11);
+    bit.animate(
+      [
+        { transform: position(p) + ' scale(.15)', opacity: 0 },
+        {
+          transform: position(p) + ` translate(${spread * 0.6}px, 0) rotate(${spread}deg)`,
+          opacity: 0.94,
+          offset: 0.4,
+        },
+        { transform: position(p) + ` translate(${spread}px, 24px) rotate(${spread * 2}deg) scale(.35)`, opacity: 0 },
+      ],
+      { duration: duration * 0.41, delay: duration * 0.76 * p, fill: 'both' },
+    );
   }
-  flight.onfinish = flight.oncancel = () => { if (layer === flightLayer) cancelFlight(); };
+  flight.onfinish = flight.oncancel = () => {
+    if (layer === flightLayer) cancelFlight();
+  };
 }

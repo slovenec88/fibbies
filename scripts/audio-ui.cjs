@@ -30,7 +30,12 @@ async function run(browser) {
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y + 15);
-  assert.ok(await page.evaluate(() => window.notes > 0), 'first partial pull should sound before release');
+  assert.equal(await page.evaluate(() => window.notes), 0, 'drag distance must not trigger tones');
+  await page.waitForSelector('#dt-start[data-step="4"]');
+  assert.ok(await page.evaluate(() => window.notes > 0), 'holding charges before release');
+  const notes = await page.evaluate(() => window.notes);
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => window.notes), notes, 'tones stop at full charge');
   assert.ok(await launch.evaluate(el => el.hasPointerCapture(window.pullId)));
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { value: true, configurable: true });
@@ -40,7 +45,7 @@ async function run(browser) {
   });
   assert.equal(await launch.evaluate(el => el.hasPointerCapture(window.pullId)), false);
   await page.mouse.up();
-  assert.ok(await launch.isVisible(), 'a pull interrupted in the background must not launch');
+  assert.ok(await launch.isVisible(), 'a hold interrupted in the background must not launch');
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y + 15);
@@ -80,7 +85,7 @@ async function run(browser) {
     return results;
   });
   assert.deepEqual(fallback, [true, false, true, false]);
-  console.log('First pull, Space and cancelled voice playback passed');
+  console.log('First hold, Space and cancelled voice playback passed');
   await page.close();
 }
 

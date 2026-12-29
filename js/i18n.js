@@ -189,7 +189,6 @@ const EN = {
   liftLid: 'Pull the lid up',
   stretchKnot: 'Pull the bands apart',
   pullPair: 'Pull a Fibbie outwards',
-  launchPal: 'Pull the Fibbie down',
   purpose: {"before": "Pre-workout warm-up", "after": "Post-workout stretches", "strength": "Strength training", "evening": "Evening wind-down"},
   slowBreathing: "Slow breathing",
   threeBreaths: "Three calm breaths",
