@@ -17,9 +17,12 @@ export function levelMeter(host, reward) {
   const fill = host.querySelector('i');
   const xp = host.querySelector('.rw-xp');
   const status = host.querySelector('strong');
+  // An older chest still shows the original payout, but later progress
+  // must not rewind the meter or replay an earlier level-up.
+  const older = reward.currentXp != null && reward.currentXp !== reward.xpAfter;
   let level;
   function update(earned, skipped = false) {
-    const p = levelProgress(reward.xpBefore + Math.round(earned));
+    const p = levelProgress(older ? reward.currentXp : reward.xpBefore + Math.round(earned));
     fill.style.transform = `scaleX(${p.frac})`;
     const text = xpLabel(p);
     if (xp.textContent !== text) xp.textContent = text;
@@ -27,7 +30,7 @@ export function levelMeter(host, reward) {
     level = p.level;
     current.textContent = t('lv', { n: level });
     next.textContent = t('lv', { n: level + 1 });
-    if (level === reward.levelBefore || level !== reward.levelAfter) return;
+    if (older || level === reward.levelBefore || level !== reward.levelAfter) return;
     const special = milestone(reward.levelBefore, level);
     if (special === 2) {
       current.insertAdjacentHTML('afterbegin', '<svg aria-hidden="true" viewBox="0 0 20 18"><path fill="currentColor" d="M1 4l5 4 4-7 4 7 5-4-2 10H3zm2 11h14v2H3z"/></svg>');

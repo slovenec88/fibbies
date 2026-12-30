@@ -49,14 +49,22 @@ async function run(browser, locale) {
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await page.locator('.places .fig').count(), 6);
   assert.equal(await page.locator('.areas button').count(), 8);
-  const checkTiles = async () => {
+  const checkTiles = async (columns) => {
+    assert.equal(
+      await page.locator('.places').evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length),
+      columns,
+    );
     assert.ok(await page.locator('.place').evaluateAll(tiles => tiles.every(tile => {
+      const box = tile.getBoundingClientRect();
       const title = tile.querySelector('b').getBoundingClientRect();
       const pose = tile.querySelector('.fig').getBoundingClientRect();
-      return pose.height > 0 && title.bottom <= pose.top + 1;
-    })), locale + ' tile titles must stay above the instructors');
+      return box.height >= 44 && box.height <= 72 && pose.height > 0 &&
+        pose.left >= box.left && pose.right < title.left && title.right <= box.right &&
+        title.top >= box.top && title.bottom <= box.bottom &&
+        Math.abs((title.top + title.bottom) - (pose.top + pose.bottom)) < 2;
+    })), locale + ' goal labels must fit beside their instructors');
   };
-  await checkTiles();
+  await checkTiles(2);
   await fits('home');
   await shot('home');
   const checkAccent = async () => {
@@ -73,17 +81,27 @@ async function run(browser, locale) {
   const size = page.viewportSize();
   await page.setViewportSize({ width: 720, height: 940 });
   await shot('wide');
-  await checkTiles();
+  await checkTiles(3);
   await fits('wide');
-  assert.equal(
-    await page.locator('.places').evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length),
-    3,
-  );
   const poses = () => page.locator('.place .fig').evaluateAll(nodes => nodes.map(n => n.innerHTML));
   const idle = await poses();
   await page.waitForTimeout(260);
   const later = await poses();
   assert.equal(idle.filter((pose, i) => pose !== later[i]).length, locale === 'en' ? 1 : 0);
+  if (locale === 'en') {
+    const toggleCalm = () => page.locator('#set-calm').evaluate(input => input.click());
+    await toggleCalm();
+    const resting = await poses();
+    await page.waitForTimeout(260);
+    assert.deepEqual(await poses(), resting, 'Calm keeps all instructors still');
+    await toggleCalm();
+    await page.waitForTimeout(260);
+    assert.notDeepEqual(await poses(), resting, 'Normal resumes the instructor sequence');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForTimeout(260);
+    assert.deepEqual(await poses(), resting, 'Reduced motion uses the same resting poses');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  }
   assert.ok(await page.locator('.place .fig').evaluateAll(nodes =>
     nodes.every(node => Math.abs(node.getScreenCTM().a - node.getScreenCTM().d) < .001)));
   await click('[data-goal=after]');
@@ -163,7 +181,12 @@ async function run(browser, locale) {
   await checkList(26);
   await click('[data-sub=power]');
   await checkList(23);
+  await page.selectOption('#finder select', '5');
   await click('[data-sub=breath]');
+  assert.equal(await page.inputValue('#finder select'), '5');
+  await checkList(5);
+  assert.ok(!(await ids()).includes('shake'));
+  await page.selectOption('#finder select', '0');
   await checkList(6);
   await click('[data-sub=all]');
   await checkList(55);
@@ -175,6 +198,31 @@ async function run(browser, locale) {
   await page.selectOption('#finder select', '5');
   await click('[data-act=clear]');
   assert.equal((await ids()).length, 4);
+  for (const id of ['hiit-starter', 'hiit-classic', 'hiit-tabata']) {
+    await click(`#hits [data-open="${id}"]:not(.widePick)`);
+    await page.waitForSelector('#view-detail.active .mr-rounds');
+    for (const scale of [1, 1.25, 'flex']) {
+      await click('.lengths [data-v="' + scale + '"]');
+      const rests = await page.evaluate(async ([id, scale]) => {
+        const { ROUTINES, buildTimeline } = await import('/js/data.js');
+        const routine = ROUTINES.find(r => r.id === id);
+        return buildTimeline(routine, scale).steps.filter(step => step.breather).map(step => step.secs);
+      }, [id, scale]);
+      const shown = await page.locator('.mr-rounds').evaluateAll(groups => groups.flatMap(group => {
+        const rounds = parseInt(group.lastChild.textContent);
+        const rows = [];
+        for (let row = group.nextElementSibling; row?.matches('.move-row'); row = row.nextElementSibling) {
+          const labels = [...row.querySelectorAll('.mr-time small')];
+          if (!labels[0].textContent.startsWith('+')) break; // Cool-down.
+          rows.push(labels.map(label => parseInt(label.textContent.split('+').at(-1))));
+        }
+        return Array.from({ length: rounds }, (_, i) => rows.map(rest => i === rounds - 1 ? rest.at(-1) : rest[0])).flat();
+      }));
+      assert.deepEqual(shown, rests, id + ' ' + scale + ' block and round rests');
+    }
+    await click('#dt-back');
+    await page.waitForSelector('#view-home.active #hits');
+  }
   await click(button);
   await click('[data-goal=neck]');
   await fits('neck');

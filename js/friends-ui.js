@@ -5,6 +5,7 @@ import { critterSVG, esc } from './critter.js';
 import { t } from './i18n.js';
 import { habitatSVG } from './habitats.js';
 import { habitats } from './rewards.js';
+import { calmMs, calmReveal, calmMode } from './calm-motion.js';
 
 const originals = new Set(FIBBIES.map(f => f.id));
 const residents = new Map(habitats.map(id => [id, FIBBIES.filter(f => f.habitat === id).sort((a, b) => a.rarity - b.rarity)]));
@@ -128,9 +129,9 @@ export function setupFriendPlay(actor, motion, canPlay) {
 
   function idle(delay) {
     clearTimeout(timer);
-    if (!canPlay() || motion.matches || document.hidden) return;
+    if (!canPlay() || motion.matches || document.hidden || calmMode()) return;
     timer = setTimeout(() => {
-      if (!canPlay() || document.hidden || held || motion.matches) return;
+      if (!canPlay() || document.hidden || held || motion.matches || calmMode()) return;
       actor.classList.add('hop');
       idle();
     }, delay ?? 6000 + Math.random() * 6000);
@@ -156,8 +157,8 @@ export function setupFriendPlay(actor, motion, canPlay) {
   }
   function paint() {
     frame = 0;
-    const { x, y } = held;
-    actor.style.transform = motion.matches ? pose(x, y) : pose(x, y, x * .055, 1.035, 1.055);
+    const { x, y, still } = held;
+    actor.style.transform = still ? pose(x, y) : pose(x, y, x * .055, 1.035, 1.055);
   }
   actor.onpointerdown = e => {
     if (e.button !== 0 || !e.isPrimary || held || !canPlay()) return;
@@ -165,7 +166,10 @@ export function setupFriendPlay(actor, motion, canPlay) {
     const { e: x, f: y } = new DOMMatrix(getComputedStyle(actor).transform);
     stop();
     actor.setPointerCapture(e.pointerId);
-    held = { id: e.pointerId, x0: e.clientX - x, y0: e.clientY - y, x, y, width: actor.parentElement.clientWidth };
+    // Let the preference change listeners cancel the grab. Reading a media
+    // query on every paint can consume a pending change before it dispatches.
+    const still = motion.matches || calmMode();
+    held = { id: e.pointerId, x0: e.clientX - x, y0: e.clientY - y, x, y, width: actor.parentElement.clientWidth, still };
     actor.classList.add('held');
     paint();
   };
@@ -181,6 +185,12 @@ export function setupFriendPlay(actor, motion, canPlay) {
     const start = held ? actor.style.transform : pose(0, 0);
     reset();
     if (motion.matches || !canPlay()) return;
+    if (calmMode()) {
+      if (!x && !y) return calmReveal(actor);
+      const duration = calmMs();
+      if (duration) actor.animate({ transform: [start, pose(0, 0)] }, { duration, easing: 'ease-out' });
+      return;
+    }
     const width = actor.parentElement.clientWidth;
     const distance = Math.hypot(x, y);
     const height = Math.min(.14 * width, .07 * width + distance * .22);
@@ -208,6 +218,7 @@ export function setupFriendPlay(actor, motion, canPlay) {
   actor.oncontextmenu = e => e.preventDefault();
   window.addEventListener('blur', () => { if (held) reset(); });
   document.addEventListener('visibilitychange', reset);
+  document.addEventListener('calm-change', reset);
   motion.addEventListener('change', () => { if (!held || motion.matches) reset(); });
   return { idle, reset };
 }

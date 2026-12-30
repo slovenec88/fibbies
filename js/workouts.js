@@ -104,14 +104,18 @@ export function createWorkouts({
     return label(Object.keys(sections).find((key) => sections[key].includes(r.id)) || r.cat);
   }
 
+  function all() {
+    const breathing = ['slow', 'long', 'box', 'hum', 'focus'].map(id => breathingInfo(id, settings));
+    breathing.push(shakingInfo());
+    for (const r of breathing) r.cat = 'breath';
+    return [...ROUTINES, ...breathing];
+  }
+
   function results() {
     const query = normalize(term);
     const words = query.split(' ');
-    const breathing = ['slow', 'long', 'box', 'hum', 'focus'].map(id => breathingInfo(id, settings));
-    breathing.push(shakingInfo(settings));
-    for (const r of breathing) r.cat = 'breath';
     const rows = [];
-    for (const r of [...ROUTINES, ...breathing]) {
+    for (const r of all()) {
       let rank;
       if (search) {
         const aliases = Object.keys(areas)
@@ -127,7 +131,7 @@ export function createWorkouts({
         if (areas[group] ? !areas[group].includes(r.id) : group !== 'all' && group !== r.cat) continue;
         if (sub && sub !== r.focus && sub !== category(r)) continue;
       }
-      const seconds = r.duration ?? routineSeconds(r, settings.scale);
+      const seconds = r.duration ?? routineSeconds(r);
       if (!search) {
         if (limit && Math.round(seconds / 60) > limit) continue;
         const priority = featured.indexOf(r.id);
@@ -253,7 +257,6 @@ export function createWorkouts({
       );
       html += '<div class="subjects" data-hue>' + chips.join('') + '</div>';
     }
-    if (group === 'breath' || sub === 'breath') return html + `<p class="breathHint">${esc(label('hint'))}</p>`;
     const options = [0, 5, 10, 15].map(
       (n) =>
         `<option value="${n}" ${limit === n ? 'selected' : ''}>${esc(n ? label('upTo').replace('{n}', n) : label('any'))}</option>`,
@@ -263,6 +266,7 @@ export function createWorkouts({
     );
   }
 
+  let settleGoals;
   function renderGoals(grid) {
     const poses = goals.map(([key, pose, wash, hill, ink, start]) => {
       const tile = document.createElement('button');
@@ -281,7 +285,7 @@ export function createWorkouts({
     watch.observe(grid);
     // One instructor completes a cycle, then the next takes over.
     let previous = 0;
-    animate({
+    const sequence = animate({
       svg: grid,
       animate(time) {
         const turn = time / 3.5;
@@ -291,10 +295,16 @@ export function createWorkouts({
         previous = index;
       },
     }, { paused: () => !grid.inView || reduced.matches || catalog.hidden || document.hidden || paused() });
+    // Rest on the same poses as a fresh launch, even when switching mid-step.
+    settleGoals = () => {
+      poses[previous](0);
+      sequence.time = 0;
+    };
   }
 
   function render() {
     watch.disconnect();
+    settleGoals = null;
     const home = !group && !search;
     if (home) root.style.removeProperty('--h');
     catalog.dataset.home = home ? 'yes' : 'no';
@@ -352,23 +362,29 @@ export function createWorkouts({
     return true;
   }
 
+  function openPractice(button, updateRecent) {
+    const dialog = document.querySelector('#breathe');
+    if (dialog.open || dialog.onclose) return;
+    const { breath } = button.dataset;
+    beginQuietReturn();
+    if (breath === 'shake') startShaking(currentHabitat, settings, saveSetting);
+    else startBreathing(breath, currentHabitat, settings, saveSetting, () => {
+      updateRecent();
+      const selector = '[data-breath="' + breath + '"]';
+      if (!group && !search) {
+        catalog.querySelector('#mine ' + selector)?.focus({ preventScroll: true });
+        return;
+      }
+      renderList();
+      const kind = button.classList.contains('widePick') ? '.widePick' : ':not(.widePick)';
+      (find(selector + kind) ?? find(selector) ?? find('[data-act=back]')).focus({ preventScroll: true });
+    });
+  }
+
   root.addEventListener('click', (e) => {
     const button = e.target.closest('button');
     if (!button) return;
-    const { act, goal, sub: choice, breath } = button.dataset;
-    if (breath) {
-      const dialog = document.querySelector('#breathe');
-      if (dialog.open || dialog.onclose) return;
-      beginQuietReturn();
-      if (breath === 'shake') startShaking(currentHabitat(), settings, saveSetting);
-      else startBreathing(breath, currentHabitat(), settings, saveSetting, () => {
-        renderList();
-        const selector = '[data-breath="' + breath + '"]';
-        const kind = button.classList.contains('widePick') ? '.widePick' : ':not(.widePick)';
-        (find(selector + kind) ?? find(selector) ?? find('[data-act=back]')).focus({ preventScroll: true });
-      });
-      return;
-    }
+    const { act, goal, sub: choice } = button.dataset;
     if (goal) {
       landingScroll = homeScroll.scrollTop;
       group = goal;
@@ -378,7 +394,6 @@ export function createWorkouts({
     } else if (choice) {
       sub = choice === 'all' ? '' : choice;
       offset = 0;
-      if (sub === 'breath') limit = 0;
       change('[data-sub="' + choice + '"]');
     } else if (act === 'next') {
       offset++;
@@ -414,8 +429,12 @@ export function createWorkouts({
     if (e.key === 'Escape' && back()) e.preventDefault();
   });
   reduced.addEventListener('change', () => {
+    if (reduced.matches) settleGoals?.();
     if (group && !search) renderList();
     wakeFigures();
+  });
+  document.addEventListener('calm-change', () => {
+    if (settings.calm) settleGoals?.();
   });
   function restore(goal, searching) {
     const valid = goal === 'all' || Object.hasOwn(areas, goal) || goals.some(([id]) => id === goal);
@@ -426,9 +445,9 @@ export function createWorkouts({
     search = searching;
     render();
   }
-  const savedCard = r => card({ r, seconds: routineSeconds(r, settings.scale) });
+  const savedCard = r => card({ r, seconds: r.duration ?? routineSeconds(r) });
   return {
-    render, reset, back, restore, savedCard,
+    render, reset, back, restore, savedCard, all, openPractice,
     get landingScroll() { return landingScroll; },
     get group() { return group; },
     get searching() { return search; },

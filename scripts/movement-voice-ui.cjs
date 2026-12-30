@@ -29,14 +29,14 @@ async function check(browser, locale) {
   await page.click('.br-go');
   const result = await page.evaluate(async () => {
     const { getLang, t } = await import('/js/i18n.js');
-    const { sequences, cuesFor } = await import('/js/shake-motion.js');
+    const { shakeSequence, cuesFor } = await import('/js/shake-motion.js');
     const { clipFor, prepareCue } = await import('/js/voice-clips.js');
     const copy = t('shaking');
     const ctx = new AudioContext();
     const gaps = new Map([[copy.invitation, 6]]);
-    for (const row of sequences) for (const [phase, seconds] of row.entries()) {
+    for (const [phase, seconds] of shakeSequence.entries()) {
       for (const seated of [true, false]) {
-        const cues = cuesFor(phase, seconds, copy, seated);
+        const cues = cuesFor(phase, copy, seated);
         for (const [i, cue] of cues.entries()) {
           const gap = (cues[i + 1]?.at ?? seconds) - cue.at;
           gaps.set(cue.text, Math.min(gap, gaps.get(cue.text) ?? Infinity));

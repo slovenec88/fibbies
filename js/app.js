@@ -1,7 +1,7 @@
 import { arrangeFriends } from './camp.js';
 import { habitatNote } from './trail.js';
 import { drawChests, lightChests } from './challenge.js';
-import { STRETCHES, CATEGORIES, ROUTINES, routineSeconds, buildTimeline, sideLabel, holdSecs, routineScale } from './data.js';
+import { STRETCHES, CATEGORIES, ROUTINES, routineSeconds, routineLengths, buildTimeline, sideLabel, routinePlan } from './data.js';
 import { setLandscape } from './landscape.js';
 import { macro } from './garden.js';
 import { closeCamera, afterCamera } from './camera.js';
@@ -12,11 +12,12 @@ import { Figure } from './figure.js';
 import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
 import { wakeLock } from './wakelock.js';
 import { Session } from './session.js';
-import { loadProfile, saveProfile, computeReward, regularDays, applyReward, dailyHabitat, todaysCats, counts, levelProgress, fmtBig, xpLabel, QUESTS, dailyBonus, LONG_SECS, TIERS } from './rewards.js';
+import { bankChest, peekBankedChest, openBankedChest, loadProfile, saveProfile, computeReward, regularDays, applyReward, dailyHabitat, todaysCats, counts, levelProgress, fmtBig, xpLabel, QUESTS, dailyBonus, LONG_SECS, TIERS } from './rewards.js';
 import { formsHTML, albumHTML, setupFriendPlay } from './friends-ui.js';
 import { fibbie, parseKey, countOf, mergeFibbies, MAX_STAGE } from './fibbies.js';
 import { FLEX_TESTS, WEEK_DAYS, loadFlex, saveFlex, scoreOf, levelOf, cleanAnswer, imbalances, daysSinceLast, fmtDay, flexChartSVG, chartPoints } from './flex.js';
 import { critterSVG, chestSVG, esc, stars } from './critter.js';
+import { calmMode, calmMs, calmReveal } from './calm-motion.js';
 import { playReward } from './reward-screen.js';
 
 import { playMerge } from './merge-fx.js';
@@ -34,6 +35,7 @@ setupInstallPrompt();
 // ---------- Storage ----------
 // All reads and writes go through js/storage.js (unreadable data is rescued, failed writes reported).
 const settingChecks = {
+  calm: value => typeof value === 'boolean',
   shakeGuidance: value => ['voice', 'music', 'pings', 'silent'].includes(value),
   breathPace: value => value && typeof value === 'object' && !Array.isArray(value) &&
     Object.entries(value).every(([id, pace]) => ['slow', 'long', 'box', 'hum'].includes(id) && ['steady', 'slower'].includes(pace)),
@@ -41,7 +43,6 @@ const settingChecks = {
   breathGuidance: value => ['petal', 'voice', 'pings', 'silent'].includes(value),
   focusGuidance: value => ['pings', 'silent'].includes(value),
   voice: value => typeof value === 'boolean',
-  scale: value => [0.8, 1, 1.25, 'flex', '0.8', '1', '1.25'].includes(value),
   lang: value => LANGS.some(l => l.id === value),
 };
 const settingsSchema = {
@@ -56,10 +57,10 @@ function readSettings() {
   delete saved.breathSound;
   if (['pings', 'silent'].includes(saved.shakeGuidance)) saved.shakeGuidance = 'music';
   if (['voice', 'pings'].includes(saved.breathGuidance)) saved.breathGuidance = 'petal';
-  if (typeof saved.scale === 'string' && saved.scale !== 'flex') saved.scale = Number(saved.scale);
+  delete saved.scale; // Older versions saved a global duration. Each new session starts at Standard.
   return saved;
 }
-const defaults = { voice: true, scale: 1, lang: getLang() };
+const defaults = { calm: false, voice: true, lang: getLang() };
 const settings = { ...defaults, ...readSettings() };
 // Sound cues and vibration are always on, and the look follows the phone (light/dark) in the app's
 // own colour: these were settings once, so drop any saved choice.
@@ -71,6 +72,16 @@ let log = readLog();
 
 function applySettings() {
   voiceGuide.enabled = settings.voice;
+  const changed = document.documentElement.classList.contains('calm') !== settings.calm;
+  document.documentElement.classList.toggle('calm', settings.calm);
+  $('#set-calm').checked = settings.calm;
+  if (changed || !$('#calm-friend').firstChild) {
+    const zenny = fibbie('zenny');
+    // The same little face wakes up and rests with the switch.
+    if (!settings.calm) zenny.genome = { ...zenny.genome, eyes: 'round' };
+    $('#calm-friend').innerHTML = critterSVG(zenny);
+    document.dispatchEvent(new Event('calm-change'));
+  }
   requestAnimationFrame(updateThemeColor);
 }
 
@@ -79,7 +90,7 @@ function updateThemeColor() {
   const theme = $(darkScheme.matches ? 'meta[name="theme-color"][media]' : 'meta[name="theme-color"]:not([media])');
   // Resolve the surface color to rgb for <meta name="theme-color">
   const view = $('.view.active');
-  if (view && view.id === 'view-done') {
+  if (view && view.id === 'view-done' && !calmMode()) {
     theme.setAttribute('content', '#140e26');
     native.statusBar(true);
     return;
@@ -145,7 +156,7 @@ function frame(ts) {
   lastFrame = ts;
   framePending = false;
   if (!settingsView.hidden) return;
-  let running = currentView === 'home' && !quietReturn && drawChests(ts);
+  let running = currentView === 'home' && !quietReturn && !calmMode() && drawChests(ts);
   for (const a of animated) {
     if (!a.fig.svg.isConnected) { animated.delete(a); continue; }
     if (a.paused?.() || a.fig.svg.closest('.view:not(.active)')) continue;
@@ -195,6 +206,7 @@ function showLevelNotice() {
 
 // Keep the surrounding controls still when content changes in place.
 function revealChange(el) {
+  if (calmMode()) return calmReveal(el);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   el.animate([{ opacity: .45, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
 }
@@ -202,7 +214,7 @@ function revealChange(el) {
 // ---------- Ripple ----------
 document.addEventListener('pointerdown', (e) => {
   const host = e.target.closest('.ripple');
-  if (!host) return;
+  if (!host || calmMode()) return;
   const r = host.getBoundingClientRect();
   const size = Math.max(r.width, r.height) * 2.2;
   const w = document.createElement('span');
@@ -258,7 +270,7 @@ function show(name) {
     closeCamera();
     cancelFlight();
   }
-  if (!quietReturn && name !== 'player' && document.startViewTransition && currentView && currentView !== name) {
+  if (!calmMode() && !quietReturn && name !== 'player' && document.startViewTransition && currentView && currentView !== name) {
     const vt = document.startViewTransition(swap);
     vt.ready?.catch(() => {});
     viewTransition = vt;
@@ -266,7 +278,11 @@ function show(name) {
       if (viewTransition === vt) viewTransition = null;
     });
     vt.updateCallbackDone?.catch(() => {});
-  } else swap();
+  } else {
+    const changed = currentView && currentView !== name;
+    swap();
+    if (changed && calmMode() && name !== 'player' && !quietReturn) calmReveal($('.view.active'));
+  }
 }
 
 // ---------- Home ----------
@@ -283,6 +299,10 @@ function refreshIfNewDay() {
     }
     if (movePreview.open && movePreviewFig.dataset.zen !== habitat) setLandscape(movePreviewFig, habitat);
     scheduleDayRefresh();
+  } else if ($('#breathe[open][data-state=setup]')) {
+    // Refresh the preview in place. A practice that has started keeps its habitat.
+    setLandscape($('#breathe .br-scene'), currentHabitat(), $('#breathe .br-card'));
+    scheduleDayRefresh();
   } else if (currentView === 'home' && homeDay !== dayKey() && !document.querySelector('dialog[open]')) {
     renderHome();
   }
@@ -297,7 +317,6 @@ function scheduleDayRefresh() {
 function renderHome() {
   homeDay = dayKey();
   scheduleDayRefresh();
-  syncLength();
   const profile = loadProfile(log);
   renderProgress(profile);
   renderMine();
@@ -343,7 +362,7 @@ const catalog = $('#catalog');
 const workouts = createWorkouts({
   catalog, homeScroll, navigationChanged() { hidePalNote(); syncHomeHistory(); },
   settings, saveSetting, beginQuietReturn, currentHabitat, durationBadge, movesText, heroStretch, staticFig,
-  animate, wakeFigures, revealChange, paused: () => quietReturn || document.querySelector('dialog[open]'),
+  animate, wakeFigures, revealChange, paused: () => calmMode() || quietReturn || document.querySelector('dialog[open]'),
 });
 const albumPage = $('#album');
 const tabs = [...document.querySelectorAll('[data-panel]')];
@@ -351,7 +370,20 @@ const position = {};
 setupPal();
 $('[data-panel=album] .tab-art').innerHTML = ['hippy','zenny'].map(sp =>
   `<span class="album-buddy" data-species="${sp}">${critterSVG(fibbie(sp))}</span>`).join('');
+document.addEventListener('quiet-home', () => {
+  workouts.reset();
+  workouts.render();
+  homeScroll.scrollTop = 0;
+  if (currentView === 'detail') return returnHome();
+  syncHomeHistory();
+  if (calmMode()) calmReveal($('#progress-card'));
+});
+document.addEventListener('calm-change', () => {
+  if (calmMode()) hidePalNote();
+  wakeFigures();
+});
 function animateTab(tab) {
+  if (calmMode()) return calmReveal($('.tab-art', tab));
   if (reducedMotion.matches) return;
   const art = $('.tab-art', tab);
   const move = (node, transforms, duration=580) => {
@@ -412,6 +444,9 @@ function showTab(next) {
     if(tab.dataset.panel===next)animateTab(tab);
   }
   homeScroll.scrollTop = active.dataset.panel === next || (next === 'album' && pendingCatch) ? 0 : position[next] || 0;
+  if (calmMode() && !quietReturn && active.dataset.panel !== next) {
+    calmReveal(toSettings ? $('.settings-content') : homeScroll);
+  }
   syncHomeHistory();
   if (next === 'album' && pendingCatch) {
     // A catch can belong to yesterday's habitat if the workout crossed 02:00.
@@ -437,9 +472,7 @@ for (const tab of tabs) tab.onclick = () => {
     return;
   }
   refreshIfNewDay();
-  unlockAudio();
-  fx.knotTap(palTaps++);
-  haptics.buzz(8);
+  if (!calmMode()) { unlockAudio(); fx.knotTap(palTaps++); haptics.buzz(8); }
   animateTab(tab);
   palTap();
 };
@@ -467,7 +500,8 @@ function renderProgress(p) {
   const st = streak();
   const place = dailyHabitat(homeDay);
 
-  const chest = chestSVG(p.chestTrail.length % TIERS.length).replaceAll('chest-glow-g', 'homeGlow');
+  const waiting = p.pendingChests || [];
+  const chest = chestSVG(waiting[0]?.tier ?? p.chestTrail.length % TIERS.length).replaceAll('chest-glow-g', 'homeGlow');
   const previous = $('.meadow .world');
   if (previous) sceneryVisibility.unobserve(previous);
   $('#progress-card').innerHTML = `
@@ -477,7 +511,7 @@ function renderProgress(p) {
         <span class="ms filled" aria-hidden="true">local_fire_department</span>${st}<span class="lvtag">${t('level',{n:lp.level})}</span>
       </button>
       <div class="camp">${team(p)}
-        <button id="prize" aria-haspopup="dialog" aria-label="${esc(t('todayChests'))}"><span class="treasure">${chest}</span></button>
+        <button id="prize" aria-haspopup="dialog" aria-label="${esc(t('todayChests'))}${waiting.length ? ' · '+esc(t('waitingChests'))+' '+waiting.length : ''}"><span class="treasure">${chest}</span>${waiting.length ? '<b class="bank-count">'+waiting.length+'</b>' : ''}</button>
       </div>
     </div>`;
   sceneryVisibility.observe($('.meadow .world'));
@@ -487,14 +521,32 @@ function renderProgress(p) {
     refreshIfNewDay();
     const day = dayKey();
     const done = new Set(todayOrder(day));
-    const trail = loadProfile(log).chestTrail;
+    const now = loadProfile(log);
+    const trail = now.chestTrail;
+    const queue = now.pendingChests || [];
+    // Keep at most four rows, even after months of saving chests.
+    // Open the oldest roll in the selected tier, in the order it was earned.
+    const stacks = new Map();
+    queue.forEach(({tier}, i) => {
+      if (!stacks.has(tier)) stacks.set(tier, {tier, i, count:0});
+      stacks.get(tier).count++;
+    });
+    const saved = queue.length ? `<section class="saved-chests">
+      <h3>${t('waitingChests')} · ${queue.length}</h3>
+      ${Array.from(stacks.values(), ({tier, i, count}) => `<button class="vault-item" data-saved="${i}">
+        ${chestSVG(tier).replaceAll('chest-glow-g', 'bankGlow'+i)}
+        <strong>${esc(TIERS[tier].label)}${count > 1 ? ' × ' + count : ''}</strong>
+        <span>${t('openNow')}</span>
+      </button>`).join('')}
+    </section>` : '';
     const chests = TIERS.map((_, i) => {
       const earned = i < trail.length;
       const tier = earned ? trail[i] : i;
-      return `<li class="${earned ? 'earned' : ''}" ${i === trail.length ? 'aria-current="step"' : ''}>
+      const sealed = earned && queue.some(item => item.earnedNumber === now.chests - trail.length + i + 1);
+      return `<li class="${sealed ? 'sealed' : earned ? 'earned' : ''}" ${i === trail.length ? 'aria-current="step"' : ''}>
         <div class="daily-art" data-tier="${tier}">${chestSVG(tier).replaceAll('chest-glow-g', 'trailGlow' + i)}</div>
         <span>${esc(TIERS[tier].label)}</span>
-        ${earned ? `<span class="ms filled" role="img" aria-label="${t('openedChest')}">check_circle</span>` : i===trail.length?`<strong>${t('nextChestLabel')}</strong>`:''}
+        ${sealed ? `<span class="ms filled" role="img" aria-label="${esc(t('savedForLater'))}">schedule</span>` : earned ? `<span class="ms filled" role="img" aria-label="${t('openedChest')}">check_circle</span>` : i===trail.length?`<strong>${t('nextChestLabel')}</strong>`:''}
       </li>`;
     }).join('');
     const groups = QUESTS.map(({cat}) => {
@@ -502,14 +554,18 @@ function renderProgress(p) {
       return `<li class="${count ? 'done' : ''}"><span>${esc(groupName(cat))}</span><b>${count ? count + '×' : '–'}</b></li>`;
     }).join('');
     showHomeSheet(t('todayChests'), `
+      ${saved}
       <p class="chest-rule">${t('repeatFibers')}</p>
       <ol class="daily-chests">${chests}</ol>
       <p>${t('trailTip')} ${t('longChest', {n: LONG_SECS / 60})}</p>
       <div class="daily-bonus"><strong>${t('todayBonus')}</strong><b>×${fmtX(dailyBonus(done))}</b></div>
       <p>${t(done.size === 4 ? 'fullBonus' : 'rewardRules')}</p>
       <ul class="bonus-groups">${groups}</ul>
-      ${habitatNote(dailyHabitat(day), p)}`);
-    lightChests(homeSheet);
+      ${habitatNote(dailyHabitat(day), now)}`);
+    for (const b of homeSheet.querySelectorAll('[data-saved]')) {
+      b.onclick = () => openSaved(queue[Number(b.dataset.saved)].id);
+    }
+    if (!calmMode()) lightChests(homeSheet);
     wakeFigures();
   };
   palContext(todayOrder().length, lp);
@@ -543,16 +599,18 @@ function favoriteButton(r, pins, detail = false) {
   return `<button ${detail ? 'id="pin-detail"' : ''} class="heart" data-fav="${r.id}" aria-pressed="${pinned}" aria-label="${esc(t('favorites') + ' · ' + r.title)}"><span aria-hidden="true" class="ms ${pinned ? 'filled' : ''}">favorite</span></button>`;
 }
 function mineRow(r, pins, { date = '', recordedSecs = null } = {}) {
-  return `<div class="mine-row" data-hue style="--h:${r.hue}">
-    <button class="mine-link" data-open="${r.id}"><span class="mine-fig" aria-hidden="true">${staticFig(heroStretch(r), 0.58).outerHTML}</span>
-    <span><b>${esc(r.title)}</b><small>${esc(date || catOf(r.cat).label)} · ${fmtTime(recordedSecs ?? routineSeconds(r, settings.scale))}</small></span></button>${favoriteButton(r, pins)}</div>`;
+  const practice = r.cat === 'breath';
+  const target = practice ? `data-breath="${r.id}" aria-haspopup="dialog"` : `data-open="${r.id}"`;
+  const figure = practice ? critterSVG(fibbie('zenny', 1)) : staticFig(heroStretch(r), 0.58).outerHTML;
+  return `<div class="mine-row" data-hue style="--h:${r.hue ?? 'var(--breath-h)'}">
+    <button class="mine-link" ${target}><span class="mine-fig" aria-hidden="true">${figure}</span>
+    <span><b>${esc(r.title)}</b><small>${esc(date || catOf(r.cat).label)} · ${fmtTime(recordedSecs ?? r.duration ?? routineSeconds(r))}</small></span></button>${practice ? '' : favoriteButton(r, pins)}</div>`;
 }
 function renderMine() {
   const pins = readPins();
-  const recent = log
-    .slice()
-    .reverse()
-    .find((h) => counts(h) && routineById(h.id));
+  const entries = new Map(workouts.all().map(r => [r.id, r]));
+  const inHistory = h => counts(h) && entries.has(h.id);
+  const recent = log.findLast(inHistory);
   const saved = [...pins].filter(id => id !== recent?.id);
   $('#mine').innerHTML = `
     ${recent ? `<div class="home-title"><h2>${t('lastWorkout')}</h2><button id="past" class="home-link" aria-haspopup="dialog">${t('historyTitle')}</button></div>
@@ -560,18 +618,18 @@ function renderMine() {
     <div class="home-title"><h2>${t('savedTitle')}</h2>
       <button id="pickFav" class="home-link" aria-haspopup="dialog">${t(pins.size ? 'editSaved' : 'addSaved')}</button></div>
     <div class="routine-list pins-list"></div>`;
-  if (recent) $('.last-list').append(workouts.savedCard(routineById(recent.id)));
+  if (recent) $('.last-list').append(workouts.savedCard(entries.get(recent.id)));
   for (const id of saved) $('.pins-list').append(workouts.savedCard(routineById(id)));
   $('#pickFav').onclick = () => showHomeSheet(t('favorites'),
     ROUTINES.map((r) => mineRow(r, pins)).join(''));
   if ($('#past')) $('#past').onclick = () => {
-    const history = log.slice().reverse().filter((h) => counts(h) && routineById(h.id));
+    const history = log.filter(inHistory).reverse();
     showHomeSheet(t('historyTitle'), `<button class="btn tonal" id="more-history">${t('moreHistory')}</button>`);
     const more = $('#more-history');
     more.onclick = () => {
       const current = readPins();
       more.insertAdjacentHTML('beforebegin', history.splice(0, 50)
-        .map((h) => mineRow(routineById(h.id), current, { date: fmtDay(h.day), recordedSecs: h.secs })).join(''));
+        .map((h) => mineRow(entries.get(h.id), current, { date: fmtDay(h.day), recordedSecs: h.secs })).join(''));
       if (!history.length) more.remove();
     };
     more.onclick();
@@ -675,7 +733,7 @@ async function doMerge() {
   }
 }
 async function runMerge(key, sp, stage) {
-  unlockAudio();
+  if (!calmMode()) unlockAudio();
   const f = fibbie(sp, stage);
   $('#fs-merge').disabled = true;
   let failed = false;
@@ -693,9 +751,9 @@ async function runMerge(key, sp, stage) {
     return;
   }
   const profile = loadProfile(log);
-  renderFib(true, profile);
+  renderFib(!calmMode(), profile);
   const fxl = $('#fib-body .fs-fx');
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; !calmMode() && i < 22; i++) {
     const el = document.createElement('i');
     const ang = (i / 22) * Math.PI * 2;
     const d = 70 + Math.random() * 50;
@@ -738,6 +796,7 @@ $('#album-body').onclick = (e) => {
   if (!control || control.getAttribute('aria-pressed') === 'true') return;
   albumFilter = control.dataset.friendsFilter;
   renderAlbum();
+  if (calmMode()) calmReveal($('#album-body .friends-results'));
   $('[data-friends-filter][aria-pressed=true]').focus({ preventScroll: true });
   homeScroll.scrollTop = 0;
 };
@@ -755,7 +814,8 @@ function goFlex(step) {
   flexSheet.scrollTop = 0;
   const body = $('#flex-body');
   body.focus({ preventScroll: true });
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (calmMode()) return calmReveal(body);
+  if (!reducedMotion.matches) {
     body.getAnimations().forEach(a => a.cancel());
     body.animate([{ opacity: .5, transform: `translateX(${forward ? 12 : -12}px)` }, { opacity: 1, transform: 'none' }],
       { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
@@ -882,7 +942,7 @@ $('#flex-body').addEventListener('click', (e) => {
       o.parentElement.querySelectorAll('.fo').forEach((b) => b.setAttribute('aria-checked', b === o));
     }
     $('#flex-next').disabled = !answered(FLEX_TESTS[flexStep]);
-    haptics.buzz(10);
+    if (!calmMode()) haptics.buzz(10);
     return;
   }
   if (e.target.closest('#flex-save') && FLEX_TESTS.every(answered)) {
@@ -891,9 +951,11 @@ $('#flex-body').addEventListener('click', (e) => {
     function save() {
       if (!saveFlex(day, r)) return retrySave(save);
       flexSaved = true;
-      unlockAudio();
-      sfx.go?.();
-      haptics.buzz([20, 40, 20]);
+      if (!calmMode()) {
+        unlockAudio();
+        sfx.go?.();
+        haptics.buzz([20, 40, 20]);
+      }
       goFlex(-1);
       renderFlexCard();
     }
@@ -920,6 +982,12 @@ document.addEventListener('click', (e) => {
     renderMine();
     return;
   }
+  const practice = e.target.closest('button[data-breath]');
+  if (practice) {
+    if (homeSheet.open) homeSheet.close();
+    workouts.openPractice(practice, renderMine);
+    return;
+  }
   const o = e.target.closest('[data-open]');
   if (o) {
     go(`#/r/${o.dataset.open}`);
@@ -942,17 +1010,12 @@ function detailLandscape(hero, habitat) {
     if (source === detailWorld && !document.hidden) prepareStage(habitat);
   });
 }
-function renderDetail(r, override = null, windDown = false) {
+function renderDetail(r, scale = 1, windDown = false) {
   stopLaunch?.();
   const v = $('#view-detail');
-  let scale = override ?? settings.scale;
   const { moves } = buildTimeline(r, scale);
-  // HIIT maps Max to Long. Dynamic warm-ups can have a distinct Flex bonus at the same duration.
-  const lengths = [[0.8, t('short')], [1, t('standard')], [1.25, t('long')]];
-  if (!r.hiit) {
-    if (routineSeconds(r, 'flex') <= routineSeconds(r, 1.25)) lengths.splice(2, 0, ['flex', 'Flex']);
-    else lengths.push(['flex', t('flex60')]);
-  }
+  const lengths = routineLengths(r);
+  const labels = { 1: t('standard'), 1.25: t('long'), flex: t('flex60') };
   v.dataset.hue = '';
   v.style.setProperty('--h', r.hue);
   v.innerHTML = `
@@ -973,7 +1036,7 @@ function renderDetail(r, override = null, windDown = false) {
     </div>
     <h3 id="dt-length">${t('thisLength')}</h3>
     <div class="lengths" role="group" aria-labelledby="dt-length">
-      ${lengths.map(([value, label]) => `<button class="ripple" data-v="${value}">${esc(label)}<b>${fmtTime(routineSeconds(r, value))}</b></button>`).join('')}
+      ${lengths.map(({ scale, seconds }) => `<button class="ripple" data-v="${scale}">${esc(labels[scale])}<b>${fmtTime(seconds)}</b></button>`).join('')}
     </div>
     ${canWindDown(r) ? `<label class="zen-choice">
       <span class="ms" aria-hidden="true">spa</span>
@@ -999,8 +1062,9 @@ function renderDetail(r, override = null, windDown = false) {
   }
   const ml = v.querySelector('.move-list');
   const times = [];
-  const addRow = ([id, secs, rest]) => {
+  const addRow = ([id, secs, rest, finalRound]) => {
     const s = STRETCHES[id];
+    const hint = rest ? t('restAfter', { s: rest }) : t(s.sided ? 'eachSide' : s.dynamic ? 'moving' : 'holdShort');
     const row = document.createElement('button');
     row.type = 'button';
     row.className = 'move-row ripple';
@@ -1008,37 +1072,45 @@ function renderDetail(r, override = null, windDown = false) {
     row.innerHTML = `
       <span class="mr-thumb"></span>
       <span><span class="mr-name">${esc(s.name)}</span><span class="mr-target">${esc(s.target)}</span></span>
-      <span class="mr-time"><span></span><small>${rest ? t('restAfter', { s: rest }) : t(s.sided ? 'eachSide' : s.dynamic ? 'moving' : 'holdShort')}</small></span>
+      <span class="mr-time"><span>${secs}${t('sec')}</span><small>${esc(hint)}</small>${finalRound ? `<small>${esc(finalRound)}</small>` : ''}</span>
       <span class="ms mr-more" aria-hidden="true">chevron_right</span>`;
     row.querySelector('.mr-thumb').appendChild(staticFig(s, 0.5));
-    times.push({ el: row.querySelector('.mr-time span'), s, secs });
+    if (!r.blocks) times.push(row.querySelector('.mr-time span'));
     row.onclick = () => openMovePreview(id, r);
     ml.appendChild(row);
   };
-  if (r.blocks) {
+  function showIntervals({ blocks, items }) {
+    ml.replaceChildren(ml.querySelector('h3'));
     // HIIT: each block once, under how many rounds it goes, the way a circuit is written down.
     r.warm.forEach(addRow);
-    for (const b of r.blocks) {
+    let start = r.warm.length;
+    for (const b of blocks) {
       const h = document.createElement('div');
       h.className = 'mr-rounds';
       h.innerHTML = `<span aria-hidden="true" class="ms">repeat</span>${esc(t('rounds', { n: b.rounds }))}`;
       ml.appendChild(h);
-      b.moves.forEach((id) => addRow([id, b.work, b.rest]));
+      // Use the player's expanded intervals. Tabata has an extra-long rest only on the last round.
+      const firstRound = items.slice(start, start + b.moves.length);
+      const lastStart = start + b.moves.length * (b.rounds - 1);
+      firstRound.forEach(([id, work, rest], i) => {
+        const finalRest = items[lastStart + i][2];
+        addRow([id, work, rest, finalRest === rest ? '' : `${b.rounds}/${b.rounds} · +${finalRest}${t('sec')}`]);
+      });
+      start += b.moves.length * b.rounds;
     }
     r.cool.forEach(addRow);
-  } else r.items.forEach(addRow);
+  }
+  if (!r.blocks) r.items.forEach(addRow);
   $('#dt-back').onclick = () => back();
   $('#dt-settings').onclick = openSettings;
-  refreshDetail = () => renderDetail(r, override, windDown);
+  refreshDetail = () => renderDetail(r, scale, windDown);
   function setLength(value, animateChange = false) {
     scale = value;
-    if (animateChange) override = value;
-    const selected = routineScale(r, scale);
-    v.querySelectorAll('.lengths button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === String(selected)));
-    $('#dt-time').textContent = fmtTime(routineSeconds(r, scale));
-    for (const { el, s, secs } of times) {
-      el.textContent = holdSecs(s, secs, routineScale(r, scale), r.cat === 'strength') + t('sec');
-    }
+    const plan = routinePlan(r, scale);
+    v.querySelectorAll('.lengths button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === String(scale)));
+    $('#dt-time').textContent = fmtTime(lengths.find(l => l.scale === scale).seconds);
+    if (plan.blocks) showIntervals(plan);
+    else times.forEach((el, i) => { el.textContent = plan.items[i][1] + t('sec'); });
     if (animateChange) {
       revealChange($('#dt-time'));
       revealChange(v.querySelector('.lengths [aria-pressed=true] b'));
@@ -1084,15 +1156,14 @@ let stageFig = null;
 let stageAnim = null;
 const RING = 2 * Math.PI * 52;
 
-function startRoutine(id, scale = settings.scale, repeat = false, windDown = false) {
+function startRoutine(id, scale, repeat = false, windDown = false) {
   if (quietReturn) endQuietReturn();
-  unlockAudio();
+  unlockAudio({ speech: settings.voice });
   wakeLock.on();
   pendingStart = { id, scale, windDown };
   (repeat ? replace : go)(`#/play/${id}`);
 }
 let pendingStart = null;
-let defaultAtStart;
 
 const playerTitle = r => (r.top && t('purpose')[r.cat]) || r.title;
 
@@ -1117,9 +1188,9 @@ function openPlayer(r, scale, windDown) {
   $('#pl-routine').textContent = playerTitle(r);
   pl.dataset.hue = '';
   pl.style.setProperty('--h', r.hue);
-  defaultAtStart = settings.scale;
   session = new Session(r, {
     scale,
+    calmMode,
     onStep: renderStep,
     onTick: renderTick,
     onDone: finish,
@@ -1234,7 +1305,7 @@ function setPausedUI(p) {
 
 $('#pl-play').onclick = () => {
   if (!session || session.finished || $('#player').inert) return;
-  unlockAudio();
+  unlockAudio({ speech: settings.voice && session.paused });
   session.toggle();
   setPausedUI(session.paused);
   if (session.paused) wakeLock.off(); else wakeLock.on();
@@ -1331,8 +1402,7 @@ document.addEventListener('keydown', (e) => {
 let lastResult = null;
 let doneTimer = null;
 let rewardPlayer = null;
-function finish(s, at = Date.now()) {
-  $('#pl-sound').disabled = true;
+function bankSession(s, at) {
   log = readLog(); // re-read, so another open copy of the app (tab, installed app) can't be overwritten
   const active = Math.max(0, Math.min(s.activeSeconds(), s.total)); // going back over moves doesn't add time
   const secs = Math.round(active);
@@ -1348,22 +1418,95 @@ function finish(s, at = Date.now()) {
     routine: s.routine,
     holdSecs: s.moves.reduce((acc, m) => acc + m.secs, 0),
     // Keep the existing fiber payout tolerance out of the half-completion check and history.
-    ratio: Math.min(1, ratio / 0.9), secs: active, skips: s.skips, scale: s.scale, priorToday, firstToday,
+    ratio: Math.min(1, ratio / 0.9), secs: active, skips: s.skips, priorToday, firstToday,
     streak: streak(at), regular: regularDays(log, day), profile, habitat: s.habitat,
   });
   if (reward?.chest) entry.chestTier = reward.tier;
-  if (reward) applyReward(profile, reward);
+  const deferred = reward?.chest && s.routine.cat === 'breath';
+  if (deferred) {
+    const saved = bankChest(profile, reward, s.habitat);
+    reward.id = saved.id;
+  } else if (reward) applyReward(profile, reward);
   if (!saveSession(log, reward ? profile : null)) {
     log = readLog();
+    return false;
+  }
+  if (!deferred && reward?.chest && !reward.ranAway) pendingCatch = reward.fibbie;
+  return { reward, secs };
+}
+
+document.addEventListener('practice-complete', ({ detail }) => {
+  const { id, total, active, habitat, skips } = detail;
+  if (active < total / 2 && active <= LONG_SECS) return;
+  detail.at ??= Date.now();
+  const result = bankSession({
+    routine: { id, cat: 'breath' }, total, activeSeconds: () => active,
+    moves: [{ secs: total }], habitat, skips,
+  }, detail.at);
+  if (!result) return retrySave(detail.retry);
+  detail.reward = result.reward;
+  renderProgress(loadProfile(log));
+  renderMine();
+});
+
+const bankPlayer = $('#bank-player');
+document.addEventListener('open-saved', e => openSaved(e.detail));
+function openSaved(id) {
+  // close() hides the dialog before the old player's cleanup event arrives.
+  if (bankPlayer.open || bankPlayer.onclose) return;
+  const practice = $('#breathe');
+  function returnToCamp() {
+    if (homeSheet.open) homeSheet.close();
+    if (practice.open) {
+      practice.close();
+      document.dispatchEvent(new Event('quiet-home'));
+    }
+    log = readLog();
+    renderProgress(loadProfile(log));
+    if (!albumPage.hidden) renderAlbum();
+  }
+  const reward = peekBankedChest(loadProfile(readLog()), id);
+  if (!reward) return returnToCamp(); // Already opened in another tab.
+  if (!calmMode()) unlockAudio({ speech: settings.voice });
+  let opened = false, failed = false;
+  bankPlayer.showModal();
+  bankPlayer.scrollTop = 0;
+  const player = playReward(bankPlayer, reward, {
+    onLater: () => bankPlayer.close(),
+    onHome: () => bankPlayer.close(),
+    onOpen() {
+      if (!bankPlayer.open) return null;
+      const profile = loadProfile(readLog());
+      const fresh = openBankedChest(profile, id);
+      if (fresh && !saveProfile(profile)) { failed = true; return null; }
+      opened = true;
+      if (fresh && !fresh.ranAway) pendingCatch = fresh.fibbie;
+      return fresh;
+    },
+  });
+  bankPlayer.onclose = () => {
+    bankPlayer.onclose = null;
+    player.stop();
+    voiceGuide.stop();
+    haptics.stop();
+    bankPlayer.replaceChildren();
+    if (opened) returnToCamp();
+    else if (failed) retrySave(() => openSaved(id));
+  };
+}
+
+function finish(s, at = Date.now()) {
+  $('#pl-sound').disabled = true;
+  const result = bankSession(s, at);
+  if (!result) {
     wakeLock.off();
     return retrySave(() => finish(s, at), leavePlayer);
   }
-  // Keep the normal return to home. Reveal the saved friend on the next visit to Album.
-  if (reward?.chest && !reward.ranAway) pendingCatch = reward.fibbie;
+  const { reward, secs } = result;
   const cues = s.windDown && reward ? breathCues(settings) : undefined;
   if (s.quietFinish) {
     beginQuietReturn();
-  } else voiceGuide.say(t('say.done'));
+  } else if (!calmMode()) voiceGuide.say(t('say.done'));
   lastResult = { routine: s.routine, scale: s.scale, windDown: s.windDown, secs, moves: moveCount(s.routine), reward, shown: false };
   wakeLock.off();
   clearTimeout(doneTimer);
@@ -1387,7 +1530,7 @@ function finish(s, at = Date.now()) {
         } else leavePlayer();
       },
     });
-  }, 900);
+  }, calmMode() ? calmMs() : 900);
 }
 
 function renderDone() {
@@ -1396,7 +1539,7 @@ function renderDone() {
   if (!res || res.shown) { replace('#/'); return; }
   res.shown = true;
   const r = res.routine;
-  const again = () => startRoutine(r.id, settings.scale === defaultAtStart ? res.scale : settings.scale, true, res.windDown);
+  const again = () => startRoutine(r.id, res.scale, true, res.windDown);
   rewardPlayer?.stop();
   if (!res.reward) {
     v.innerHTML = `
@@ -1441,6 +1584,7 @@ settingsPal.disabled = reducedMotion.matches;
 reducedMotion.addEventListener('change', () => { settingsPal.disabled = reducedMotion.matches; });
 settingsPal.innerHTML = critterSVG(fibbie('quaddy'));
 settingsPal.onclick = () => {
+  if (calmMode()) return calmReveal(settingsPal);
   if (reducedMotion.matches) return;
   const pal = $('svg', settingsPal);
   pal.getAnimations().forEach(a => a.cancel());
@@ -1455,26 +1599,29 @@ settingsPal.onclick = () => {
 
 const settingsError = $('#set-error');
 function saveSetting(key, value) {
-  const error = key === 'scale' ? $('#scale-error') : settingsError;
   if (!writeJSON('limber.settings', { ...settings, [key]: value })) {
     if (key.startsWith('breath') || key === 'focusGuidance' || key === 'shakeGuidance') return false;
     syncSettings();
-    error.hidden = false;
-    revealChange(error);
+    settingsError.hidden = false;
+    revealChange(settingsError);
     return false;
   }
-  error.hidden = true;
+  settingsError.hidden = true;
   settings[key] = value;
   return true;
 }
 function syncSettings() {
   $('#set-voice').checked = settings.voice;
+  $('#set-calm').checked = settings.calm;
   syncLanguage();
-  syncLength();
 }
 function syncLanguage() {
   const language = LANGS.find(l => l.id === settings.lang) || LANGS[0];
-  syncSeg('#set-lang', language.id);
+  for (const button of document.querySelectorAll('#set-lang button')) {
+    const selected = button.dataset.v === language.id;
+    button.setAttribute('aria-checked', selected);
+    button.tabIndex = selected ? 0 : -1;
+  }
   const current = $('#lang-current');
   current.lang = language.id;
   current.textContent = language.label;
@@ -1501,31 +1648,10 @@ function enterSettings() {
 }
 function prepareSettings() {
   settingsError.hidden = true;
-  $('#scale-error').hidden = true;
   syncSettings();
   checkVoice();
   settingsView.hidden = false;
   $('.settings-content', settingsView).scrollTop = 0;
-}
-function syncLength() {
-  const next = $('#set-scale-next');
-  const changed = session && !session.finished && defaultAtStart !== settings.scale && session.scale !== routineScale(session.routine, settings.scale);
-  const showNotice = next.hidden && changed;
-  next.hidden = !changed;
-  if (showNotice) revealChange(next);
-  const k = String(settings.scale);
-  syncSeg('#set-scale', k);
-  const note = $('#set-scale-note');
-  const text = t(`scale.${k}`);
-  if (note.textContent === text) return;
-  const from = note.offsetHeight;
-  note.getAnimations().forEach(a => a.cancel());
-  note.textContent = text;
-  if (from && !reducedMotion.matches) {
-    revealChange(note);
-    const to = note.offsetHeight;
-    if (from !== to) note.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 180, easing: 'ease-out' });
-  }
 }
 // Show a hint (and on Android an install button) when the device has no voice for the language.
 let voiceCheck = 0;
@@ -1554,29 +1680,18 @@ onLangChange(() => {
   localizeContent();
   translateDom();
   if (flexSheet.open) renderFlex();
-  syncLength();
   checkVoice();
   if (session && !session.finished) { $('#pl-routine').textContent = playerTitle(session.routine); renderStep(session); setPausedUI(session.paused); }
 });
-function syncSeg(sel, val) {
-  document.querySelectorAll(`${sel} button`).forEach(b => {
-    b.setAttribute('aria-checked', b.dataset.v === val);
-    b.tabIndex = b.dataset.v === val ? 0 : -1;
-  });
-}
-for (const group of [$('#set-scale'), $('#set-lang')]) {
-  group.addEventListener('keydown', e => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    const buttons = [...group.querySelectorAll('button')];
-    const next = buttons[(buttons.indexOf(e.target) + step + buttons.length) % buttons.length];
-    next.focus();
-    // Length changes immediately. Enter or Space commits a language and closes its sheet.
-    if (group.id === 'set-scale') next.click();
-  });
-}
+// Arrow keys move focus. Enter or Space selects the language and closes the sheet.
+$('#set-lang').addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const buttons = [...e.currentTarget.querySelectorAll('button')];
+  buttons[(buttons.indexOf(e.target) + step + buttons.length) % buttons.length].focus();
+});
 const settingsButton = $('#btn-settings');
 $('.settings-buddy', settingsButton).innerHTML = critterSVG(fibbie('jurcek'));
 let previousTab = 'today';
@@ -1614,20 +1729,16 @@ function leaveSettings(returnToCaller = true) {
   refreshIfNewDay();
   showLevelNotice();
 }
+$('#set-calm').onchange = e => {
+  if (!saveSetting('calm',e.target.checked)) return;
+  applySettings();
+  calmReveal($('#calm-friend'));
+};
 $('#set-voice').onchange = (e) => {
   if (!saveSetting('voice', e.target.checked)) return;
   applySettings();
-  if (settings.voice) { unlockAudio(); voiceGuide.say(t('say.voiceOn')); } else voiceGuide.stop();
+  if (settings.voice) { unlockAudio({ speech: true }); voiceGuide.say(t('say.voiceOn')); } else voiceGuide.stop();
 };
-$('#set-scale').onclick = (e) => {
-  const b = e.target.closest('button'); if (!b) return;
-  const previous = $('#set-scale [aria-checked="true"]');
-  if (previous === b) return;
-  if (!saveSetting('scale', b.dataset.v === 'flex' ? 'flex' : Number(b.dataset.v))) return;
-  // The close handler redraws the visible screen with the new duration.
-  syncLength();
-};
-
 // ---------- Router ----------
 // pushState-based navigation; state.d is our depth so in-app "back" can pop real history.
 const depth = () => (window.history.state && window.history.state.d) || 0;
@@ -1893,13 +2004,19 @@ function dragToClose(dlg, canClose = () => true) {
     if (!dragging) return;
     dragging = false;
     const fast = dy / Math.max(1, performance.now() - t0) > 0.6;
-    dlg.style.transition = 'translate .22s cubic-bezier(.2,0,0,1)';
-    if ((dy > 110 || (fast && dy > 40)) && canClose()) {
+    const dismiss = (dy > 110 || (fast && dy > 40)) && canClose();
+    const ms = calmMode() ? calmMs() : reducedMotion.matches ? 0 : 220;
+    if (!ms) {
+      if (dismiss) dlg.close();
+      return reset();
+    }
+    dlg.style.transition = 'translate ' + ms + 'ms cubic-bezier(.2,0,0,1)';
+    if (dismiss) {
       dlg.style.translate = '0 100%';
-      setTimeout(() => { dlg.close(); reset(); }, 200);
+      setTimeout(() => { dlg.close(); reset(); }, ms);
     } else {
       dlg.style.translate = '';
-      setTimeout(reset, 230);
+      setTimeout(reset, ms + 10);
     }
   };
   const cancel = () => { active = dragging = false; reset(); };
@@ -1944,7 +2061,7 @@ function showFirstVisitNote() {
   openSafety();
 }
 function welcomeHome() {
-  if (!quietReturn && currentView === 'home' && !workouts.group && !workouts.searching) palWelcome();
+  if (!calmMode() && !quietReturn && currentView === 'home' && !workouts.group && !workouts.searching) palWelcome();
 }
 $('#dlg-safety-ok').onclick = () => {
   try { localStorage.setItem(SAFETY_KEY, '1'); } catch { /* private browsing */ }

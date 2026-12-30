@@ -177,8 +177,9 @@ async function run(browser) {
   await page.goForward();
   await page.waitForSelector('#sheet-settings');
   assert.ok(await page.isVisible('.tabs'));
-  await page.locator('#set-scale [aria-checked=true]').press('ArrowRight');
-  assert.equal(await page.getAttribute('#set-scale [aria-checked=true]:focus', 'data-v'), '1.25');
+  assert.equal(await page.locator('#set-scale').count(), 0);
+  await page.press('#set-calm', 'Space');
+  assert.ok(await page.isChecked('#set-calm:focus'));
   await page.click('#lang-open');
   await page.keyboard.press('ArrowDown');
   assert.equal(await page.getAttribute('#set-lang :focus', 'data-v'), 'en');
@@ -192,13 +193,14 @@ async function run(browser) {
       throw new Error('Storage full');
     };
   });
-  await page.locator('#set-scale [aria-checked=true]').press('ArrowLeft');
-  assert.ok(await page.isVisible('#scale-error'));
-  assert.equal(await page.getAttribute('#set-scale [aria-checked=true]', 'data-v'), '1.25');
+  await page.press('#set-calm', 'Space');
+  assert.ok(await page.isVisible('#set-error'));
+  assert.ok(await page.isChecked('#set-calm'));
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('limber.settings')).calm), true);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.tabs .pal:focus');
   await tab('settings');
-  assert.ok(await page.isHidden('#scale-error'));
+  assert.ok(await page.isHidden('#set-error'));
   assert.deepEqual(errors, []);
   console.log(browser.browserType().name(), 'passed scroll, resizing, switching tabs and Back');
 }

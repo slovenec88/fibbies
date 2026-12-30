@@ -16,7 +16,10 @@ async function run(browser) {
     if (url.origin !== origin) return route.abort();
     return route.fulfill({ path: path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname) });
   });
-  await page.addInitScript(() => localStorage.setItem('fibbies.safety-seen', '1'));
+  await page.addInitScript(() => {
+    localStorage.setItem('fibbies.safety-seen', '1');
+    if (!localStorage.getItem('limber.settings')) localStorage.setItem('limber.settings', '{"scale":0.8}');
+  });
   const click = selector => page.locator(selector).click();
   const habitat = selector => page.getAttribute(selector, 'data-zen');
   const selectLanguage = async lang => {
@@ -25,6 +28,11 @@ async function run(browser) {
   };
   await page.clock.install({ time: new Date(2026, 11, 26, 1, 59) });
   await page.goto(origin + '/#/r/top5-evening');
+  // A legacy Short default cannot override the Standard starting point.
+  const options = () => page.locator('.lengths b').allTextContents();
+  await page.waitForSelector('#dt-start');
+  assert.deepEqual(await options(), ['6:09', '7:31', '8:53']);
+  assert.equal(await page.innerText('#dt-time'), '6:09');
   // The sticky launch bar must let the list show through beside the mascot.
   const row = page.locator('.move-row').first();
   const point = await row.evaluate(el => {
@@ -43,16 +51,19 @@ async function run(browser) {
   await click('#move-preview-close');
   await page.evaluate(() => window.scrollTo(0, 0));
   // No home screen has been initialized yet.
+  await click('.lengths [data-v="1.25"]');
   await click('#dt-settings');
-  await click('#set-scale [data-v="1.25"]');
+  assert.equal(await page.locator('#sheet-settings #set-scale').count(), 0);
   assert.match(await page.innerText('#app-version'), /^Različica /);
   await selectLanguage('fr');
   assert.match(await page.innerText('#app-version'), /^Version /);
   await click('#set-close');
   await page.waitForSelector('.lengths [data-v="1.25"][aria-pressed=true]');
+  assert.equal(await page.innerText('#dt-time'), '7:31');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('limber.settings')).scale), undefined);
   await page.waitForSelector('#dt-settings:focus');
   assert.deepEqual(errors, []);
-  await click('.lengths [data-v="0.8"]');
+  await click('.lengths [data-v=flex]');
   await page.check('#zen-check');
   const initial = await habitat('.detail-hero');
   await click('.move-row >> nth=0');
@@ -80,7 +91,8 @@ async function run(browser) {
   await page.mouse.up();
   assert.equal(await page.locator('#dt-start.dragging, #dt-start[data-step], .launch-flight, #zoom').count(), 0);
   assert.ok(await page.isVisible('#view-detail.active'));
-  assert.equal(await page.getAttribute('.lengths [aria-pressed=true]', 'data-v'), '0.8');
+  assert.equal(await page.getAttribute('.lengths [aria-pressed=true]', 'data-v'), 'flex');
+  assert.equal(await page.innerText('#dt-time'), '8:53');
   assert.ok(await page.isChecked('#zen-check'));
   await page.evaluate(async () => {
     const { voiceGuide } = await import('/js/audio.js');
@@ -136,6 +148,63 @@ async function run(browser) {
     assert.ok(fits, lang + ' introduction was clipped');
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'pal-' + lang + '.png') });
   }
+  // An old Max preference still opens on Standard. Longer Tabata sessions add complete blocks.
+  await page.clock.setFixedTime(new Date(2026, 11, 26, 1, 59));
+  await page.goto(origin + '/?mindfulness');
+  await click('[data-goal=breath]');
+  await page.locator('#hits [data-breath=box]').first().click();
+  await click('#breathe [data-length="2"]');
+  const scene = () => habitat('#breathe .br-card');
+  const before = await scene();
+  async function nextDay(day) {
+    await page.clock.setFixedTime(new Date(2026, 11, day, 2, 1));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  }
+  await nextDay(26);
+  const atStart = await scene();
+  assert.notEqual(atStart, before);
+  assert.match(await page.innerText('#breathe .br-go'), /3:12$/);
+  await click('#breathe .br-go');
+  await nextDay(27);
+  assert.equal(await scene(), atStart);
+  await click('#breathe .br-skip');
+  await click('#breathe .br-skip');
+  assert.notEqual(await scene(), atStart);
+  assert.match(await page.innerText('#breathe .br-go'), /3:12$/);
+
+  // Return to a jungle day in Normal mode. Water and unsolicited greetings
+  // must stay quiet until the user interacts with Home again.
+  await page.clock.setFixedTime(new Date(2026, 11, 30, 12));
+  await page.goto(origin + '/?quiet');
+  await click('[data-goal=breath]');
+  await page.locator('#hits [data-breath=box]').first().click();
+  await click('#breathe .br-go');
+  await page.clock.fastForward(65000);
+  await page.waitForSelector('#breathe .open-saved');
+  await click('#breathe .br-go');
+  await page.waitForSelector('.quiet-return #prize');
+  const rings = page.locator('.meadow .life :is(.rings, .splash, .cave-ring)');
+  assert.ok(await rings.count());
+  assert.ok(await rings.evaluateAll(nodes => nodes.every(el => getComputedStyle(el).opacity === '0')));
+  await page.clock.fastForward(80000);
+  assert.equal(await page.locator('.pal-note.show, .pal :is(.pal-blink,.pal-stretch,.pal-smile)').count(), 0);
+  await click('#prize');
+  assert.equal(await page.locator('#app.quiet-return').count(), 0);
+
+  await page.evaluate(() => localStorage.setItem('limber.settings', '{"scale":"flex","voice":false}'));
+  await page.goto(origin + '/?legacy#/r/hiit-tabata');
+  await page.waitForSelector('#dt-start');
+  assert.deepEqual(await options(), ['24:43', '29:33', '34:23']);
+  assert.equal(await page.innerText('#dt-time'), '24:43');
+  await click('.lengths [data-v="1.25"]');
+  assert.equal(await page.innerText('#dt-time'), '29:33');
+  assert.equal(await page.locator('.mr-rounds').count(), 5);
+  await click('.lengths [data-v=flex]');
+  assert.equal(await page.innerText('#dt-time'), '34:23');
+  assert.equal(await page.locator('.mr-rounds').count(), 6);
+  await click('.lengths [data-v="1"]');
+  assert.equal(await page.locator('.mr-rounds').count(), 4);
+
   // Keep the valid voice preference and rescue the original before repairing other fields.
   const damaged = '{"lang":"unknown","voice":false,"scale":999}';
   await page.evaluate(raw => localStorage.setItem('limber.settings', raw), damaged);
@@ -146,7 +215,7 @@ async function run(browser) {
   await click('#dt-settings');
   assert.equal(await page.isChecked('#set-voice'), false);
   assert.equal(await page.getAttribute('#lang-current', 'lang'), 'sl');
-  await click('#set-scale [data-v="0.8"]');
+  await click('#set-calm');
   assert.equal(await page.evaluate(() => localStorage.getItem('fibbies.rescue.limber.settings')), damaged);
   assert.deepEqual(errors, []);
   console.log('Passed direct-link settings, recovery, translation, day rollover, resume, launch and narrow greetings');

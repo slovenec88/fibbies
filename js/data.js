@@ -478,8 +478,7 @@ export const STRETCHES = {
       'Keep the elbow straight and the shoulder relaxed. Great after a lot of typing.',
     ],
   },
-  // ---- Strength: simple, safe moves with the biggest payoff. `strength` makes Max lengthen them
-  // like sets (×1.5) rather than like stretches (60 s holds). ----
+  // ---- Strength ----
   airSquat: {
     name: 'Bodyweight Squat', target: 'Thighs · Glutes', view: 'side', period: 3, dynamic: true, strength: true,
     a: { h: [100, 104], t: -90, n: -90, hN: [152, 60], hF: [148, 62], fN: [104, 180], fF: [98, 180], ft: [0, 0] },
@@ -848,7 +847,7 @@ export const FOCUS = [
 export const ROUTINES = [
   {
     id: 'top5-after', hero: 'quad', title: 'Top After Workout', cat: 'after', icon: 'workspace_premium', top: true,
-    blurb: 'The five most effective, simplest stretches after exercise, as ranked from physical therapist and coaching advice. Hold each about 30 seconds while your muscles are still warm.',
+    blurb: 'Five simple stretches for your thighs, calves and hips while your muscles are still warm.',
     items: [['quad', 30], ['calf', 30], ['lunge', 30], ['fold', 40], ['pigeon', 35]],
   },
   {
@@ -883,7 +882,7 @@ export const ROUTINES = [
   },
   {
     id: 'race-day-primer', hero: 'worlds', title: 'Game Day Primer', cat: 'before', icon: 'flag',
-    blurb: 'A sharp five minutes before a race, match or big session. Gets you loose without tiring you out.',
+    blurb: 'Get ready for a race, match or big training day with high knees, leg swings and butt kicks.',
     items: [['highKnees', 30], ['swingFront', 20], ['swingSide', 20], ['buttKicks', 30], ['worlds', 30], ['calfRaises', 30], ['armCircles', 20]],
   },
   {
@@ -903,7 +902,7 @@ export const ROUTINES = [
   },
   {
     id: 'evening-unwind', hero: 'pigeon', title: 'Evening Unwind', cat: 'evening', icon: 'bedtime',
-    blurb: 'Ten slow minutes on the floor: the Top evening stretches, then glutes, hips and tired legs.',
+    blurb: 'Ease into the evening with slow stretches on the floor for your hips, glutes and tired legs.',
     items: [['child', 45], ['lyingHam', 35], ['twist', 35], ['kneeToChest', 30], ['catcow', 40], ['figureFour', 35], ['butterfly', 40], ['legsUpWall', 50]],
   },
   {
@@ -923,7 +922,7 @@ export const ROUTINES = [
   },
   {
     id: 'five-minute-fix', hero: 'calf', title: 'Top Quick Fix', cat: 'quick', icon: 'workspace_premium', top: true,
-    blurb: 'Short on time? The five stretches with the biggest payoff, in under four minutes.',
+    blurb: 'Short on time? Loosen up your hips, thighs and calves with five quick stretches.',
     items: [['lunge', 20], ['calf', 20], ['quad', 20], ['downdog', 25], ['worlds', 20]],
   },
   {
@@ -938,7 +937,7 @@ export const ROUTINES = [
   },
   {
     id: 'two-minute', hero: 'standingTwist', title: '2-Minute Reset', cat: 'quick', icon: 'timer',
-    blurb: 'Really short on time? Five standing moves in two minutes. No floor, no wall, nothing to change into.',
+    blurb: 'Five moves, all standing. The standard version takes two minutes. No mat or change of clothes needed.',
     items: [['standingTwist', 15], ['sideBend', 15], ['chestOpener', 15], ['quad', 12], ['fold', 15]],
   },
   {
@@ -948,12 +947,12 @@ export const ROUTINES = [
   },
   {
     id: 'top5-strength', hero: 'airSquat', title: 'Top Strength', cat: 'strength', focus: 'full', icon: 'workspace_premium', top: true,
-    blurb: 'Five simple moves that build the most useful strength: legs, push, hips, back and core. A short warm-up first and a calm stretch to finish. No equipment, about eight minutes. Move at a pace you can control.',
+    blurb: 'Five strength moves for your legs, upper body and core, with a warm-up and a gentle stretch to finish. Go at your own pace. No equipment needed.',
     items: [['armCircles', 35], ['hipCircles', 35], ['catcow', 35], ['airSquat', 50], ['pushup', 45], ['bridge', 50], ['birdDog', 35], ['plank', 50], ['child', 45]],
   },
   {
     id: 'full-body', hero: 'splitSquat', title: 'Full Body Builder', cat: 'strength', focus: 'full', icon: 'accessibility_new',
-    blurb: 'A little longer and a little harder: legs, glutes, push, shoulders, core and back in one go. About ten minutes.',
+    blurb: 'Work your legs, glutes, shoulders, core and back in one session, from squats to planks.',
     items: [['armCircles', 30], ['hipCircles', 30], ['inchworm', 40], ['airSquat', 50], ['pushup', 40], ['splitSquat', 30], ['singleLegBridge', 30], ['shoulderTaps', 35], ['goodMorning', 40], ['deadBug', 30], ['superman', 35], ['plank', 40]],
   },
   {
@@ -988,93 +987,93 @@ export const ROUTINES = [
   },
   {
     id: 'happy-feet', hero: 'towelScrunch', title: 'Happy Feet', cat: 'strength', focus: 'feet', icon: 'footprint',
-    blurb: 'Five minutes for the small muscles under your arches: toe lifts, arch lifts, towel scrunches and calf raises. Strong feet steady everything above them. Barefoot, with a towel.',
+    blurb: 'Lift your toes and arches, scrunch a towel and rise onto your toes. Try it barefoot with a towel under your feet.',
     items: [['bigToeLift', 40], ['smallToeLift', 40], ['shortFoot', 45], ['towelScrunch', 60], ['calfRaises', 45]],
   },
   {
     id: 'strong-feet', hero: 'stepCalfRaise', title: 'Strong Feet & Arches', cat: 'strength', focus: 'feet', icon: 'directions_walk',
-    blurb: 'Ten minutes of foot strength, then balance: toes, arches, towel scrunches, calf raises on a step and standing on one foot. Barefoot, with a towel and a stair.',
+    blurb: 'Build foot strength and balance with towel scrunches, calf raises on a step and single-leg stands. Go barefoot and have a towel and a step ready.',
     items: [['calfRaises', 40], ['bigToeLift', 45], ['smallToeLift', 45], ['shortFoot', 50], ['towelScrunch', 60], ['stepCalfRaise', 50], ['singleLegBalance', 40], ['slowCalf', 35], ['towelScrunch', 45], ['calf', 30]],
   },
   // The long ones (about 15 minutes at the recommended length) come last, so every list ends with them.
   {
     id: 'full-warmup', hero: 'lungeReach', title: 'The Full Warm-Up', cat: 'before', icon: 'local_fire_department',
-    blurb: 'Fifteen minutes from easy circles to quick feet: joints, hips, legs and a little speed. For a long run, a match or a big training day.',
+    blurb: 'Start with gentle arm and hip circles and build up to butt kicks and high knees before a long run, match or training session.',
     items: [['armCircles', 45], ['hipCircles', 45], ['standingTwist', 40], ['catcow', 45], ['inchworm', 60], ['worlds', 40], ['lungeReach', 60], ['sideLunge', 30], ['swingFront', 30], ['swingSide', 30], ['airSquat', 45], ['bridge', 40], ['calfRaises', 50], ['buttKicks', 50], ['highKnees', 50]],
   },
   {
     id: 'gym-warmup', hero: 'inchworm', title: 'Gym Warm-Up', cat: 'before', icon: 'sports_gymnastics',
-    blurb: 'Before heavy lifting: loosen your spine, hips and shoulders, then wake up your glutes, core and upper back with light sets. About fifteen minutes.',
+    blurb: 'Before lifting, loosen your spine, hips and shoulders. Then warm up your glutes, core and upper back with light sets.',
     items: [['catcow', 50], ['armCircles', 40], ['hipCircles', 40], ['inchworm', 55], ['worlds', 35], ['wallAngel', 45], ['bridge', 45], ['goodMorning', 40], ['birdDog', 30], ['deadBug', 30], ['airSquat', 50], ['sideLunge', 30], ['wallPushup', 40], ['shoulderTaps', 35], ['lungeReach', 55], ['calfRaises', 40]],
   },
   {
     id: 'full-cooldown', hero: 'pigeon', title: 'The Full Cooldown', cat: 'after', icon: 'hourglass_bottom',
-    blurb: 'Fifteen unhurried minutes for your legs and hips after a long or hard session: standing stretches first, then down to the floor.',
+    blurb: 'Stretch your legs and hips after a long or hard workout. Start standing, then settle onto the floor.',
     items: [['calf', 40], ['soleus', 30], ['quad', 40], ['lunge', 40], ['downdog', 35], ['pigeon', 45], ['lyingHam', 40], ['figureFour', 35], ['butterfly', 45], ['twist', 35], ['child', 50], ['legsUpWall', 55]],
   },
   {
     id: 'gym-cooldown', hero: 'chestOpener', title: 'Gym Cooldown', cat: 'after', icon: 'accessibility',
-    blurb: 'After lifting: neck, shoulders, arms and chest first, then back, hips and legs. About fifteen minutes, head to toe.',
+    blurb: 'Stretch from head to toe after lifting. Start with your neck, shoulders, arms and chest, then move to your back, hips and legs.',
     items: [['neckTilt', 30], ['shoulderCross', 35], ['tricep', 30], ['chestOpener', 45], ['wristStretch', 25], ['sideBend', 35], ['catcow', 45], ['child', 55], ['cobra', 30], ['lunge', 35], ['pigeon', 40], ['lyingHam', 35], ['butterfly', 40], ['twist', 35]],
   },
   {
     id: 'long-wind-down', hero: 'happyBaby', title: 'Long Wind-Down', cat: 'evening', icon: 'dark_mode',
-    blurb: 'A slow fifteen minutes on the floor for a really calm evening: spine, hips and legs, ending with your legs up the wall.',
+    blurb: 'Slow stretches on the floor for your back, hips and legs. Finish with your legs up the wall.',
     items: [['catcow', 50], ['child', 60], ['cobra', 30], ['seatedFold', 50], ['butterfly', 50], ['pigeon', 40], ['happyBaby', 50], ['kneeToChest', 35], ['figureFour', 40], ['lyingHam', 40], ['twist', 45], ['bridge', 30], ['legsUpWall', 80]],
   },
   {
     id: 'head-to-toe', hero: 'sideBend', title: 'Head to Toe', cat: 'evening', icon: 'bed',
-    blurb: 'Start with your neck and shoulders, finish with your legs up the wall: a gentle fifteen minutes that lets go of the whole body.',
+    blurb: 'Gently stretch your whole body, starting with your neck and shoulders and finishing with your legs up the wall.',
     items: [['neckTilt', 30], ['shoulderCross', 30], ['tricep', 25], ['chestOpener', 40], ['sideBend', 40], ['catcow', 45], ['child', 50], ['downdog', 40], ['squat', 40], ['pigeon', 45], ['seatedFold', 50], ['lyingHam', 35], ['twist', 40], ['legsUpWall', 75]],
   },
   {
     id: 'full-circuit', hero: 'airSquat', title: 'Full Body Circuit', cat: 'strength', focus: 'full', icon: 'all_inclusive',
-    blurb: 'A short warm-up, then two rounds of squats, push-ups, lunges, back and core work, and a calm finish. About fifteen minutes, no equipment.',
+    blurb: 'Warm up, then do two rounds of squats, push-ups, lunges and exercises for your back and core. Finish with a gentle stretch. No equipment needed.',
     items: [['armCircles', 30], ['hipCircles', 30], ['inchworm', 40], ['airSquat', 50], ['pushup', 35], ['splitSquat', 35], ['superman', 35], ['shoulderTaps', 35], ['deadBug', 30], ['airSquat', 50], ['pushup', 35], ['sideLunge', 35], ['goodMorning', 40], ['birdDog', 30], ['plank', 50], ['reverseCrunch', 45], ['child', 50]],
   },
   {
     id: 'full-endurance', hero: 'wallSit', title: 'Full Body Endurance', cat: 'strength', focus: 'full', icon: 'repeat',
-    blurb: 'Fifteen minutes that work every big muscle in turn: legs, push, back, hips and core. A steady pace, no equipment.',
+    blurb: 'Work your legs, arms, back, hips and core in turn. Keep a steady pace throughout. No equipment needed.',
     items: [['armCircles', 30], ['catcow', 35], ['hipCircles', 30], ['airSquat', 45], ['wallPushup', 45], ['sideLunge', 35], ['yRaise', 35], ['goodMorning', 45], ['shoulderTaps', 35], ['deadBug', 35], ['bridge', 45], ['pushup', 35], ['splitSquat', 35], ['superman', 35], ['wallSit', 45], ['plank', 45], ['fold', 30], ['child', 35]],
   },
   {
     id: 'back-builder', hero: 'goodMorning', title: 'Back Builder', cat: 'strength', focus: 'back', icon: 'airline_seat_recline_normal',
-    blurb: 'The moves physios use for a strong lower back, slow and controlled, the key ones twice. With a gentle warm-up and stretches at the end. About fifteen minutes.',
+    blurb: 'The moves physios use for a strong lower back, slow and controlled, the key ones twice. With a gentle warm-up and stretches at the end.',
     items: [['catcow', 45], ['hipCircles', 30], ['birdDog', 35], ['deadBug', 35], ['bridge', 45], ['superman', 35], ['goodMorning', 45], ['yRaise', 35], ['plank', 40], ['birdDog', 35], ['singleLegBridge', 35], ['superman', 35], ['goodMorning', 45], ['child', 55], ['cobra', 30], ['kneeToChest', 30]],
   },
   {
     id: 'posture-plus', hero: 'yRaise', title: 'Posture Workout', cat: 'strength', focus: 'back', icon: 'height',
-    blurb: 'Fifteen minutes for your upper back and shoulders: open up, then two rounds of wall angels, Y raises, wall push-ups and planks.',
+    blurb: 'Loosen up your upper back and shoulders, then do two rounds of wall angels, Y raises, wall push-ups and planks.',
     items: [['armCircles', 35], ['catcow', 40], ['standingTwist', 35], ['worlds', 30], ['wallAngel', 45], ['yRaise', 35], ['wallPushup', 40], ['superman', 35], ['shoulderTaps', 35], ['plank', 40], ['wallAngel', 45], ['yRaise', 35], ['wallPushup', 40], ['birdDog', 35], ['superman', 35], ['shoulderTaps', 35], ['plank', 40], ['chestOpener', 35], ['child', 45]],
   },
   {
     id: 'leg-day', hero: 'splitSquat', title: 'Leg Day', cat: 'strength', focus: 'legs', icon: 'hiking',
-    blurb: 'Two rounds of squats, split squats and wall sits, plus slow calf lowers, for strong legs. About fifteen minutes, with stretches to finish.',
+    blurb: 'Two rounds of squats, split squats and wall sits, plus slow calf lowers. Stretch your thighs and calves to finish.',
     items: [['hipCircles', 30], ['swingFront', 20], ['calfRaises', 45], ['bridge', 45], ['airSquat', 50], ['splitSquat', 35], ['slowCalf', 40], ['wallSit', 50], ['sideLunge', 35], ['airSquat', 50], ['splitSquat', 35], ['wallSit', 50], ['quad', 35], ['calf', 35]],
   },
   {
     id: 'glute-builder', hero: 'singleLegBridge', title: 'Glute Builder', cat: 'strength', focus: 'legs', icon: 'sports_martial_arts',
-    blurb: 'Bridges, side lunges and hip hinges, two rounds, for strong glutes and hips that look after your knees and back. About fifteen minutes.',
+    blurb: 'Bridges, side lunges and hip hinges, two rounds, for strong glutes and hips that look after your knees and back.',
     items: [['hipCircles', 30], ['swingSide', 20], ['bridge', 50], ['singleLegBridge', 35], ['sideLunge', 35], ['goodMorning', 45], ['airSquat', 45], ['bridge', 50], ['singleLegBridge', 35], ['sideLunge', 35], ['splitSquat', 35], ['goodMorning', 45], ['pigeon', 35], ['figureFour', 30]],
   },
   {
     id: 'upper-builder', hero: 'pushup', title: 'Upper Body Builder', cat: 'strength', focus: 'upper', icon: 'exercise',
-    blurb: 'Two rounds of push-ups from the wall to the floor, shoulder taps, Y raises and planks, then stretches for chest and arms. About fifteen minutes.',
+    blurb: 'Two rounds of push-ups from the wall to the floor, shoulder taps, Y raises and planks, then stretches for chest and arms.',
     items: [['armCircles', 35], ['catcow', 35], ['inchworm', 40], ['wallAngel', 40], ['wallPushup', 45], ['pushup', 35], ['shoulderTaps', 35], ['yRaise', 35], ['plank', 45], ['wallPushup', 45], ['pushup', 35], ['shoulderTaps', 35], ['yRaise', 35], ['birdDog', 35], ['superman', 35], ['plank', 45], ['chestOpener', 35], ['tricep', 25], ['shoulderCross', 25]],
   },
   {
     id: 'strong-shoulders', hero: 'wallAngel', title: 'Strong Shoulders', cat: 'strength', focus: 'upper', icon: 'sports_handball',
-    blurb: 'Easy on the joints, hard on the muscles: two rounds of wall angels, Y raises, wall push-ups and planks for healthy shoulders. About fifteen minutes.',
+    blurb: 'Easy on the joints, hard on the muscles: two rounds of wall angels, Y raises, wall push-ups and planks for healthy shoulders.',
     items: [['armCircles', 45], ['catcow', 35], ['neckTilt', 20], ['wallAngel', 45], ['yRaise', 35], ['wallPushup', 45], ['shoulderTaps', 35], ['plank', 40], ['wallAngel', 45], ['yRaise', 35], ['wallPushup', 45], ['shoulderTaps', 35], ['superman', 35], ['birdDog', 35], ['plank', 40], ['chestOpener', 40], ['shoulderCross', 30], ['tricep', 25]],
   },
   {
     id: 'core-circuit', hero: 'reverseCrunch', title: 'Core Circuit', cat: 'strength', focus: 'core', icon: 'radio_button_checked',
-    blurb: 'Two full rounds of dead bugs, reverse crunches, planks, bird dogs and supermans: the front, back and sides of your core. About fifteen minutes.',
+    blurb: 'Two full rounds of dead bugs, reverse crunches, planks, bird dogs and supermans: the front, back and sides of your core.',
     items: [['catcow', 40], ['hipCircles', 30], ['deadBug', 35], ['reverseCrunch', 40], ['plank', 45], ['birdDog', 35], ['superman', 35], ['shoulderTaps', 35], ['deadBug', 35], ['reverseCrunch', 40], ['plank', 45], ['birdDog', 35], ['superman', 35], ['shoulderTaps', 35], ['bridge', 40], ['child', 50], ['cobra', 30]],
   },
   {
     id: 'core-stability', hero: 'birdDog', title: 'Core & Balance', cat: 'strength', focus: 'core', icon: 'balance',
-    blurb: 'Slow, steady moves that teach your core to hold you still, with single-leg bridges and side lunges for balance. About fifteen minutes.',
+    blurb: 'Slow, steady moves that teach your core to hold you still, with single-leg bridges and side lunges for balance.',
     items: [['catcow', 45], ['hipCircles', 30], ['birdDog', 35], ['deadBug', 35], ['bridge', 50], ['shoulderTaps', 35], ['plank', 50], ['singleLegBridge', 30], ['sideLunge', 30], ['birdDog', 35], ['deadBug', 35], ['superman', 35], ['reverseCrunch', 40], ['plank', 50], ['child', 50]],
   },
   // HIIT (20 to 25 minutes): a warm-up, a few moves done in rounds with real rests, and a short cooldown.
@@ -1082,21 +1081,21 @@ export const ROUTINES = [
   // and `blockRest` after the block (both default to the one before).
   {
     id: 'hiit-starter', hero: 'stepJacks', title: 'HIIT Starter', cat: 'strength', focus: 'hiit', icon: 'directions_walk', hiit: true,
-    blurb: 'Your first HIIT, with no jumping, so it is quiet enough for a flat. Four moves, three rounds: 40 seconds of work, 30 seconds of rest. Go hard enough that talking gets tricky. About twenty minutes.',
+    blurb: 'Four moves without jumps, quiet enough for a flat. Work for 40 seconds and rest for 30 between moves. Take a minute after each round.',
     warm: [['armCircles', 30], ['hipCircles', 30], ['stepJacks', 45], ['inchworm', 45]],
     blocks: [{ moves: ['stepJacks', 'airSquat', 'punches', 'mountainClimbers'], work: 40, rest: 30, rounds: 3, roundRest: 60 }],
     cool: [['fold', 30], ['quad', 25], ['child', 45]],
   },
   {
     id: 'hiit-classic', hero: 'squatJump', title: 'HIIT 45/15', cat: 'strength', focus: 'hiit', icon: 'local_fire_department', hiit: true,
-    blurb: 'The classic: 45 seconds hard, 15 seconds rest. Three rounds of squat jumps, push-ups, mountain climbers, skaters and burpees, the moves home HIIT studies use most. Just over twenty minutes.',
+    blurb: 'Squat jumps, push-ups, mountain climbers, skaters and burpees. Work for 45 seconds, rest for 15 between moves and take a minute after each round.',
     warm: [['armCircles', 30], ['hipCircles', 30], ['jumpingJacks', 45], ['airSquat', 30], ['inchworm', 45]],
     blocks: [{ moves: ['squatJump', 'pushup', 'mountainClimbers', 'skaters', 'burpee'], work: 45, rest: 15, rounds: 3, roundRest: 60 }],
     cool: [['fold', 30], ['quad', 25], ['child', 45]],
   },
   {
     id: 'hiit-tabata', hero: 'burpee', title: 'Tabata Burn', cat: 'strength', focus: 'hiit', icon: 'bolt', hiit: true,
-    blurb: 'Four Tabata blocks: two moves take turns, 20 seconds all out and 10 seconds rest, four rounds, then a minute to breathe. Legs, cardio, push and the whole body. Short but tough. About twenty-five minutes.',
+    blurb: 'Alternate two moves in each block. Work for 20 seconds and rest for 10 between moves. Take a minute to catch your breath after each block.',
     warm: [['armCircles', 30], ['hipCircles', 30], ['jumpingJacks', 45], ['inchworm', 45]],
     blocks: [['squatJump', 'mountainClimbers'], ['jumpingJacks', 'pushup'], ['skaters', 'punches'], ['burpee', 'highKnees']]
       .map((moves) => ({ moves, work: 20, rest: 10, rounds: 4, blockRest: 60 })),
@@ -1110,32 +1109,37 @@ for (const r of ROUTINES) r.hue = CATEGORIES.find((c) => c.id === r.cat).hue;
 for (const st of Object.values(STRETCHES)) if (st.seq) { st.a = st.seq[0]; st.b = st.seq[1]; }
 export const blockItems = ({ moves, work, rest, rounds, roundRest = rest, blockRest = roundRest }) =>
   Array.from({ length: rounds }, (_, r) => moves.map((id, i) => [id, work, i < moves.length - 1 ? rest : r < rounds - 1 ? roundRest : blockRest])).flat();
-for (const r of ROUTINES) if (r.blocks) r.items = [...r.warm, ...r.blocks.flatMap(blockItems), ...r.cool];
+function intervals(routine, blocks) {
+  return [...routine.warm, ...blocks.flatMap(blockItems), ...routine.cool];
+}
+for (const r of ROUTINES) if (r.blocks) r.items = intervals(r, r.blocks);
 
 export const PREP_SECS = 8;
 export const SWITCH_SECS = 4;
 export const REST_SECS = 6;
 
-/**
- * Hold length for one stretch. `scale` is a multiplier (0.8, 1, 1.25) or 'flex' (shown as "Max"):
- * the longest sessions. Every static hold comes up to 60 s per side (ACSM's ~60 s per muscle group),
- * strength sets get 50% longer, and moving warm-up drills keep their normal length.
- * `inStrength`: the move is part of a strength routine (a bridge there is a set, not a drill).
- */
-export function holdSecs(stretch, secs, scale = 1, inStrength = false) {
-  if (scale === 'flex') return stretch.strength || inStrength ? Math.round((secs * 1.5) / 5) * 5 : stretch.dynamic ? secs : Math.max(60, secs);
-  return Math.max(10, Math.round(secs * (Number(scale) || 1)));
+// 'flex' is the existing key for Max. Keep the two sides identical and
+// leave the preparation, transition and recovery clocks alone.
+export function routinePlan(routine, scale = 1) {
+  if (scale === 1) return routine;
+  const max = scale === 'flex';
+  if (!routine.blocks) {
+    const factor = max ? 1.5 : scale;
+    return { items: routine.items.map(([id, secs, rest]) => [id, Math.round(secs * factor), rest]) };
+  }
+  // Preserve the advertised intervals. Starter and 45/15 repeat a round.
+  // Tabata repeats complete blocks, including the usual minute at the end.
+  const extra = max ? 2 : 1;
+  const blocks = routine.blocks.length === 1
+    ? routine.blocks.map(b => ({ ...b, rounds: b.rounds + extra }))
+    : [...routine.blocks, ...routine.blocks.slice(0, extra)];
+  return { blocks, items: intervals(routine, blocks) };
 }
-
-/** HIIT keeps its intervals short: "Max" works a little longer, not half again as long. */
-export const routineScale = (routine, scale) => (routine.hiit && scale === 'flex' ? 1.25 : scale);
 
 export function buildTimeline(routine, scale = 1) {
   const moves = [];
-  scale = routineScale(routine, scale);
-  routine.items.forEach(([id, secs, rest]) => {
+  routinePlan(routine, scale).items.forEach(([id, dur, rest]) => {
     const s = STRETCHES[id];
-    const dur = holdSecs(s, secs, scale, routine.cat === 'strength');
     if (s.sided) {
       moves.push({ id, stretch: s, side: 'L', secs: dur });
       moves.push({ id, stretch: s, side: 'R', secs: dur, rest });
@@ -1164,6 +1168,10 @@ export function buildTimeline(routine, scale = 1) {
 
 export function routineSeconds(routine, scale = 1) {
   return buildTimeline(routine, scale).total;
+}
+
+export function routineLengths(routine) {
+  return [1, 1.25, 'flex'].map(scale => ({ scale, seconds: routineSeconds(routine, scale) }));
 }
 
 export function sideLabel(move) {

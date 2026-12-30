@@ -65,6 +65,44 @@ async function run(browser, native) {
   assert.ok(await page.isHidden('#breathe'));
   await back('[data-goal=breath]');
   assert.equal(await page.evaluate(() => history.state.d || 0), 0);
+  assert.equal(await page.evaluate(() => localStorage.getItem('limber.history')), null);
+  // Stop the practice clock exactly at half. Browser Back, the native Back
+  // callback and the on-screen Close must all save the same single chest.
+  for (const [id, seconds] of [['box', 32], ['shake', 190]]) {
+    await click('[data-goal=breath]');
+    await click('#hits [data-breath=' + id + ']');
+    await page.evaluate(seconds => {
+      const raf = window.requestAnimationFrame;
+      let tick;
+      window.requestAnimationFrame = fn => fn.name === 'tick' ? (tick = fn, 0) : raf(fn);
+      performance.now = () => 0;
+      try {
+        document.querySelector('.br-go').click();
+        tick(seconds * 1000);
+        if (seconds === 32) document.querySelector('.br-go').click();
+      } finally {
+        window.requestAnimationFrame = raf;
+        delete performance.now;
+      }
+    }, seconds);
+    if (id === 'box') await back('#hits');
+    else await click('.br-x');
+    await page.waitForFunction(() => !document.querySelector('#breathe').onclose && history.state.d === 1);
+    await back('#mine #past');
+    await click('#past');
+    const row = '#sheet-home .mine-link[data-breath=' + id + ']';
+    assert.ok((await page.innerText(row)).endsWith(id === 'box' ? '0:32' : '3:10'));
+    await click(row);
+    await page.waitForSelector('#breathe[data-state=setup][open]');
+    await back('#mine #past');
+    await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
+    const count = id === 'box' ? 1 : 2;
+    assert.deepEqual(await page.evaluate(() => [
+      JSON.parse(localStorage['limber.history']).length,
+      JSON.parse(localStorage['limber.profile']).pendingChests.length,
+    ]), [count, count]);
+  }
+  await page.locator('#home-scroll').evaluate(el => el.scrollTop = 0);
   await click('#btn-album');
   await back(today);
   await click('[data-goal=all]');
@@ -115,10 +153,10 @@ async function run(browser, native) {
     await back('#view-home.active');
     await click('[data-goal=breath]');
     await page.reload();
-    await page.waitForSelector('[data-breath=box]');
+    await page.waitForSelector('#hits [data-breath=box]');
     await back('[data-goal=breath]');
     await page.goForward();
-    await page.waitForSelector('[data-breath=box]');
+    await page.waitForSelector('#hits [data-breath=box]');
     await click('[data-act=back]');
     await page.waitForFunction(() => !history.state.d);
     await click('[data-goal=all]');

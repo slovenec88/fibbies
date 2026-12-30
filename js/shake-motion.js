@@ -1,14 +1,9 @@
-// Arrive, shake, be still, dance, rest. The opening is brief at every length.
-export const sequences = [
-  [8, 84, 24, 50, 14],
-  [8, 240, 38, 80, 14],
-  [10, 300, 120, 350, 60],
-  [10, 360, 120, 590, 120],
-];
+// Arrive, shake, be still, move freely, rest.
+export const shakeSequence = [8, 240, 38, 80, 14];
+export const shakeDuration = shakeSequence.reduce((sum, seconds) => sum + seconds, 0);
 
-// The guide and figure build together. Timings inside the shake use the
-// four-minute version as a reference, with a fixed ten-second finish.
-export function cuesFor(index, seconds, copy, seated) {
+export function cuesFor(index, copy, seated) {
+  const seconds = shakeSequence[index];
   const { arrive, shake, still, move, rest } = copy.cues;
   const posture = Number(seated);
   let cues;
@@ -17,11 +12,9 @@ export function cuesFor(index, seconds, copy, seated) {
       cues = [[0, arrive[posture]]];
       break;
     case 1:
-      cues = [0, 24, 54, 78, 102, 127, 149, 178, 202, 230].flatMap((beat, i) => {
-        if (seconds < 100 && [3, 5, 7].includes(i)) return [];
-        const at = Math.round(beat * (seconds - 10) / 230);
+      cues = [0, 24, 54, 78, 102, 127, 149, 178, 202, 230].map((at, i) => {
         const text = seated ? copy.cues.seated[i] ?? shake[i] : shake[i];
-        return [[at, text]];
+        return [at, text];
       });
       break;
     case 2:
@@ -35,11 +28,10 @@ export function cuesFor(index, seconds, copy, seated) {
   }
   return cues.map(([at, text]) => ({ at, text }));
 }
-export const total = row => row.reduce((sum, seconds) => sum + seconds, 0);
 
-export function stageAt(row, seconds) {
+export function stageAt(seconds) {
   let start = 0;
-  for (const [index, duration] of row.entries()) {
+  for (const [index, duration] of shakeSequence.entries()) {
     if (seconds < start + duration) return { index, start, duration, age: seconds - start };
     start += duration;
   }

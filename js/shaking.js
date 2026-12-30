@@ -1,9 +1,9 @@
+import { settle, clearScene, onPracticeClose } from './settle.js';
 import { t } from './i18n.js';
 import { Figure } from './figure.js';
 import { critterSVG } from './critter.js';
 import { fibbie } from './fibbies.js';
-import { lengths } from './breath-patterns.js';
-import { sequences, total, stageAt, shakePose, cuesFor } from './shake-motion.js';
+import { shakeSequence, shakeDuration, stageAt, shakePose, cuesFor } from './shake-motion.js';
 import { practiceHeader } from './practice-header.js';
 import { wakeLock } from './wakelock.js';
 import { voiceGuide, unlockAudio, movementScore } from './audio.js';
@@ -16,10 +16,9 @@ function instructor(seated) {
     props: seated ? [{ chair: [56, 103, 148] }] : [] });
 }
 
-export function shakingInfo(settings) {
+export function shakingInfo() {
   const copy = t('shaking');
-  const length = lengths.findIndex(l => l.scale === settings.scale);
-  return { id: 'shake', title: copy.name, meta: copy.summary, duration: total(sequences[length]), length };
+  return { id: 'shake', title: copy.name, meta: copy.summary, duration: shakeDuration };
 }
 
 export function shakingThumb() {
@@ -28,19 +27,19 @@ export function shakingThumb() {
   return figure.svg;
 }
 
-export function startShaking(zone, settings, save) {
+export function startShaking(currentHabitat, settings, save) {
   const dialog = document.querySelector('#breathe');
   const copy = t('shaking');
-  let { length } = shakingInfo(settings);
   let seated = false;
   let guided = settings.shakeGuidance ? settings.shakeGuidance === 'voice' : settings.voice;
+  let skipped = 0, skips = 0;
   let elapsed = 0, started, frame, lastCue, figure, state, lastStage;
   let dim = false, speakingUntil = 0, speechId = 0;
   let lines, demoFrame, movementAnnounced;
   const score = movementScore(() => {
     message(copy.noMusic);
     // If the score could not introduce free movement, the listener still needs a cue.
-    const part = stageAt(row(), elapsed);
+    const part = stageAt(elapsed);
     if (state === 'play' && part?.index === 3) {
       title.textContent = copy.titles[3];
       if (guided && !movementAnnounced && part.age < 3) {
@@ -53,8 +52,6 @@ export function startShaking(zone, settings, save) {
     else stopDemo();
   });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const row = () => sequences[length];
-  const duration = () => total(row());
   dialog.removeAttribute('data-end');
   dialog.removeAttribute('data-dim');
   dialog.dataset.hue = '';
@@ -68,8 +65,6 @@ export function startShaking(zone, settings, save) {
     <div class="shake-caption" aria-live="polite" aria-atomic="true"></div>
     <div class="shake-progress" aria-hidden="true">${copy.titles.map(() => '<i></i>').join('')}</div>
     <div class="br-controls">
-      <div class="lengths" role="group" aria-label="${t('thisLength')}">${lengths.map((l,i) =>
-        `<button data-length="${i}">${t(l.label)}<b>${clock(total(sequences[i]))}</b></button>`).join('')}</div>
       <div class="br-modes shake-posture" role="group" aria-label="${copy.guide}">
         <button data-posture="stand">${copy.standing}</button><button data-posture="sit">${copy.seated}</button>
       </div>
@@ -81,7 +76,7 @@ export function startShaking(zone, settings, save) {
       <div class="shake-actions"><button class="shake-end">${copy.rest}</button><button class="shake-next">${copy.next}</button></div>
     </div>`;
   const find = s => dialog.querySelector(s);
-  const header = practiceHeader(dialog, zone, copy.name, copy.warning);
+  const header = practiceHeader(dialog, currentHabitat, copy.name, copy.warning);
   const count = header.count, title = find('#br-action'), phase = find('#br-phase');
   const caption = find('.shake-caption'), progress = find('.shake-progress'), primary = find('.br-go');
   const next = find('.shake-next'), end = find('.shake-end');
@@ -91,10 +86,6 @@ export function startShaking(zone, settings, save) {
     phase.hidden = !!text;
     alert.hidden = !text;
     alert.textContent = text;
-  }
-  function choose(selector, value) {
-    for (const b of dialog.querySelectorAll('[data-' + selector + ']'))
-      b.setAttribute('aria-pressed', b.dataset[selector] === String(value));
   }
   function warmOpening() {
     if (guided && state === 'setup') voiceGuide.warmMovement(copy.cues.arrive[Number(seated)]);
@@ -123,19 +114,18 @@ export function startShaking(zone, settings, save) {
     header.state(mode);
     const editing = state === 'setup' || state === 'pause';
     demo.hidden = state !== 'setup' || reduced.matches;
-    find('.lengths').hidden = state !== 'setup';
     find('.shake-posture').hidden = !editing;
     find('.shake-tools').hidden = state === 'done';
     find('.shake-voice').hidden = !editing;
     dialog.toggleAttribute('data-resting', state === 'done' || (state !== 'setup' && [2, 4].includes(lastStage)));
     progress.hidden = state !== 'play';
     find('.shake-actions').hidden = state === 'setup';
-    next.hidden = state !== 'play' || lastStage === row().length - 1;
+    next.hidden = state !== 'play' || lastStage === shakeSequence.length - 1;
     end.textContent = state === 'done' ? t('again') : copy.rest;
-    primary.textContent = state === 'setup' ? t('start') + ' · ' + clock(duration())
+    primary.textContent = state === 'setup' ? t('start') + ' · ' + clock(shakeDuration)
       : t(state === 'play' ? 'pause' : state === 'pause' ? 'resume' : 'done');
-    choose('posture', seated ? 'sit' : 'stand');
-    choose('length', length);
+    for (const b of dialog.querySelectorAll('[data-posture]'))
+      b.setAttribute('aria-pressed', b.dataset.posture === (seated ? 'sit' : 'stand'));
     dialog.scrollTop = 0;
   }
   function draw(index, age, seconds) {
@@ -183,22 +173,29 @@ export function startShaking(zone, settings, save) {
     voiceGuide.stop();
     score.pause();
   }
-  function stop() {
+  function sampleTime(now) {
+    // A queued frame can predate a skip or resume. Never replay the old phase.
+    elapsed = Math.min(shakeDuration, Math.max(elapsed, (now - started) / 1000));
+  }
+  function stop(now = performance.now()) {
+    if (state === 'play') sampleTime(now);
     stopDemo();
     cancelAnimationFrame(frame);
     stopSound();
     wakeLock.off();
   }
   function setup() {
+    clearScene(dialog);
+    skipped = skips = 0;
     elapsed = 0;
     lastStage = lastCue = undefined;
     movementAnnounced = false;
     controls('setup');
     showInstructor();
-    count.textContent = clock(duration());
+    count.textContent = clock(shakeDuration);
     phase.textContent = '';
     title.textContent = caption.textContent = '';
-    header.facts([1, 3].map(i => copy.titles[i] + ' ' + clock(row()[i])));
+    header.facts([1, 3].map(i => copy.titles[i] + ' ' + clock(shakeSequence[i])));
   }
   function pause() {
     stop();
@@ -206,6 +203,10 @@ export function startShaking(zone, settings, save) {
     phase.textContent = '';
     title.textContent = t('paused');
     caption.textContent = copy.warning;
+  }
+  function record() {
+    settle(dialog, { id: 'shake', habitat: header.habitat, total: shakeDuration,
+      active: elapsed - skipped, skips });
   }
   function finish() {
     stop();
@@ -215,8 +216,9 @@ export function startShaking(zone, settings, save) {
     title.textContent = t('brRest');
     caption.textContent = copy.cues.rest[1];
     draw(4, 0, 1);
-    count.textContent = clock(Math.floor(elapsed));
+    count.textContent = clock(Math.round(elapsed - skipped));
     primary.focus({ preventScroll: true });
+    record();
   }
   function soundtrack(index, age, seconds, speaking) {
     const shake = index === 1;
@@ -242,9 +244,8 @@ export function startShaking(zone, settings, save) {
   }
   function tick(now) {
     if (!dialog.open || state !== 'play') return;
-    // A queued frame can predate a skip or resume. Never replay the old phase.
-    elapsed = Math.min(duration(), Math.max(elapsed, (now - started) / 1000));
-    const part = stageAt(row(), elapsed);
+    sampleTime(now);
+    const part = stageAt(elapsed);
     if (!part) return finish();
     const { index, age, duration: seconds } = part;
     const changed = index !== lastStage;
@@ -254,15 +255,15 @@ export function startShaking(zone, settings, save) {
       lastStage = index;
       score.prepare(index);
       title.textContent = phaseTitle(index);
-      lines = cuesFor(index, seconds, copy, seated);
+      lines = cuesFor(index, copy, seated);
       dialog.toggleAttribute('data-resting', index === 2 || index === 4);
-      next.hidden = index === row().length - 1;
+      next.hidden = index === shakeSequence.length - 1;
       for (const [i, bar] of Array.from(progress.children).entries()) bar.classList.toggle('filled', i <= index);
     }
-    const remaining = Math.ceil(duration() - elapsed);
+    const remaining = Math.ceil(shakeDuration - elapsed);
     if (changed || count.textContent !== clock(remaining)) {
       count.textContent = clock(remaining);
-      phase.textContent = `${copy.phase} ${index + 1} / ${row().length} · ${clock(Math.ceil(seconds - age))}`;
+      phase.textContent = `${copy.phase} ${index + 1} / ${shakeSequence.length} · ${clock(Math.ceil(seconds - age))}`;
     }
     const line = lines.findLast(cue => cue.at <= age);
     if (lastCue !== line) {
@@ -285,14 +286,14 @@ export function startShaking(zone, settings, save) {
     stopDemo();
     stopSound();
     message('');
-    unlockAudio();
+    unlockAudio({ speech: guided });
     // Rebuild captions after a posture or sound switch, but never announce a
     // phase twice just because the user paused during its first second.
-    const part = stageAt(row(), elapsed);
+    const part = stageAt(elapsed);
     if (state === 'pause' && part?.index === lastStage) {
       title.textContent = phaseTitle(lastStage);
       score.prepare(lastStage);
-      lines = cuesFor(lastStage, part.duration, copy, seated);
+      lines = cuesFor(lastStage, copy, seated);
       lastCue = lines.findLast(cue => cue.at <= part.age);
       caption.textContent = lastCue.text;
       if (reduced.matches) draw(lastStage, 4, 10);
@@ -307,23 +308,24 @@ export function startShaking(zone, settings, save) {
     tick(performance.now());
   }
   primary.onclick = () => {
-    if (state === 'done') dialog.close();
+    if (state === 'done') {
+      dialog.close();
+      if (dialog.dataset.gift && !dialog.hasAttribute('data-end')) document.dispatchEvent(new Event('quiet-home'));
+    }
     else if (state === 'play') pause();
     else play();
   };
   end.onclick = () => state === 'done' ? setup() : finish();
   next.onclick = () => {
-    const part = stageAt(row(), elapsed);
+    const part = stageAt(elapsed);
     if (!part || state !== 'play') return;
-    elapsed = part.start + part.duration;
+    sampleTime(performance.now());
+    const boundary = part.start + part.duration;
+    if (elapsed >= boundary) return; // The requested phase has already ended.
+    skipped += boundary - elapsed;
+    skips++;
+    elapsed = boundary;
     play();
-  };
-  find('.lengths').onclick = e => {
-    const button = e.target.closest('button');
-    if (!button) return;
-    stopSound();
-    length = Number(button.dataset.length);
-    setup();
   };
   find('.shake-posture').onclick = e => {
     const posture = e.target.dataset.posture;
@@ -346,16 +348,17 @@ export function startShaking(zone, settings, save) {
     if (state === 'play' && reduced.matches) draw(lastStage, 4, 10);
   }
   reduced.addEventListener('change', updateMotion);
-  dialog.onclose = () => {
-    stop();
+  onPracticeClose(dialog, now => {
+    stop(now);
+    if (state === 'play' || state === 'pause') record();
     reduced.removeEventListener('change', updateMotion);
     document.removeEventListener('visibilitychange', visibility);
-    dialog.onclose = null;
     dialog.removeAttribute('data-shaking');
     dialog.removeAttribute('data-resting');
     dialog.removeAttribute('data-dim');
+    clearScene(dialog);
     dialog.replaceChildren();
-  };
+  });
   unlockAudio();
   setup();
   dialog.showModal();

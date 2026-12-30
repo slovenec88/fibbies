@@ -1,0 +1,220 @@
+/* One unobtrusive way to return to a chest, with or without Calm mode. */
+#bank-player {
+  background:var(--surface); color:var(--on-surface);
+  border:0; margin:0; padding:0; inset:0; width:100%; max-width:none;
+  height:100dvh; max-height:none; overflow:auto; overscroll-behavior:contain;
+}
+#bank-player::backdrop { background:var(--surface) }
+#calm-friend .critter { width:42px; height:42px; animation:none }
+#calm-friend .critter * { animation:none !important }
+#prize .bank-count {
+  position:absolute; pointer-events:none; top:12%; right:0; min-width:21px; padding:0 4px;
+  color:#18263c; background:#fff4d2; border-radius:20px; font-size:13px;
+  font-variant-numeric:tabular-nums; line-height:21px; box-shadow:0 0 0 2px #302341;
+}
+#sheet-home .saved-chests { margin:18px 0 24px }
+#sheet-home .saved-chests h3 { font-size:16px; margin-bottom:8px }
+.vault-item {
+  display:flex; text-align:left; align-items:center; gap:12px; padding:8px 14px;
+  width:100%; min-height:64px; background:var(--surface-container-high);
+  color:var(--on-surface); border-radius:16px; margin:4px 0;
+}
+.vault-item:active { background:var(--primary-container) }
+.vault-item svg { width:54px; flex:none }
+.vault-item strong { flex:1; font-size:16px }
+.vault-item span { font-size:15px; color:var(--primary); font-weight:650 }
+.daily-chests .sealed { opacity:1 }
+.daily-chests .sealed .ms { color:var(--primary) }
+#breathe[data-gift] .br-controls { grid-template-columns:repeat(2, minmax(0,1fr)); gap:5px }
+#breathe[data-gift] .br-controls > :not(.shake-actions,.br-skip,.open-saved) { grid-column:1/-1 }
+#breathe .open-saved {
+  display:flex; align-items:center; justify-content:center; min-height:48px; gap:7px;
+  font-size:15px; color:var(--primary); background:none; font-weight:600; padding:0;
+}
+#breathe .open-saved svg { flex:none; width:32px; filter:saturate(.75) }
+#breathe[data-dim] .open-saved svg { filter:grayscale(1) brightness(.8) }
+#breathe[data-dim] .open-saved { color:var(--on-surface-variant) }
+.vault-item svg *, .open-saved svg * { animation:none !important }
+
+/* Motion policy. Exercise demonstrations, breathing clocks, gesture tracking
+   and other content that communicates timing keep their original pace. */
+html.calm { --ease-ms:160ms }
+@media (prefers-reduced-motion:reduce) {
+  html.calm { --ease-ms:0ms !important }
+}
+html.calm :is(.view,.sheet,.dialog,.tabs,.tabs *,.world *,.camp *,.meadow *,#set-pal *,#set-pal,
+  .settings-head,.settings-content *,.micro *,.region *,.local *,.friends-tile *,
+  .fs-stage *,.friends-results,.trail-local *,.daily-chests *,.workout-launch *,
+  .pal,.launch-buddy,.critter,.critter *,.detail-hero,.scene,.mount,.tab-art,.zen-bg *),
+html.calm dialog::backdrop,html.calm :is(.tab-art,.tabs button,.treasure,.launch-caption)::before,
+html.calm :is(.tab-art,.tabs button,.treasure,.launch-caption)::after { animation:none !important }
+html.calm .switch::after, html.calm .ripple::before,
+html.calm :is(.switch,.tabs *,
+ .meadow *, .friends-tile, .fs-stage *, .workout-launch *, .settings-content *) {
+  transition:none !important;
+}
+html.calm :is(#finder,#mine,.lengths) button,html.calm .tabs button[aria-current] {
+  transition:background-color var(--ease-ms) ease-out,color var(--ease-ms) ease-out !important;
+}
+html.calm #merge-fx, html.calm #merge-fx::backdrop, html.calm #merge-fx * {
+  animation:none!important; transition:none!important;
+}
+html.calm .mx.elastic :is(.mx-rays,.mx-glow,.mx-wave,.mx-rings,.mx-core,.mx-flash) { display:none }
+html.calm .mx.elastic .mx-kicker { opacity:1; font-size:min(7vw,4dvh,34px); letter-spacing:0 }
+html.calm .mx.elastic .mx-born .critter { filter:none }
+html.calm :is(.ripple-wave,.trail-dust,.daily-art canvas) { display:none }
+html.calm :is(.camp button,.camp button *,.fs-critter,.pair-pull,.rw-chest,.local .critter) { transition:none !important }
+html.calm :is(.local:active .critter, .tab-art:active, #prize:active .treasure) { transform:none }
+html.calm .calm-reward.ready:not(.opening) .chest-lid { transition:transform var(--ease-ms) ease-out }
+html.calm #breathe { transition:background-color var(--ease-ms), color var(--ease-ms) }
+html.calm :is(.pal-note,.pal-confetti) { display:none }
+html.calm :is(.trail-sky,.trail-sky *,.trail-local,.mill,.trail-note *) { animation:none !important }
+html.calm #breathe[data-state=done] :is(#br-flower,.br-halo,.br-square) { transition-duration:var(--ease-ms) }
+html.calm #set-pal::before, html.calm .tab-art::before { transition:none }
+/* Short screens keep the mascot inside Start so the duration choices stay visible. */
+@media(max-height:700px) {
+  html.calm #dt-start .launch-buddy {
+    z-index:3; width:45px; height:auto; top:50%; translate:-50% -50%; pointer-events:none;
+  }
+  html.calm #dt-start .play-disc { visibility:hidden }
+}
+
+html.calm .tabs { box-shadow:0 -1px 0 color-mix(in srgb,var(--on-surface) 8%,transparent) }
+html.calm .tabs button:not([aria-current]) .tab-art { opacity:.82 }
+html.calm #dt-start .launch-caption { box-shadow:0 2px color-mix(in srgb,var(--primary) 75%,var(--surface)) }
+html.calm .fs-mini.result { box-shadow:none }
+html.calm .friends-tile.latest { box-shadow:inset 0 0 0 1px var(--primary) }
+html.calm .friends-tile .critter,html.calm .friends-tile .fs-critter { animation:none !important }
+html.calm #prize:focus-visible { outline-color:white; border-radius:14px }
+
+/* Stored chests can be put back until the moment the lid opens. */
+.reward #rw-later {
+  position:absolute;
+  left:max(12px, env(safe-area-inset-left));
+  top:calc(6px + env(safe-area-inset-top));
+  z-index:30;
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  color:inherit;
+}
+.reward #rw-later:active { background:var(--secondary-container) }
+.reward .rw-actions > :only-child { grid-column:1 / -1 }
+.reward .rw-stats:empty { display:none }
+
+/* Preserve the current palette and keep a single still focal point. */
+.reward.calm-reward {
+  --primary:inherit;
+  --on-primary:inherit;
+  --secondary-container:inherit;
+  --on-secondary-container:inherit;
+  --on-surface:inherit;
+  --on-surface-variant:inherit;
+  --pool:color-mix(in srgb,var(--tc) 9%,transparent);
+  --ink:color-mix(in srgb,var(--primary) 75%,var(--on-surface));
+  --settle:var(--ease-ms,170ms);
+  color:var(--on-surface);
+  background:radial-gradient(ellipse 75% 46% at 50% 43%,var(--pool),transparent),var(--surface);
+}
+.reward.calm-reward:not(.collapse) .rw-inner {
+  height:auto;
+  overflow:visible;
+  justify-content:center;
+  max-width:410px;
+  padding:calc(60px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom));
+}
+.calm-reward.ready:not(.opening) .rw-chest::after { content:none }
+.calm-reward.ready:not(.opening) .rw-chest svg,
+.calm-reward .critter * { animation:none !important }
+.calm-reward.ready .rw-tier {
+  color:var(--ink);
+  font-size:clamp(20px,5.7vw,25px);
+  text-transform:none;
+  letter-spacing:-.02em;
+  text-shadow:none;
+}
+.reward.calm-reward:not(.collapse) button.rw-chest {
+  margin-top:clamp(30px,5dvh,48px);
+  width:min(216px,55vw,34dvh);
+  filter:saturate(.8);
+}
+.calm-reward .chest-lid { transition:transform var(--settle) ease-out }
+.calm-reward .dragging .chest-lid { transition:none }
+.calm-reward.ready:not(.opened) .chest-glow { opacity:.15; transition:opacity var(--settle) }
+.calm-reward.ready[data-hits]:not(.opened) .chest-glow { opacity:.42 }
+.calm-reward .chest-cracks { display:none }
+.calm-reward .rw-chest:focus-visible { outline:2px solid var(--primary); outline-offset:3px }
+.calm-reward .dragging .cf-closed { display:none }
+.calm-reward .dragging .cf-open { display:inline }
+.reward.calm-reward:not(.collapse) .rw-tap {
+  height:auto;
+  margin:20px auto 42px;
+  gap:20px;
+}
+.calm-reward .rw-tap .rw-tap-txt {
+  color:var(--on-surface-variant);
+  font-size:18px;
+  text-shadow:none;
+}
+.calm-reward .rw-dots i { background:var(--secondary-container); width:9px; height:9px; transition:background var(--settle) }
+.calm-reward[data-hits] .rw-dots i:nth-child(n) { transform:none }
+.calm-reward[data-hits="1"] .rw-dots i:nth-child(1),
+.calm-reward[data-hits="2"] .rw-dots i:nth-child(-n+2),
+.calm-reward[data-hits="3"] .rw-dots i:nth-child(-n+3) { background:var(--primary) }
+
+.calm-reward:not(.done) :is(.rw-loot,.rw-actions,.rw-stats),
+.reward.calm-reward.done .rw-inner :is(.rw-tier,.rw-chest,.rw-tap) { display:none }
+.reward.calm-reward.done .rw-inner { padding-top:calc(24px + env(safe-area-inset-top)) }
+.calm-reward .rw-loot {
+  display:flex;
+  align-items:center;
+  flex-direction:column;
+  margin:auto;
+  gap:6px;
+  font-size:15px;
+  color:var(--on-surface-variant);
+}
+.calm-reward .critter { width:min(52vw,27dvh,204px); margin-bottom:6px }
+.calm-reward .rw-new { color:var(--ink); letter-spacing:.06em; font-weight:700 }
+.calm-reward .rw-loot > b { color:var(--on-surface); font-size:30px; line-height:1.15 }
+.calm-reward .rw-loot > small { max-width:30ch; font-size:15px; line-height:1.4 }
+.calm-reward .stars { margin-left:6px; color:var(--ink) }
+.calm-reward .rw-loot > strong { color:var(--on-surface); font-size:17px; margin-top:clamp(10px,4dvh,36px) }
+.calm-reward .rw-bar { height:7px; background:var(--secondary-container) }
+.calm-reward .rw-bar i { background:var(--primary) }
+.calm-reward .rw-level .rw-lv { background:transparent; color:var(--on-surface-variant); padding:0 }
+.calm-reward .rw-level.levelup .rw-lv:first-child { background:none; color:var(--ink) }
+.calm-reward .rw-progress strong { color:var(--ink) }
+.calm-reward .rw-xp,.calm-reward .rw-stats { color:var(--on-surface-variant) }
+.calm-reward .rw-actions { margin-top:0 }
+.calm-reward .rw-btn { min-width:0; padding:0 12px; font-size:15px }
+.calm-reward .rw-btn .ms { font-size:20px }
+
+/* Leave room for Done on short phones and alongside the catch in landscape. */
+@media (max-height:560px) {
+  .reward.calm-reward.done .rw-inner {
+    padding-block:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-bottom));
+  }
+  .calm-reward .rw-loot { gap:4px }
+  .calm-reward .rw-loot > strong { margin-top:5px }
+  .calm-reward .rw-actions { padding-top:10px; max-width:360px }
+}
+@media (max-height:510px) and (min-width:480px) {
+  .reward.calm-reward.done .rw-inner { max-width:680px }
+  .calm-reward .rw-loot { display:grid; grid-template-columns:36% 1fr; column-gap:16px }
+  .calm-reward .calm-catch { grid-row:1 / span 6; place-self:center }
+  .calm-reward .critter { width:min(30vw,46dvh,200px); margin:0 }
+  .calm-reward .rw-loot > b { font-size:26px }
+  .calm-reward .rw-loot > small { max-width:none; line-height:1.25 }
+}
+
+/* Contain the one-shot reveal in the artwork. Nothing covers the controls. */
+.calm-catch { position:relative; isolation:isolate; display:grid }
+.calm-catch .critter, html.calm .mx-born .critter { transform-origin:50% 75% }
+.calm-burst {
+  position:absolute; z-index:-1; left:50%; top:50%; translate:-50% -50%;
+  width:190%; height:auto; max-width:none; pointer-events:none;
+  mask-image:linear-gradient(black 66%, transparent 78%);
+}

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fibbies · Soft landing</title>
+<link rel="icon" href="icons/icon.svg">
+<style>
+/*FONTS*/
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--paper:#edf7f2;--ink:#132e27;--sub:#47675e;--accent:#006951;--on:#fff;--line:#c9ded6;--tile:#fff;--mint:#d6eee4;--wash:#fff9eb}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#0e1e1a;--ink:#effaf3;--sub:#a9c5b9;--accent:#80daba;--on:#003b2c;--line:#324f45;--tile:#1c342c;--mint:#23473c;--wash:#212923}
+}
+body{margin:0;color:var(--ink);background:var(--paper);font:500 17px/1.35 'Atkinson Hyperlegible Next',sans-serif}
+button{color:inherit;font:inherit;font-weight:650;cursor:pointer;border:none;background:none;min-height:44px;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+button:active{opacity:.72}
+main{display:flex;align-items:center;justify-content:center;gap:clamp(38px,8vw,130px);min-height:100dvh;background:radial-gradient(ellipse at 75% 48%,var(--wash),transparent 66%)}
+iframe{display:block;width:390px;height:clamp(530px,calc(100dvh - 60px),844px);background:var(--tile);border:none;border-radius:33px;box-shadow:0 0 0 7px #18372f,0 24px 60px #12382b26}
+aside{width:326px}
+header{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:800;letter-spacing:-.7px}
+header img{width:38px;border-radius:12px}
+header small{font-size:15px;letter-spacing:0;font-weight:550;color:var(--sub)}
+h1{font-size:50px;letter-spacing:-2.2px;line-height:1;margin:38px 0 20px}
+.modes{display:flex;gap:3px;padding:4px;background:var(--mint);border-radius:24px}
+.modes button{flex:1;min-height:40px;border-radius:24px;color:var(--sub)}
+.modes [aria-pressed=true]{color:var(--on);background:var(--accent)}
+.modes button:disabled{opacity:.6;cursor:default}
+p{color:var(--sub);margin:14px 0 22px}
+#description{min-height:2.7em}
+.action{display:flex;gap:12px;align-items:center;text-align:left;border-radius:19px;width:100%;margin-bottom:10px;padding:10px 12px;background:var(--tile);font-size:18px}
+.action svg{width:52px;flex-shrink:0}
+.action svg.critter{transform:scale(1.13)}
+.cf-open,.chest-glow,.chest-cracks{display:none}
+.action small{display:block;font-size:14px;font-weight:500;color:var(--sub)}
+.action::after{content:'';margin-left:auto;margin-right:8px;width:8px;height:8px;border:solid var(--accent);border-width:2px 2px 0 0;transform:rotate(45deg)}
+nav{display:flex;align-items:center;justify-content:space-between;margin:16px 0 0;border-top:1px solid var(--line);padding-top:10px}
+nav button{font-size:15px;padding:0 3px;color:var(--accent)}
+.note{margin:0;font-size:14px}
+.phone{display:none}
+@media(hover:hover){
+  .action:hover{box-shadow:0 0 0 2px var(--accent)}
+  nav button:hover{text-decoration:underline}
+}
+@media(max-width:820px),(max-height:605px) {
+  main{flex-direction:column;justify-content:start;gap:0;min-height:0;height:100dvh;padding-top:env(safe-area-inset-top)}
+  aside{display:flex;align-items:center;gap:6px;padding:6px 8px;max-width:560px;width:100%}
+  iframe{min-height:0;flex:1;width:min(100%,560px);border-radius:0;box-shadow:none}
+  header,h1,p,nav button:not(#home),.action small,.action::after,.desk{display:none}
+  .phone{display:inline}
+  nav{order:-1;display:block;margin:0;padding:0;border:none}
+  #home{display:grid;place-items:center;min-width:40px;background:var(--tile);border-radius:14px}
+  .action{width:auto;margin:0;font-size:14px;padding:4px 8px;gap:2px;border-radius:14px;justify-content:center;flex:1}
+  .action svg{width:26px}
+  .modes{flex:2;min-width:126px;padding:3px}
+  .modes button{font-size:14px;padding:0 5px;min-height:38px}
+}
+@media(max-width:355px){aside{gap:4px;padding-inline:4px}.action{padding:4px}.action svg{width:19px}.modes{min-width:117px}}
+</style>
+</head>
+<body>
+<main>
+<aside aria-label="Preview controls">
+  <header><img src="icons/icon.svg" alt="">Fibbies <small>Preview</small></header>
+  <h1>Soft landing</h1>
+  <div class="modes" role="group" aria-label="Animation mode">
+    <button id="normal" aria-pressed="false">Normal</button>
+    <button id="calm" aria-pressed="true">Calm</button>
+  </div>
+  <p id="description"></p>
+  <button class="action" id="burst" title="Replay a sample reward"><!--CHEST--><span><span class="desk">Play reward</span><span class="phone">Pop</span><small>Replay without using a chest</small></span></button>
+  <button class="action" id="practice" title="Finish the last six seconds of a practice"><!--ZENNY--><span><span class="desk">Finish a practice</span><span class="phone">Breathe</span><small>One slow breath · 6 seconds</small></span></button>
+  <nav aria-label="Jump to">
+    <button id="home" aria-label="Home"><span class="desk">Home</span><svg class="phone" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 3 21 10V21H15V14H9V21H3Z"/></svg></button>
+    <button id="workout">Workout</button>
+    <button id="chests">Chests</button>
+    <button id="album">Album</button>
+    <button id="settings">Settings</button>
+  </nav>
+  <p class="note">After Mindfulness, tap Done. Your chest will be waiting on Home in either mode.</p>
+</aside>
+<iframe title="Try Fibbies"></iframe>
+</main>
+<script>
+/*DATA*/
+const $=q=>document.querySelector(q);
+const frame=$('iframe');
+const prefix='fibbies-soft-landing-v1:';
+const memory=new Map();
+let disk;
+try { disk=localStorage; disk.setItem(prefix+'test','1'); disk.removeItem(prefix+'test'); } catch { disk=null }
+const keys=()=>disk?Object.keys(disk).filter(k=>k.startsWith(prefix)).map(k=>k.slice(prefix.length)):[...memory.keys()];
+window.demoStore={
+  getItem:k=>disk?disk.getItem(prefix+k):memory.get(k)??null,
+  setItem:(k,v)=>disk?disk.setItem(prefix+k,String(v)):memory.set(k,String(v)),
+  removeItem:k=>disk?disk.removeItem(prefix+k):memory.delete(k), key:i=>keys()[i],get length(){return keys().length}
+};
+let live, pending='home';
+window.getAudio=url=>tracks[url];
+window.lockMode=locked=>{
+  for (const b of document.querySelectorAll('.modes button')) {
+    b.disabled=locked;
+    b.title=locked?'Finish this reward to switch modes':'';
+  }
+};
+window.updateMode=()=>{
+  const calm=live.document.documentElement.classList.contains('calm');
+  $('#calm').setAttribute('aria-pressed',String(calm));
+  $('#normal').setAttribute('aria-pressed',String(!calm));
+  $('#description').textContent=calm?'Friends rest between taps. Rewards get one second of sparkle, in silence.':'Friends move and play. Chests open with the full light show and sound.';
+};
+window.onReady=w=>{
+  live=w;
+  lockMode(false);
+  updateMode();
+  if(pending!=='home') live.visitDemo(pending);
+  pending='home';
+};
+window.restartDemo=destination=>{
+  pending=destination;
+  live=null;
+  frame.srcdoc=app;
+};
+for (const b of document.querySelectorAll('.modes button')) b.onclick=()=>{
+  if (b.getAttribute('aria-pressed')==='false') live?.document.querySelector('#set-calm').click();
+};
+for (const b of document.querySelectorAll('nav button,.action')) b.onclick=()=>{
+  if (!live?.visitDemo(b.id)) restartDemo(b.id);
+};
+frame.srcdoc=app;
+</script>
+</body></html>

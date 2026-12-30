@@ -1,7 +1,8 @@
 import { palBody } from './pal.js';
-import { fx, unlockAudio } from './audio.js';
+import { fx, unlockAudio, voiceGuide } from './audio.js';
 import { quiet } from './pull.js';
 import { openCamera } from './camera.js';
+import { calmMode } from './calm-motion.js';
 import { t } from './i18n.js';
 
 const launchPal = () => `<svg viewBox="0 14 120 102">
@@ -52,8 +53,9 @@ export function launchControl(button, start) {
   function begin(id) {
     if (active !== null || automatic || done) return;
     active = id;
-    unlockAudio();
+    unlockAudio({ speech: voiceGuide.enabled });
     button.classList.add('dragging');
+    if (calmMode()) return;
     function advance() {
       if (document.hidden) return cancel();
       button.dataset.step = ++step;
@@ -67,7 +69,7 @@ export function launchControl(button, start) {
   }
   function release() {
     active = null;
-    if (step) launch();
+    if (step || calmMode()) launch();
     else automatic = true;
   }
   function cancel() {
@@ -85,6 +87,7 @@ export function launchControl(button, start) {
     automatic = false;
     done = true;
     clearTimeout(timer);
+    if (calmMode()) return start();
     try {
       fx.boing();
     } catch {}
@@ -160,6 +163,7 @@ export function launchControl(button, start) {
     if (automatic && !button.contains(e.target)) cancel();
   });
   on(window, 'blur', cancel);
+  on(document, 'calm-change', cancel);
   on(button, 'blur', cancel);
   on(document, 'visibilitychange', () => {
     if (document.hidden) cancel();

@@ -2,7 +2,7 @@ import { t } from './i18n.js';
 import { setLandscape } from './landscape.js';
 
 // The setup card and the running player share one title and one landscape.
-export function practiceHeader(dialog, zone, title, description) {
+export function practiceHeader(dialog, currentHabitat, title, description) {
   const scene = dialog.querySelector('.br-scene');
   const card = document.createElement('div');
   card.className = 'br-card';
@@ -13,13 +13,12 @@ export function practiceHeader(dialog, zone, title, description) {
   </div>`;
   scene.before(card);
   card.append(scene);
-  setLandscape(scene, zone, card);
   card.insertAdjacentHTML('beforebegin', `<div class="br-header">
     <button class="br-x ms"></button>
     <h1 id="br-heading">${title}</h1>
     <span id="br-count"></span>
   </div>`);
-  dialog.querySelector('.lengths').insertAdjacentHTML('beforebegin',
+  dialog.querySelector('.lengths')?.insertAdjacentHTML('beforebegin',
     `<h3 class="br-length-title">${t('thisLength')}</h3>`);
   const heading = dialog.querySelector('#br-heading');
   const count = dialog.querySelector('#br-count');
@@ -28,9 +27,14 @@ export function practiceHeader(dialog, zone, title, description) {
   back.onclick = () => dialog.close();
   return {
     count,
+    get habitat() { return card.dataset.zen; },
     state(mode) {
-      dialog.dataset.state = mode;
       const setup = mode === 'setup';
+      // Replays get today's landscape. Pausing an existing practice keeps its original one.
+      if (!card.dataset.zen || setup || dialog.dataset.state === 'setup') {
+        setLandscape(scene, currentHabitat(), card);
+      }
+      dialog.dataset.state = mode;
       if (setup) card.querySelector('p').before(heading);
       else count.before(heading);
       back.textContent = setup ? 'arrow_back' : 'close';

@@ -25,7 +25,7 @@ Take a 2-Minute Reset at your desk, warm up before a run, try a strength routine
 
 ### Follow the stretch
 
-[An animated figure](docs/screenshots/guided-session.png) shows each move and a timer keeps you on pace. Spoken cues tell you when to start, switch sides, or move on. You can pause or skip ahead, and **Default session length** in Settings adjusts both stretches and strength exercises. You can also pick a different length for just one session before you start.
+[An animated figure](docs/screenshots/guided-session.png) shows each move and a timer keeps you on pace. Spoken cues tell you when to start, switch sides, or move on. Choose a length before you start. Each new workout starts on **Standard**. You can pause or skip ahead during the session.
 
 <div align="center">
 <img src="docs/screenshots/routine.png" width="200" alt="Top Strength routine with the exercise list and durations">
@@ -36,7 +36,7 @@ Tap any workout row to preview a routine. Pull the Fibbie down and let go, or ta
 
 ### Take a breathing break
 
-Open **Workouts → Mindfulness**. Choose a length and follow Zenny. For breathing and humming, turn off Guide sound to practice in silence. Breathe gently and stop if you feel dizzy or uncomfortable.
+Open **Workouts → Mindfulness**. For breathing and humming, follow Zenny and turn off Guide sound if you prefer silence. Breathe gently and stop if you feel dizzy or uncomfortable.
 
 - **Slow breathing** follows [one WHO exercise](https://www.emro.who.int/mhps/dealing_with_stress.html) with three seconds in and three seconds out.
 - **Longer exhale** uses [four seconds in and six seconds out](https://www.cht.nhs.uk/services/clinical-services/oncology/information-and-support/prehabilitation/breathlessness-and-relaxation).
@@ -44,11 +44,11 @@ Open **Workouts → Mindfulness**. Choose a length and follow Zenny. For breathi
 
 - **Humming** pairs the inhale with a gentle hum on the exhale.
 - **At your own pace** has an optional minute bell.
-- **Full-body shaking** has standing and seated guides, two music tracks and optional voice coaching in all seven languages.
+- **Full-body shaking** is a single 6:20 practice with standing and seated guides, two music tracks and optional voice coaching in all seven languages.
 
-Each practice has four lengths. Breathing and humming offer two paces. After a pause, the current breath starts again with an inhale.
+Choose **Standard**, **Long** or **Max** for breathing and humming. Guided breathing and humming offer two paces. After a pause, the current breath starts again with an inhale.
 
-After-workout and evening routines also offer **Three calm breaths**. Turn it on before launching the routine for a 24-second wind-down. Progress is saved first, so skipping the wind-down keeps the same reward. Standalone mindfulness practices do not earn XP or chests.
+After-workout and evening routines also offer **Three calm breaths**. Turn it on before launching the routine for a 24-second wind-down. Progress is saved first, so skipping the wind-down keeps the same reward. Standalone Mindfulness practices earn XP and chests. Tap **Done** to leave your chest on Home for later, or open it right away.
 
 ### Open a chest
 
@@ -77,6 +77,7 @@ Three active days in seven qualify for a consistency multiplier. It grows by 10%
 
 - The Fibbie beside your XP blinks, waves, and stretches. Tap it to hear a soft sound and see a kind thought in your language.
 - Build a streak, level up, and track changes with the [weekly flexibility check](docs/screenshots/flexibility.png).
+- Turn on **Calm mode** in Settings for still backgrounds, shorter transitions and silent celebrations. Exercise cues and music keep playing.
 - Install Fibbies from your browser for offline use, or download the signed Android APK from GitHub Releases.
 - Use the app and spoken guidance in English, German, Spanish, French, Italian, Portuguese, or Slovenian.
 - Your progress stays on your device. Copy a backup code in Settings to move it between devices.

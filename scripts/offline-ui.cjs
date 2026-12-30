@@ -18,7 +18,7 @@ const server = http.createServer(async (req, res) => {
   const pathname = req.url.split('?')[0];
   const file = pathname === '/' ? 'index.html' : pathname.slice(1);
   try {
-    if (!/^(index\.html|sw\.js|styles\.css|friends\.css|manifest\.webmanifest|(?:js|icons|fonts|voice\/sl)\/[\w./-]+)$/.test(file)
+    if (!/^(index\.html|sw\.js|styles\.css|friends\.css|calm\.css|manifest\.webmanifest|(?:js|icons|fonts|voice\/sl)\/[\w./-]+)$/.test(file)
         || file.includes('..')) return res.writeHead(404).end();
     if (file === 'sw.js') await firstCue;
     if (file === 'voice/sl/index.json' && indexUnavailable) return res.writeHead(503).end();

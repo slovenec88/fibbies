@@ -1,12 +1,21 @@
+import { calmReveal, calmMode } from './calm-motion.js';
+
 // Prepare the player behind the zoom. Only start coaching when the instructor is visible.
 export const LAUNCH_MS = 1500;
-let close, ready;
+let close, ready, accent;
 export function afterCamera(callback) {
-  if (!close) return false;
+  if (!close) {
+    // The instructor is already visible. A small accent can run over the
+    // first frame, without taking over the screen or delaying the cue.
+    if (calmMode()) accent = calmReveal(document.querySelector('#pl-stage'));
+    return false;
+  }
   ready = callback;
   return true;
 }
 export function closeCamera() {
+  accent?.cancel();
+  accent = null;
   close?.(true);
 }
 

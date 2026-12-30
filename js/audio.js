@@ -7,7 +7,7 @@ let ctx = null;
 let music = null;
 let master = null;
 
-export function unlockAudio() {
+export function unlockAudio({ speech = false } = {}) {
   try {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -27,7 +27,9 @@ export function unlockAudio() {
     src.connect(ctx.destination);
     src.start(0);
   } catch { /* audio unavailable */ }
-  primeVoice();
+  // Keep the speech unlock in the user's gesture on WebKit. A silent utterance
+  // can itself trigger Firefox's missing Speech Dispatcher notification.
+  if (speech && /AppleWebKit/.test(navigator.userAgent)) primeVoice();
 }
 
 function bell(freq, at = 0, dur = 0.6, gain = 0.22, type = 'sine', notes) {
@@ -202,22 +204,7 @@ export const sfx = {
 };
 
 // ---- Voice ----
-// Voice follows the app language: the nicest gentle female voice the device has for it (see
-// voice-pick.js). With no voice for the language we stay quiet (settings shows a hint): a voice
-// for another language reading the text sounds awful.
-let voice = null;
-let voicesKnown = false; // the browser has listed its voices (Chrome loads them lazily)
-function pickVoice() {
-  if (!('speechSynthesis' in window)) return;
-  const vs = speechSynthesis.getVoices();
-  voicesKnown = vs.length > 0;
-  voice = bestVoice(vs, speechLang())?.voice || null;
-}
-if ('speechSynthesis' in window) {
-  pickVoice();
-  speechSynthesis.addEventListener?.('voiceschanged', pickVoice);
-}
-onLangChange(() => { voiceGuide.stop(); pickVoice(); });
+onLangChange(() => voiceGuide.stop());
 
 function primeVoice() {
   if (!('speechSynthesis' in window)) return;
@@ -274,8 +261,12 @@ export const voiceGuide = {
   sayDevice(text, interrupt, unavailable, ended) {
     if (native.speak(text, interrupt, speechLang())) return true;
     if (!('speechSynthesis' in window)) return;
-    if (!voice && voicesKnown) return; // no voice for this language on this device
     try {
+      // Only ask for device voices on fallback. Even enumerating them can
+      // bring up browser UI over the app when the speech service is missing.
+      const voices = speechSynthesis.getVoices();
+      const voice = bestVoice(voices, speechLang())?.voice;
+      if (!voice && voices.length) return false; // no voice for this language on this device
       if (interrupt) speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       if (voice) u.voice = voice;
@@ -307,8 +298,7 @@ export const voiceGuide = {
       vs = speechSynthesis.getVoices();
       if (!vs.length) return null;
     }
-    pickVoice();
-    return !!voice;
+    return !!bestVoice(vs, speechLang());
   },
   stop() {
     stopClips();
@@ -359,6 +349,21 @@ const breathTracks = {
   threeBreaths: { 8: 'js/sounds/petal44.mp3' },
 };
 
+// On Firefox, a cached track can resolve before the device finishes waking up.
+// Wait only for the time left in this inhale's existing start window.
+const cueDeadlineMs = 750;
+function waitForResume(remaining) {
+  return new Promise(resolve => {
+    const timer = setTimeout(finish, remaining);
+    function finish() {
+      clearTimeout(timer);
+      ctx.removeEventListener('statechange', finish);
+      resolve();
+    }
+    ctx.addEventListener('statechange', finish);
+  });
+}
+
 export function petalGuide({ title, cycle }) {
   const url = breathTracks[title][cycle];
   if (ctx) sample(url).catch(() => {});
@@ -366,16 +371,19 @@ export function petalGuide({ title, cycle }) {
     if (!ctx) return false;
     const generation = ++cueGeneration;
     const start = performance.now();
-    sample(url).then(buffer => {
-      const age = (performance.now() - start) / 1000;
+    sample(url).then(async buffer => {
       if (generation !== cueGeneration) return;
-      if (age > .75 || ctx.state !== 'running') return unavailable?.();
+      const remaining = cueDeadlineMs - (performance.now() - start);
+      if (ctx.state === 'suspended' && remaining > 0) await waitForResume(remaining);
+      if (generation !== cueGeneration) return;
+      const age = performance.now() - start;
+      if (age > cueDeadlineMs || ctx.state !== 'running') return unavailable?.();
       const note = ctx.createBufferSource();
       note.buffer = buffer;
       note.connect(master);
       breathNotes.add(note);
       note.onended = () => breathNotes.delete(note);
-      note.start(0, age);
+      note.start(0, age / 1000);
     }).catch(() => {
       if (generation === cueGeneration) unavailable?.();
     });

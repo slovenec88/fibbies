@@ -18,7 +18,12 @@ async function run(browser, width, height, seated, reduced) {
     if (innerWidth === 390 && !localStorage.getItem('limber.settings'))
       localStorage.setItem('limber.settings', JSON.stringify({ shakeMusic: false, shakeGuidance: 'silent' }));
     window.lines = [];
-    if (window.speechSynthesis) speechSynthesis.speak = u => { if (u.text.trim()) lines.push(u.text); };
+    window.deviceSpeechCalls = 0;
+    if (window.speechSynthesis) {
+      const list = speechSynthesis.getVoices.bind(speechSynthesis);
+      speechSynthesis.getVoices = () => { deviceSpeechCalls++; return list(); };
+      speechSynthesis.speak = u => { deviceSpeechCalls++; if (u.text.trim()) lines.push(u.text); };
+    }
     window.score = [];
     window.recordings = [];
     const decode = AudioContext.prototype.decodeAudioData;
@@ -66,14 +71,18 @@ async function run(browser, width, height, seated, reduced) {
     window.cancelAnimationFrame = id => { pendingTicks.delete(id); cancel(id); };
     window.jump = s => { extra += s * 1000; };
   });
-  assert.equal((await page.innerText('.br-go')).split(' ').at(-1), '6:20');
-  for (const [i, time] of ['3:00','6:20','14:00','20:00'].entries()) {
-    await click('[data-length="' + i + '"]');
-    assert.equal((await page.innerText('.br-go')).split(' ').at(-1), time);
+  async function checkSetup() {
+    assert.equal(await page.locator('#breathe :is(.br-length-title, .lengths, [data-length])').count(), 0);
+    assert.equal((await page.innerText('.br-go')).split(' ').at(-1), '6:20');
+    assert.deepEqual(await page.locator('#breathe .stat-pill').evaluateAll(nodes =>
+      nodes.map(n => n.innerText.split(' ').at(-1))), ['4:00', '1:20']);
   }
-  await click('[data-length="0"]');
+  await checkSetup();
   if (seated) await click('[data-posture=sit]');
   await shot('setup');
+  // Firefox on Linux can put a native speech error bar over this first click.
+  // Opening setup must never start the speech engine, even to list voices.
+  assert.equal(await page.evaluate(() => deviceSpeechCalls), 0);
   await click('.shake-dim');
   assert.equal(await page.getAttribute('.shake-dim','aria-pressed'), 'true');
   if (seated) assert.equal(await page.locator('.shake-stage .fig-chair:visible').evaluate(el =>
@@ -89,7 +98,7 @@ async function run(browser, width, height, seated, reduced) {
     await page.evaluate(() => jump(4));
     await page.waitForTimeout(100);
     await click('.shake-demo');
-    assert.equal((await page.innerText('.br-go')).split(' ').at(-1), '3:00');
+    assert.equal((await page.innerText('.br-go')).split(' ').at(-1), '6:20');
   }
   assert.equal(await page.locator('.shake-stage .fig-chair:visible').count(), Number(seated));
   assert.equal(await page.evaluate(() => document.querySelector('#breathe').scrollWidth <= document.querySelector('#breathe').clientWidth), true);
@@ -132,7 +141,7 @@ async function run(browser, width, height, seated, reduced) {
     await click('.shake-next');
     assert.ok(await page.evaluate(() => score.every(s => s.stopped)));
     await page.waitForFunction(() => window.movementReady);
-    await page.evaluate(() => jump(18));
+    await page.evaluate(() => jump(32));
     await page.waitForFunction(() => document.querySelector('.shake-caption').textContent === 'Let the music move you.');
     await click('.shake-next');
     await page.waitForFunction(() => score.length === 3);
@@ -195,6 +204,7 @@ async function run(browser, width, height, seated, reduced) {
   assert.ok(await page.locator('#breathe').evaluate(el => el.scrollHeight <= el.clientHeight + 1));
   assert.ok(await page.locator('.shake-end').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
   await click('.br-go');
+  await advance(110); // Practise enough of the shake to qualify even after skipping ahead.
   await click('.shake-next');
   assert.equal(await page.innerText('#br-action'), 'Be still');
   const still = await pose();
@@ -213,19 +223,44 @@ async function run(browser, width, height, seated, reduced) {
   assert.equal(await page.isChecked('.shake-voice input'), false);
   const notes = await page.evaluate(() => window.notes);
   await click('.br-go');
-  await advance(47);
+  await advance(77);
   const sceneHeight = await page.locator('.br-scene').evaluate(el => el.offsetHeight);
   await advance(30);
   assert.ok(await page.locator('.br-scene').evaluate(el => el.offsetHeight) <= sceneHeight + 1);
   assert.equal(await page.getAttribute('#breathe','data-state'), 'done');
   assert.equal(await page.evaluate(() => window.notes), notes);
   await shot('done');
+  const saved = () => page.evaluate(() => ({
+    history: JSON.parse(localStorage['limber.history']),
+    pending: JSON.parse(localStorage['limber.profile']).pendingChests,
+  }));
+  const earned = await saved();
+  assert.deepEqual(earned.history.map(entry => [entry.id, entry.cat]), [['shake', 'breath']]);
+  assert.deepEqual(earned.pending.map(chest => chest.tier), [earned.history[0].chestTier]);
+  assert.ok(await page.isVisible('#breathe .open-saved'));
+  assert.equal(await page.isVisible('#bank-player'), false);
+  // A short second attempt must neither replace nor duplicate the first reward.
   await click('.shake-end');
+  await checkSetup();
   await click('.br-go');
   await click('.shake-end');
+  assert.equal(await page.isVisible('#breathe .open-saved'), false);
   await click('.br-go');
   await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
-  assert.equal(await page.evaluate(() => localStorage.getItem('limber.history')), null);
+  assert.deepEqual(await saved(), earned);
+  if (width === 390) {
+    await click('[data-breath=shake]');
+    await checkSetup();
+    await click('.br-go');
+    await advance(380);
+    await page.waitForSelector('#breathe[data-state=done] .open-saved');
+    assert.equal((await saved()).history.at(-1).secs, 380);
+    assert.equal(await page.innerText('#br-count'), '6:20');
+    await click('.br-go');
+    await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
+    assert.equal(await page.innerText('#prize .bank-count'), '2');
+    await click('[data-goal=breath]');
+  }
   if (audio) {
     await page.route('**/*.mp3', route => route.abort());
     await page.route('**/*.ogg', route => route.abort());

@@ -57,7 +57,7 @@ This runs `scripts/selftest.mjs`. The test needs no dependencies. It covers the 
 
 Run `node scripts/back-ui.cjs` in Chromium and again with `BROWSER=firefox`. It checks actual browser history and simulates the Capacitor Back callback. Check the edge gesture on a physical Android device separately.
 
-For browser regressions, run `node scripts/progress-ui.cjs` with `playwright-core` installed and `CHROMIUM_PATH` pointing to Chromium. The script runs in a fresh browser context with local files. It checks backup validation, two open tabs, the session length notice and retries after failed writes.
+For browser regressions, run `node scripts/progress-ui.cjs` with `playwright-core` installed and `CHROMIUM_PATH` pointing to Chromium. The script runs in a fresh browser context with local files. It checks backup validation, two open tabs, session duration choices and retries after failed writes.
 
 With the same setup, run `node scripts/challenge-ui.cjs` for the dashboard, favorites and history, `node scripts/friends-ui.cjs` for catches and the album, `node scripts/album-play-ui.cjs` for play, idle flips and every form (also with `BROWSER=firefox`), and `node scripts/power-ui.cjs` for the interactive rewards and merging.
 

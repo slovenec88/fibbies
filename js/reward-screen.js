@@ -1,4 +1,6 @@
+import { calmBurst } from './calm-burst.js';
 import { bindPull, quiet } from './pull.js';
+import { calmMode, calmReveal } from './calm-motion.js';
 import { levelMeter } from './level-meter.js';
 // The end-of-session payoff: chest drop, open, count-up, multipliers, loot, XP.
 import { TIERS } from './rewards.js';
@@ -20,8 +22,9 @@ export const TIER_COLORS = [['#f2c14e', '#ff9f1c'], ['#5aa9e6', '#4cc9f0'], ['#b
 const POWER = [0.7, 1.7, 2.4, 3]; // wooden subtle ... legendary the full show
 export const RAINBOW = ['#ff5fa2', '#ffd60a', '#4cc9f0', '#5ee38f', '#b388ff'];
 
-export function playReward(root, rw, { stats, onHome, onAgain }) {
+export function playReward(root, rw, { stats = [], onHome, onAgain, onOpen, onLater }) {
   numFmt = null;
+  const calm = calmMode();
   let fast = false;
   let alive = true;
   const timers = new Set();
@@ -36,34 +39,115 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
 
   const PULLS = pullsFor(rw.tier);
   root.innerHTML = `
-    <div class="reward" data-tier="${rw.tier}">
-      <div class="rw-bright" aria-hidden="true"></div>
+    <div class="reward${calm ? ' calm-reward' : ''}" data-tier="${rw.tier}">
+      ${onOpen ? `<button id="rw-later" aria-label="${t('back')}"><span aria-hidden="true" class="ms">arrow_back</span></button>` : ''}
+      ${calm ? '' : `<div class="rw-bright" aria-hidden="true"></div>
       <div class="rw-light" aria-hidden="true"><div class="rw-beams"></div></div>
       <div class="rw-flash" aria-hidden="true"></div>
-      <div class="rw-banner" aria-hidden="true"></div>
-      <button class="rw-skip ripple" id="rw-skip"><span>${t('skip')}</span><span aria-hidden="true" class="ms">fast_forward</span></button>
+      <div class="rw-banner" aria-hidden="true"></div>`}
+      <button class="rw-skip ripple" id="rw-skip"><span>${t(onOpen ? 'openChest' : 'skip')}</span><span aria-hidden="true" class="ms">fast_forward</span></button>
       <div class="rw-inner">
         <div class="rw-tier">${TIERS[rw.tier].label}</div>
         <button class="rw-chest" aria-label="${t('openChest')}"><span class="rw-pillar" aria-hidden="true"></span>${chestSVG(rw.tier)}<span class="lid-up ms" aria-hidden="true">keyboard_double_arrow_up</span></button>
         <div class="rw-tap"><span aria-live="polite" class="rw-tap-txt"></span><span class="rw-dots" aria-hidden="true">${'<i></i>'.repeat(PULLS)}</span></div>
-        <div class="rw-count">
+        ${calm ? '' : `<div class="rw-count">
           <div class="rw-label">${t('fibersLabel')}</div>
           <div class="rw-big-wrap"><div class="rw-big">0</div></div>
           <div class="rw-level"></div>
           <div class="rw-mults"></div>
-        </div>
+        </div>`}
         <div class="rw-loot"></div>
         <div class="rw-stats">${stats.map(([v, l]) => `<span><b>${esc(v)}</b>${esc(l)}</span>`).join('')}</div>
-        <div class="rw-actions">
-          <button class="rw-btn primary ripple" id="rw-home"><span aria-hidden="true" class="ms filled">check</span>${t('collect')}</button>
-          <button class="rw-btn ripple" id="rw-again"><span aria-hidden="true" class="ms">replay</span>${t('again')}</button>
+        <div class="rw-actions" inert>
+          <button class="rw-btn primary ripple" id="rw-home"><span aria-hidden="true" class="ms filled">check</span>${t(onOpen ? 'done' : 'collect')}</button>
+          ${onAgain ? `<button class="rw-btn ripple" id="rw-again"><span aria-hidden="true" class="ms">replay</span>${t('again')}</button>` : ''}
         </div>
       </div>
     </div>`;
 
-  const $ = (s) => root.querySelector(s);
-  const wrap = $('.reward');
-  const updateLevel = levelMeter($('.rw-level'), rw);
+  const wrap = root.querySelector('.reward');
+  const $ = (s) => wrap.querySelector(s);
+  let releasePull = null;
+  let stopShow = null;
+  function stop() {
+    if (!alive) return;
+    alive = false;
+    releasePull?.();
+    stopShow?.();
+    for (const id of timers) clearTimeout(id);
+    for (const button of wrap.querySelectorAll('button')) button.onclick = null;
+  }
+  // A stored chest stays in the queue until the lid opens or the user skips.
+  // A failed save or an already claimed chest must never show a second payout.
+  function claim() {
+    if (!alive) return false;
+    if (!onOpen) return true;
+    const open = onOpen;
+    onOpen = null;
+    let fresh;
+    try { fresh = open(); }
+    finally { if (!fresh) { stop(); onLater?.(); } }
+    if (!fresh || !alive) return false;
+    rw = fresh;
+    $('#rw-later').remove();
+    $('#rw-skip span').textContent = t('skip');
+    return true;
+  }
+  if (onOpen) $('#rw-later').onclick = () => { stop(); onLater?.(); };
+  $('#rw-home').onclick = () => { stop(); onHome(); };
+  if (onAgain) $('#rw-again').onclick = () => { stop(); onAgain(); };
+
+  // Skip the long show and sound engine. The reveal never blocks Done.
+  if (calm) {
+    const chest = $('.rw-chest');
+    const lid = $('.chest-lid');
+    let hits = 0;
+    function reveal() {
+      if (!claim()) return;
+      releasePull?.();
+      releasePull = null;
+      $('#rw-skip').hidden = true;
+      $('#rw-skip').onclick = null;
+      const f = rw.fibbie;
+      const caption = rw.ranAway ? t('returnTip', f) : rw.returning ? t('reunited') :
+        rw.isNew ? t(f.feminine ? 'newFriendFemale' : 'newFriend') : t('dupe', { n: rw.copies });
+      const loot = $('.rw-loot');
+      loot.setAttribute('role', 'status');
+      loot.innerHTML = `
+        <div class="calm-catch">${critterSVG(f)}</div>
+        <span class="rw-new">${esc(caption)}</span>
+        <b>${esc(f.name)}</b>
+        <span>${esc(f.rarityLabel)} ${stars(f.stage)}</span>
+        <small>${esc(!rw.ranAway && rw.copies >= 2 ? t('mergeHint') : f.blurb)}</small>
+        <strong>${esc(t('fibersStretched', { x: '+' + fmt(rw.total) }))}</strong>
+        <div class="rw-level"></div>`;
+      levelMeter($('.rw-level'), rw)(rw.total, true);
+      wrap.classList.add('opened', 'show-loot', 'done');
+      $('.rw-actions').inert = false;
+      if (rw.ranAway) {
+        const animation = calmReveal(loot);
+        stopShow = () => animation?.cancel();
+      } else {
+        stopShow = calmBurst(loot.querySelector('.critter'), TIER_COLORS[rw.tier], rw.tier);
+      }
+      $('#rw-home').focus({ preventScroll: true });
+    }
+    function prepare() {
+      releasePull = bindPull(chest, 'up', $('.rw-tap-txt'), t('liftLid'), (q) => {
+        lid.style.transform = `translateY(${-6 * hits - 25 * q}px)`;
+      }, () => {
+        wrap.dataset.hits = String(++hits);
+        if (hits === PULLS) reveal();
+        else prepare();
+      }, { tapTarget: chest, silent: true });
+    }
+    $('#rw-skip').onclick = reveal;
+    wrap.classList.add('ready');
+    prepare();
+    return { stop };
+  }
+
+  let updateLevel;
   const big = $('.rw-big');
   const bigWrap = big.parentElement;
   const inner = $('.rw-inner');
@@ -87,11 +171,10 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
   $('.rw-light').append(core, flare);
   $('.rw-pillar').append(pillarCanvas(tc));
   wrap.dataset.power = ['0', '2', '3', '3'][rw.tier]; // light, rays and glow: wooden gentle, rare bright, epic and legendary full
-  $('#rw-home').onclick = () => { stop(); onHome(); };
   // Pulls never cut the show short; only this small Skip button does.
-  let releasePull = null;
   let skipped = false;
   $('#rw-skip').onclick = () => {
+    if (!claim()) return;
     fast = true;
     skipped = true;
     $('#rw-skip').hidden = true;
@@ -123,7 +206,6 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
   };
   const onResize = () => { centerChest(); chestAt = null; placeLight(); };
   addEventListener('resize', onResize);
-  $('#rw-again').onclick = () => { stop(); onAgain(); };
 
   // Pause the jingle when the app goes to the background; resume if still counting.
   let musicWanted = false;
@@ -133,18 +215,15 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
   };
   document.addEventListener('visibilitychange', onVis);
 
-  function stop() {
-    alive = false;
+  stopShow = () => {
     musicWanted = false;
     document.removeEventListener('visibilitychange', onVis);
     removeEventListener('resize', onResize);
-    releasePull?.();
     fx.musicStop();
     clearInterval(ambient);
     clearTimeout(snaps);
-    for (const id of timers) clearTimeout(id);
     vfx.stop();
-  }
+  };
 
   let ambient = null;
   let snaps = null;
@@ -362,7 +441,7 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
           const from=lid.style.transform;
           prepare();
           if(!quiet())lid.animate([{transform:from},{transform:lid.style.transform}],{duration:230,easing:'cubic-bezier(.15,1.4,.4,1)'});
-        });
+        }, { tapTarget: chest });
       }
       prepare();
     });
@@ -379,7 +458,8 @@ export function playReward(root, rw, { stats, onHome, onAgain }) {
     brighten(0.75, chargeMs);
     { const c = centerOf($('.rw-chest')); vfx.implode(c.x, c.y, lv(18, 45, 90), chargeMs); }
     await sleep(chargeMs);
-    if (!alive) return;
+    if (!claim()) return;
+    updateLevel = levelMeter($('.rw-level'), rw);
     flash();
     brighten(0.9, 400);
     // The chest bursts open where it stands, in the middle of the screen; it moves up afterwards.
@@ -618,6 +698,7 @@ $('.chest-base').animate([{transform:'scale(1.13,.83)'},{transform:'scale(.95,1.
     await sleep(200);
     if (!alive) return;
     wrap.classList.add('done');
+    $('.rw-actions').inert = false;
     $('#rw-skip').hidden = true;
     chestAt = null; placeLight(); // in case anything moved while the show raced through
     ambient = setInterval(() => { if (alive && !document.hidden) { vfx.embers(1); if (P >= 2.2) vfx.twinkles(1, 0.6); } }, 450);

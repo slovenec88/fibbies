@@ -9,7 +9,7 @@ export const center = (el) => {
 
 // A captured pointer can travel beyond the target. An interrupted gesture never
 // commits. Space works on the focused control, Enter is the single-key alternative.
-export function bindPull(el, direction, hint, label, draw, commit, { travel, threshold = 1, focus = true, onStart, tapTarget } = {}) {
+export function bindPull(el, direction, hint, label, draw, commit, { travel, threshold = 1, focus = true, onStart, tapTarget, silent = false } = {}) {
   const ctrl = new AbortController();
   const on = (event, fn) => el.addEventListener(event, fn, { signal: ctrl.signal });
   let pointer = null, tapOrigin = null,
@@ -24,7 +24,7 @@ export function bindPull(el, direction, hint, label, draw, commit, { travel, thr
   function move(value) {
     amount = Math.max(0, Math.min(1, value));
     const step = Math.floor(amount * 4);
-    if (step > note) {
+    if (!silent && step > note) {
       fx.knotTap(step);
       haptics.buzz(step === 4 ? 25 : 8);
     }

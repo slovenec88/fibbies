@@ -7,7 +7,7 @@
 // - Failed writes (storage full, private mode) are reported once, so progress is never lost silently.
 
 import { ROUTINES } from './data.js';
-import { CATCH_LIMIT, isClassic, species, parseKey, keyOf } from './fibbies.js';
+import { CATCH_LIMIT, FIBBIES, isClassic, species, parseKey, keyOf } from './fibbies.js';
 
 const PREFIX = 'limber.';
 export const DEVICE_KEYS = new Set(['limber.settings', 'limber.levels-v2']);
@@ -196,11 +196,32 @@ function legacyEntries(map) {
 }
 const validBuddy = id => id == null || validKey(id) || species(id);
 
+const habitats = new Set(FIBBIES.map(f => f.habitat));
+function validPending(c) {
+  if (!record(c) || typeof c.id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(c.id)
+    || !count(c.earnedNumber) || !c.earnedNumber || !tier(c.tier) || !habitats.has(c.habitat) || !species(c.sp)
+    || typeof c.ranAway !== 'boolean' || typeof c.returning !== 'boolean' || (c.ranAway && (c.returning || c.tier >= 2))
+    || !count(c.base) || !count(c.xpBefore)) return false;
+  const b = c.bonuses;
+  return record(b) && count(b.streak) && count(b.regular) && [1, 1.25, 1.5, 1.75, 2].includes(b.daily)
+    && [b.firstToday, b.flex, b.perfect, b.lucky].every(v => typeof v === 'boolean');
+}
+
+function pendingChests(list) {
+  const ids = new Set();
+  return list.filter(c => {
+    if (!validPending(c) || ids.has(c.id)) return false;
+    ids.add(c.id);
+    return true;
+  });
+}
+
 function validProfile(p) {
   return record(p) && count(p.xp) && validBuddy(p.buddy)
     && (!('fibers' in p) || count(p.fibers)) && (!('chests' in p) || count(p.chests))
     && (p.escaped == null || species(p.escaped))
     && (!('chestTrail' in p) || validTrail(p.chestTrail))
+    && (!('pendingChests' in p) || (Array.isArray(p.pendingChests) && pendingChests(p.pendingChests).length === p.pendingChests.length))
     && (!('fibs' in p) || (Array.isArray(p.fibs) && p.fibs.every(validFib)))
     && (!('catches' in p) || (Array.isArray(p.catches) && p.catches.length <= CATCH_LIMIT && p.catches.every(validCatch)))
     && (!('dex' in p) || (record(p.dex) && Object.entries(p.dex).every(validDiscovery)))
@@ -214,6 +235,7 @@ function recoverProfile(p) {
   if (!validBuddy(p.buddy)) delete p.buddy;
   if (!species(p.escaped)) delete p.escaped;
   if (!validTrail(p.chestTrail)) delete p.chestTrail;
+  p.pendingChests = Array.isArray(p.pendingChests) ? pendingChests(p.pendingChests) : [];
   p.fibs = Array.isArray(p.fibs) ? p.fibs.filter(validFib) : [];
   if (Array.isArray(p.catches)) p.catches = p.catches.filter(validCatch).slice(0, CATCH_LIMIT);
   if (!p.catches?.length || !Array.isArray(p.catches)) delete p.catches;

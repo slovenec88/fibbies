@@ -26,55 +26,54 @@ const profile = (xp) => JSON.stringify({ xp, fibers: xp, chests: 1, fibs: [], de
 const reset = (data) => { mem.clear(); for (const [k, v] of Object.entries(data)) mem.set(k, v); };
 
 await test('shaking: stage boundaries, stable supports and stillness', async () => {
-  const { sequences, stageAt, total, shakePose } = await import(new URL('shake-motion.js', root));
+  const { shakeSequence, stageAt, shakeDuration, shakePose } = await import(new URL('shake-motion.js', root));
   const sample = index => Array.from({ length: 600 }, (_, i) => shakePose(index, i / 30, 40, false));
   const shaking = sample(1);
   const heights = shaking.map(p => p.h[1]);
   assert.ok(Math.max(...heights) - Math.min(...heights) > 8);
   assert.ok(shaking.some(p => p.hN[0] < p.h[0]));
   assert.ok(sample(3).some(p => Math.max(p.hN[1], p.hF[1]) < 38));
-  assert.deepEqual(sequences.map(total), [180, 380, 840, 1200]);
-  for (const row of sequences) {
-    let time = 0;
-    for (const [index, duration] of row.entries()) {
-      assert.equal(stageAt(row, time).index, index);
-      assert.equal(stageAt(row, time + duration - .001).index, index);
-      time += duration;
-      for (const seated of [true, false]) {
-        const at = seconds => shakePose(index, seconds, duration, seated);
-        const initial = at(0);
-        assert.deepEqual(at(duration), initial);
-        for (let frame = 1; frame <= 180; frame++) {
-          const pose = at(frame / 30);
-          assert.deepEqual(pose.fN, initial.fN);
-          assert.deepEqual(pose.fF, initial.fF);
-          if (seated) assert.deepEqual(pose.h, initial.h);
-          if ([0, 2, 4].includes(index)) assert.deepEqual(pose, initial);
-        }
+  assert.equal(shakeDuration, 380);
+  assert.deepEqual(shakeSequence, [8, 240, 38, 80, 14]);
+  let time = 0;
+  for (const [index, duration] of shakeSequence.entries()) {
+    assert.equal(stageAt(time).index, index);
+    assert.equal(stageAt(time + duration - .001).index, index);
+    time += duration;
+    for (const seated of [true, false]) {
+      const at = seconds => shakePose(index, seconds, duration, seated);
+      const initial = at(0);
+      assert.deepEqual(at(duration), initial);
+      for (let frame = 1; frame <= 180; frame++) {
+        const pose = at(frame / 30);
+        assert.deepEqual(pose.fN, initial.fN);
+        assert.deepEqual(pose.fF, initial.fF);
+        if (seated) assert.deepEqual(pose.h, initial.h);
+        if ([0, 2, 4].includes(index)) assert.deepEqual(pose, initial);
       }
     }
-    assert.equal(stageAt(row, time), null);
   }
+  assert.equal(stageAt(time), null);
 });
 
-await test('shaking: room for speech, real stillness and a music-led dance', async () => {
-  const { sequences, stageAt, cuesFor, shakePose } = await import(new URL('shake-motion.js', root));
+await test('shaking: room for speech, real stillness and music-led movement', async () => {
+  const { shakeSequence, stageAt, cuesFor, shakePose } = await import(new URL('shake-motion.js', root));
   const { t, getLang, setLang } = await import(new URL('i18n.js', root));
   const previous = getLang();
   setLang('en');
   const copy = t('shaking');
   setLang(previous);
-  assert.deepEqual([0, 8, 248, 286, 366].map(s => stageAt(sequences[1], s).index), [0, 1, 2, 3, 4]);
-  for (const row of sequences) for (const [index, duration] of row.entries()) {
+  assert.deepEqual([0, 8, 248, 286, 366].map(s => stageAt(s).index), [0, 1, 2, 3, 4]);
+  for (const [index, duration] of shakeSequence.entries()) {
     for (const seated of [true, false]) {
-      const cues = cuesFor(index, duration, copy, seated);
+      const cues = cuesFor(index, copy, seated);
       assert.equal(cues[0].at, 0);
       for (const [i, cue] of cues.entries()) {
         const gap = (cues[i + 1]?.at ?? duration) - cue.at;
         assert.ok(gap > 1 + .43 * cue.text.split(' ').length, cue.text);
       }
       if (index === 1) assert.equal(cues.at(-1).at, duration - 10);
-      if (index === 2 && duration === 38) assert.deepEqual(cues.map(c => c.at), [0, 6, 32]);
+      if (index === 2) assert.deepEqual(cues.map(c => c.at), [0, 6, 32]);
       if (index === 3) assert.ok(cues[1].at > duration / 2);
     }
   }
@@ -84,7 +83,7 @@ await test('shaking: room for speech, real stillness and a music-led dance', asy
 
 await test('movement: every language guides both postures in its own words', async () => {
   const { LANGS, getLang, setLang, t } = await import(new URL('i18n.js', root));
-  const { cuesFor, sequences } = await import(new URL('shake-motion.js', root));
+  const { cuesFor, shakeSequence } = await import(new URL('shake-motion.js', root));
   const before = getLang();
   setLang('en');
   const english = t('shaking');
@@ -94,8 +93,8 @@ await test('movement: every language guides both postures in its own words', asy
       const copy = t('shaking');
       assert.equal(copy.titles.length, 5);
       if (id !== 'en') assert.notEqual(copy.invitation, english.invitation);
-      for (const seated of [true, false]) for (const [phase, seconds] of sequences[1].entries()) {
-        const cues = cuesFor(phase, seconds, copy, seated);
+      for (const seated of [true, false]) for (const phase of shakeSequence.keys()) {
+        const cues = cuesFor(phase, copy, seated);
         assert.equal(cues.length, [1, 10, 3, 3, 2][phase]);
         assert.ok(cues.every(cue => typeof cue.text === 'string' && cue.text.trim()));
       }
@@ -105,6 +104,8 @@ await test('movement: every language guides both postures in its own words', asy
 
 await test('breathing: slower pace preserves session minutes or whole box rounds', async () => {
   const { practice, lengths, currentBreath } = await import(new URL('breath-patterns.js', root));
+  assert.deepEqual(lengths.map(l => l.label), ['standard', 'long', 'flex60']);
+  assert.deepEqual(practice('box', .8), practice('box', 1));
   for (const { scale, boxes, minutes } of lengths) {
     for (const [id, times] of [['slow', [5, 5]], ['long', [6, 9]], ['box', [6, 6, 6, 6]]]) {
       const p = practice(id, scale, 'slower');
@@ -123,7 +124,7 @@ await test('breathing: slower pace preserves session minutes or whole box rounds
 await test('breathing: exact phase boundaries, whole breaths and total time', async () => {
   const { currentBreath, practice, ending } = await import(new URL('breath-patterns.js', root));
   const cases = [[ending, 24, [4, 4]]];
-  for (const [scale, seconds, boxSeconds] of [[.8, 120, 32], [1, 300, 64], [1.25, 600, 128], ['flex', 900, 192]]) {
+  for (const [scale, seconds, boxSeconds] of [[1, 300, 64], [1.25, 600, 128], ['flex', 900, 192]]) {
     cases.push([practice('hum', scale), seconds, [5, 7]], [practice('hum', scale, 'steady'), seconds, [4, 6]]);
     cases.push([practice('slow', scale), seconds, [3, 3]], [practice('long', scale), seconds, [4, 6]],
       [practice('box', scale), boxSeconds, [4, 4, 4, 4]]);
@@ -551,9 +552,42 @@ await test('restore under a persistent quota rolls back all keys including a shr
   assert.deepEqual(S.snapshotProgress(), old);
 });
 
+await test('all three workout lengths increase work and preserve the length of each break', async () => {
+  const { ROUTINES, routineLengths, buildTimeline } = await import(new URL('data.js', root));
+  const intervals = {
+    'hiit-starter': [40, 30, 4, [3, 4, 5]],
+    'hiit-classic': [45, 15, 5, [3, 4, 5]],
+    'hiit-tabata': [20, 10, 8, [4, 5, 6]],
+  };
+  for (const r of ROUTINES) {
+    const choices = routineLengths(r);
+    assert.deepEqual(choices.map(c => c.scale), [1, 1.25, 'flex'], r.id);
+    const standard = buildTimeline(r).steps;
+    for (const [i, { scale, seconds }] of choices.entries()) {
+      const { steps, total } = buildTimeline(r, scale);
+      assert.equal(seconds, total, r.id);
+      if (i) assert.ok(seconds > choices[i - 1].seconds, r.id);
+      if (!r.hiit) {
+        const expected = standard.map(step => step.kind === 'hold'
+          ? Math.round(step.secs * [1, 1.25, 1.5][i]) : step.secs);
+        assert.deepEqual(steps.map(step => step.secs), expected, r.id);
+        continue;
+      }
+      const [work, rest, moves, counts] = intervals[r.id];
+      const firstRest = steps.findIndex(step => step.breather);
+      const lastRest = steps.findLastIndex(step => step.breather);
+      const timings = list => list.map(s => s.secs);
+      assert.deepEqual(timings(steps.slice(0, firstRest - 1)), timings(standard.slice(0, standard.findIndex(s => s.breather) - 1)));
+      assert.deepEqual(timings(steps.slice(lastRest + 1)), timings(standard.slice(standard.findLastIndex(s => s.breather) + 1)));
+      const expected = Array.from({ length: counts[i] * moves }, (_, j) =>
+        [work, (j + 1) % moves === 0 ? 60 : rest]).flat();
+      assert.deepEqual(timings(steps.slice(firstRest - 1, lastRest + 1)), expected, r.id);
+    }
+  }
+});
 await test('remaining time covers every hold, side switch and rest at each duration', async () => {
   const { ROUTINES, routineSeconds, buildTimeline } = await import(new URL('data.js', root));
-  for (const r of ROUTINES) for (const scale of [0.8, 1, 1.25, 'flex']) {
+  for (const r of ROUTINES) for (const scale of [1, 1.25, 'flex']) {
     const { steps } = buildTimeline(r, scale);
     let left = steps.reduce((sum, step) => sum + step.secs, 0);
     assert.equal(routineSeconds(r, scale), left, r.id);
@@ -605,7 +639,8 @@ await test('regularity counts active days once and never stacks with a daily str
 
 // ---- chests come with today's bonus ----
 {
-  const { applyReward, computeReward, dailyHabitat, loadProfile, todaysCats, todaysChests } = await import(new URL('rewards.js', root));
+  const { applyReward, computeReward, dailyHabitat, loadProfile, saveProfile, todaysCats, todaysChests,
+    bankChest, peekBankedChest, openBankedChest } = await import(new URL('rewards.js', root));
   await test('legacy chests: replay old daily rewards without granting extra chests for repeats', () => {
     const row = (cat, secs = 300, ratio = 1, day = 'today') => ({ day, cat, secs, ratio });
     const rows = [row('before', 1200, 1, 'yesterday'), row('before', 20, .1),
@@ -623,6 +658,119 @@ await test('regularity counts active days once and never stacks with a daily str
     routine: { cat }, holdSecs: 300, ratio: 1, secs, skips: 0, scale: 1, priorToday: new Set(prior),
     firstToday: !prior.length, streak: 1, profile,
   }, () => roll);
+  await test('rewards: Max earns for extra time with no extra multiplier, even from an older caller', () => {
+    const earn = (seconds, scale) => computeReward({ holdSecs: seconds, secs: seconds, ratio: 1, skips: 0,
+      scale, priorToday: new Set(), profile: prof() }, () => .5);
+    assert.deepEqual(earn(300, 'flex'), earn(300, 1));
+    const max = earn(900, 'flex');
+    assert.equal(max.total, 3 * earn(300, 1).total);
+    assert.equal(max.xpAfter - max.xpBefore, max.total);
+    assert.equal(max.tier, 0);
+    assert.equal(earn(360, 'flex').total, 1.5 * earn(240, 1).total);
+  });
+  await test('saved chests: a legacy Max roll keeps its original total through backup and opening', () => {
+    const p = prof();
+    const chest = bankChest(p, run('breath', [], p), 'reef');
+    // A completed 15-minute practice credited before the Max bonus was retired.
+    chest.base = 1203300;
+    chest.bonuses = { firstToday: false, streak: 1, regular: 0, daily: 1, flex: true, perfect: true, lucky: false };
+    p.xp = p.fibers = 2256188;
+    reset({ 'limber.profile': JSON.stringify(p) });
+    const backup = S.makeBackupCode();
+    reset({});
+    S.replaceProgress(S.readBackupCode(backup).data);
+    const restored = loadProfile([]);
+    const opened = openBankedChest(restored, chest.id);
+    assert.deepEqual(opened.steps, [1203300, 1804950, 2256188]);
+    assert.deepEqual([restored.xp, restored.fibers], [p.xp, p.fibers]);
+    assert.equal(openBankedChest(restored, chest.id), null);
+  });
+  await test('saved chests: XP and trail now, catch once after restore in the current language', async () => {
+    const { getLang, setLang } = await import(new URL('i18n.js', root));
+    const lang = getLang();
+    reset({ 'limber.profile': profile(100) });
+    const p = loadProfile([]);
+    assert.deepEqual(p.pendingChests, []);
+    const r = run('mindful', [], p, .01);
+    const chest = bankChest(p, r, 'reef');
+    assert.deepEqual([p.xp, p.fibers, p.chests, p.chestTrail], [100 + r.total, 100 + r.total, 2, [0]]);
+    assert.deepEqual([p.fibs, p.dex, p.catches, p.buddy], [[], {}, undefined, null]);
+    assert.equal(chest.earnedNumber, 2);
+    assert.ok(saveProfile(p));
+    const backup = S.makeBackupCode();
+    reset({});
+    S.replaceProgress(S.readBackupCode(backup).data);
+    const restored = loadProfile([]);
+    assert.deepEqual(restored.pendingChests, [chest]);
+    const before = JSON.stringify(restored);
+    try {
+      setLang(lang === 'en' ? 'sl' : 'en');
+      const peek = peekBankedChest(restored, chest.id);
+      assert.equal(JSON.stringify(restored), before);
+      assert.equal(peek.fibbie.key, r.fibbie.key);
+      assert.equal(peek.habitat, 'reef');
+      assert.deepEqual(peek.steps, r.steps);
+      assert.notEqual(peek.mults[0].label, r.mults[0].label);
+      assert.deepEqual(openBankedChest(restored, chest.id), peek);
+    } finally { setLang(lang); }
+    assert.equal(openBankedChest(restored, chest.id), null);
+    assert.equal(peekBankedChest(restored, chest.id), null);
+    assert.deepEqual([restored.fibs.length, restored.catches.length, restored.buddy], [1, 1, r.fibbie.key]);
+    assert.deepEqual([restored.xp, restored.fibers, restored.chests, restored.chestTrail], [p.xp, p.fibers, 2, [0]]);
+    full = true;
+    try { assert.equal(saveProfile(restored), false); } finally { full = false; }
+    const retry = loadProfile([]);
+    assert.equal(openBankedChest(retry, chest.id).fibbie.key, r.fibbie.key);
+    assert.ok(saveProfile(retry));
+    assert.equal(openBankedChest(loadProfile([]), chest.id), null);
+  });
+  await test('saved chests: outstanding Originals inform new drops while openings use current copy counts', () => {
+    const p = { ...prof(), chestTrail: [0, 1] };
+    const earn = (roll = () => 0) => computeReward({ holdSecs: 120, ratio: 1, skips: 0, priorToday: new Set(),
+      profile: p, habitat: 'reef' }, roll);
+    const first = bankChest(p, earn(), 'reef');
+    const second = bankChest(p, earn(), 'reef');
+    assert.notEqual(first.id, second.id);
+    assert.notEqual(first.sp, second.sp);
+    assert.deepEqual([p.fibs, p.dex, p.chestTrail], [[], {}, []]);
+    const rolls = [.9, .1, 0, .9]; // Ordinary workout pairs with the first saved Original.
+    const regular = earn(() => rolls.shift());
+    assert.equal(regular.ranAway, false);
+    assert.equal(regular.fibbie.sp, first.sp);
+    applyReward(p, regular);
+    const xp = p.xp;
+    assert.equal(openBankedChest(p, second.id).isNew, true);
+    assert.deepEqual(p.pendingChests, [first]);
+    const opened = openBankedChest(p, first.id);
+    assert.deepEqual([opened.isNew, opened.copies, p.fibs.length, p.xp, p.chestTrail], [false, 2, 3, xp, [0]]);
+  });
+  await test('saved chests: a sealed escape and its eventual return each reserve the visitor once', () => {
+    const p = prof();
+    const escape = bankChest(p, run('mindful', [], p, .1), 'glade');
+    assert.equal(escape.ranAway, true);
+    assert.equal(p.escaped, undefined);
+    const next = run('before', [], p, .1);
+    assert.deepEqual([next.ranAway, next.returning], [false, false]);
+    applyReward(p, next);
+    openBankedChest(p, escape.id);
+    assert.equal(p.escaped, escape.sp);
+    const reunion = bankChest(p, run('mindful', [], p, .1), 'glade');
+    assert.equal(reunion.returning, true);
+    assert.equal(run('before', [], p, .1).returning, false);
+    assert.equal(openBankedChest(p, reunion.id).fibbie.sp, escape.sp);
+    assert.deepEqual([p.escaped, p.fibs.length], [null, 2]);
+  });
+  await test('saved chests: reject malformed backups and rescue valid entries on device', () => {
+    const p = prof();
+    const first = bankChest(p, run('mindful', [], p), 'reef');
+    const next = bankChest(p, run('mindful', [], p), 'reef');
+    p.pendingChests.push(first, { ...next, id: 'bad', sp: 'unknown' }, { ...next, id: 'bad2', bonuses: null });
+    reset({ 'limber.profile': JSON.stringify(p) });
+    assert.throws(() => S.makeBackupCode());
+    const repaired = loadProfile([]);
+    assert.deepEqual(repaired.pendingChests, [first, next]);
+    assert.equal(repaired.xp, p.xp);
+  });
   await test('chests: the trail wraps every four chests independently of daily bonuses', () => {
     const p = prof();
     for (const [cat, prior, tier, daily] of [

@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="friends.css">
+  <link rel="stylesheet" href="calm.css">
 </head>
 <body>
   <div id="app">
@@ -106,6 +107,7 @@
     <section id="view-done" class="view" data-view="done" aria-label="Finished" data-i18n-aria="finished"></section>
   </div>
 
+  <dialog id="bank-player" data-i18n-aria="openChest" aria-label="Open chest"></dialog>
   <dialog id="breathe" aria-labelledby="br-heading"></dialog>
 
   <!-- Exercise preview -->
@@ -149,6 +151,11 @@
         <span class="li-text"><b data-i18n="voiceGuidance">Voice guidance</b><small data-i18n="voiceGuidanceSub">Spoken names, tips and side switches</small></span>
         <input type="checkbox" class="switch" id="set-voice">
       </label>
+      <label class="m3-item ripple calm-row">
+        <span class="m3-lead" id="calm-friend" aria-hidden="true"></span>
+        <span class="li-text"><b data-i18n="calmMode">Calm mode</b><small data-i18n="calmModeSub">Shorter animations and quieter celebrations</small></span>
+        <input type="checkbox" class="switch" id="set-calm" role="switch">
+      </label>
       <button class="m3-item ripple" id="lang-open" aria-haspopup="dialog" aria-controls="lang-sheet">
         <span class="m3-lead" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></span>
         <span class="li-text"><b data-i18n="language">Language</b></span>
@@ -160,21 +167,6 @@
       <span data-i18n="noVoice"></span>
       <button class="btn tonal ripple" id="set-lang-install" hidden><span aria-hidden="true" class="ms">download</span><span data-i18n="installVoice">Install voice</span></button>
     </div>
-
-    <section class="m3-group">
-      <h3 class="m3-section" id="sec-hold" data-i18n="holdLength">Default session length</h3>
-      <div class="m3-item col">
-        <div class="segmented" id="set-scale" role="radiogroup" aria-labelledby="sec-hold">
-          <button data-v="0.8" role="radio" data-i18n="short">Short</button>
-          <button data-v="1" role="radio" data-i18n="standard">Standard</button>
-          <button data-v="1.25" role="radio" data-i18n="long">Long</button>
-          <button data-v="flex" role="radio" data-i18n="flex60">Max</button>
-        </div>
-        <p class="set-note" id="scale-error" role="alert" hidden data-i18n="settingsFailed">Could not save this setting. The previous value is still in use.</p>
-        <p class="set-note" id="set-scale-note"></p>
-      </div>
-    </section>
-    <p class="set-note" id="set-scale-next" role="status" hidden data-i18n="holdNextSession">The new length applies from your next session</p>
 
     <section class="m3-group">
       <h3 class="m3-section" data-i18n="backupSection">Your progress</h3>

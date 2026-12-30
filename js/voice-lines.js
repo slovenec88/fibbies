@@ -4,7 +4,7 @@
 import { STRETCHES, ROUTINES, buildTimeline } from './data.js';
 import { t, setLang, getLang } from './i18n.js';
 import { localizeContent } from './localize.js';
-import { cuesFor, sequences } from './shake-motion.js';
+import { cuesFor, shakeSequence } from './shake-motion.js';
 import { TIERS } from './rewards.js';
 
 export function spokenLines(lang) {
@@ -36,9 +36,9 @@ export function spokenLines(lang) {
   // reward-screen.js: the chest name (English uses the short tier name)
   for (const tier of TIERS) lines.add(t('say.chest', { name: lang === 'en' ? tier.name : tier.label }));
   lines.add(t('shaking').invitation);
-  for (const [index, duration] of sequences[1].entries())
+  for (const index of shakeSequence.keys())
     for (const seated of [false, true])
-      for (const cue of cuesFor(index, duration, t('shaking'), seated)) lines.add(cue.text);
+      for (const cue of cuesFor(index, t('shaking'), seated)) lines.add(cue.text);
   setLang(before);
   localizeContent(before);
   return [...lines];

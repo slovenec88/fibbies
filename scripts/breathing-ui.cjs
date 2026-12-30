@@ -38,6 +38,15 @@ async function run(browser) {
   await click('[data-goal=breath]');
   for (const id of ['slow', 'long', 'box', 'hum', 'focus', 'shake']) {
     await click('[data-breath=' + id + ']:not(.widePick)');
+    // A previous global Long preference must not influence the new session.
+    if (id === 'shake') {
+      assert.equal(await page.locator('#breathe :is(.lengths, .br-length-title)').count(), 0);
+      assert.match(await page.innerText('.br-go'), /6:20$/);
+    } else {
+      const times = id === 'box' ? ['1:04', '2:08', '3:12'] : ['5:00', '10:00', '15:00'];
+      assert.deepEqual(await page.locator('.lengths b').allTextContents(), times);
+      assert.equal(await page.innerText('.lengths [aria-pressed=true] b'), times[0]);
+    }
     for (const [width, height] of [[390,844], [700,390], [1280,800]]) {
       await page.setViewportSize({ width, height });
       const bounds = await page.locator('#breathe').boundingBox();
@@ -55,7 +64,7 @@ async function run(browser) {
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await click('[data-breath=box]');
-  assert.equal(await page.innerText('.lengths [aria-pressed=true] b'), '2:08');
+  assert.equal(await page.innerText('.lengths [aria-pressed=true] b'), '1:04');
   assert.ok(await page.isChecked('.br-switch input'));
   assert.equal(await page.locator('.br-audio, .br-preview, [data-guide], #br-options').count(), 0);
   assert.equal(await page.evaluate(() => tones.length), 0);
@@ -67,7 +76,26 @@ async function run(browser) {
     await page.waitForFunction(() => document.querySelector('#br-guide').textContent.includes('Sound unavailable'));
   } else await page.waitForFunction(() => tones.length === 1);
   await click('.br-go');
-  if (!unavailable) assert.ok(await page.evaluate(() => tones[0].cancelled));
+  if (!unavailable) {
+    assert.ok(await page.evaluate(() => tones[0].cancelled));
+    // A cached cue can be ready before Firefox finishes resuming the device.
+    // Pause during that wait, then resume. Only the second cue should start.
+    await page.evaluate(() => {
+      Object.defineProperty(tones[0].note.context, 'state', { configurable: true, value: 'suspended' });
+    });
+    await click('.br-go');
+    await click('.br-go');
+    await click('.br-go');
+    assert.equal(await page.evaluate(() => tones.length), 1);
+    await page.evaluate(() => {
+      const context = tones[0].note.context;
+      delete context.state;
+      context.dispatchEvent(new Event('statechange'));
+    });
+    await page.waitForFunction(() => tones.length === 2);
+    await click('.br-go');
+    assert.ok(await page.evaluate(() => tones[1].cancelled));
+  }
   await page.uncheck('.br-switch input');
   await click('.br-go');
   await click('.br-dim');
@@ -88,9 +116,26 @@ async function run(browser) {
   });
   const advance = ms => page.evaluate(delta => window.advance(delta), ms);
   const checkTones = async n => assert.equal(await page.evaluate(() => tones.length), unavailable ? 0 : n);
+  const completed = [];
+  async function finishPractice(id) {
+    completed.push(id);
+    assert.ok(await page.isVisible('#breathe[data-state=done] .open-saved'));
+    assert.equal(await page.isVisible('#bank-player'), false);
+    const { history, pending } = await page.evaluate(() => ({
+      history: JSON.parse(localStorage['limber.history']),
+      pending: JSON.parse(localStorage['limber.profile']).pendingChests,
+    }));
+    assert.deepEqual(history.map(entry => entry.id), completed);
+    assert.ok(history.every(entry => entry.cat === 'breath'));
+    assert.deepEqual(pending.map(chest => chest.tier), history.map(entry => entry.chestTier));
+    await click('.br-go');
+    await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
+    assert.equal(await page.innerText('#prize .bank-count'), String(completed.length));
+    await click('[data-goal=breath]');
+  }
   for (const id of ['slow', 'long', 'box', 'focus']) {
     await click('[data-breath=' + id + ']');
-    const durations = id === 'box' ? ['0:32', '1:04', '2:08', '3:12'] : ['2:00', '5:00', '10:00', '15:00'];
+    const durations = id === 'box' ? ['1:04', '2:08', '3:12'] : ['5:00', '10:00', '15:00'];
     assert.ok(await page.isChecked('.br-switch input'));
     for (const [i, time] of durations.entries()) {
       await click('[data-length="' + i + '"]');
@@ -106,7 +151,7 @@ async function run(browser) {
     if (id === 'box') {
       for (let i = 0; i < 3; i++) await advance(4000);
       await checkTones(1);
-      await advance(20000);
+      await advance(52000);
       await checkTones(1);
     } else if (id === 'focus') {
       await advance(59999);
@@ -115,26 +160,25 @@ async function run(browser) {
       await click('.br-go');
       await click('.br-go');
       await checkTones(1);
-      await advance(60000);
+      await advance(240000);
       await checkTones(3);
     } else {
       const first = id === 'slow' ? 3000 : 4000;
       await advance(first);
       await shot(id + '-exhale');
-      await advance(120000 - first);
+      await advance(300000 - first);
       await checkTones(1);
     }
     assert.equal(await page.getAttribute('#breathe', 'data-state'), 'done');
     await shot(id + '-done');
-    await click('.br-go');
-    await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
+    await finishPractice(id);
   }
   for (const id of ['slow', 'long', 'box']) {
     await click('[data-breath=' + id + ']');
     assert.equal(await page.locator('#breathe select').count(), 0);
     assert.equal(await page.isVisible('#br-options'), false);
     await click('[data-pace=slower]');
-    await click('[data-length="1"]');
+    await click('[data-length="0"]');
     assert.equal(await page.innerText('.lengths [aria-pressed=true] b'), id === 'box' ? '1:36' : '5:00');
     await shot(id + '-slower');
     await click('.br-go');
@@ -178,14 +222,13 @@ async function run(browser) {
   await page.evaluate(() => { tones.length = 0; });
   await click('.br-go');
   await advance(4000);
-  await advance(124000);
+  await advance(60000);
   await checkTones(0);
   assert.deepEqual(await page.evaluate(() => {
     const { voice, scale, breathGuidance } = JSON.parse(localStorage['limber.settings']);
-    return [voice, scale, breathGuidance, localStorage.getItem('limber.history')];
-  }), [false, 1.25, 'silent', null]);
-  await click('.br-go');
-  await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
+    return [voice, scale, breathGuidance];
+  }), [false, undefined, 'silent']);
+  await finishPractice('box');
   await click('[data-breath=slow]');
   await page.check('.br-switch input');
   await page.evaluate(() => {

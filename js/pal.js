@@ -2,6 +2,7 @@
 import { getLang, t } from './i18n.js';
 import { fmtBig } from './rewards.js';
 import { esc } from './critter.js';
+import { calmMode } from './calm-motion.js';
 
 const INK = '#2b2233';
 
@@ -44,14 +45,39 @@ export function setupPal() {
   art.innerHTML = `<svg class="nav-pal" viewBox="0 14 120 102">
     <g fill="#3fa65a"><ellipse cx="43" cy="104" rx="11" ry="6"/><ellipse cx="77" cy="104" rx="11" ry="6"/></g>
     ${palBody(72)}</svg>`;
+  const idle = new Set();
+  function later(fn, ms) {
+    const timer = setTimeout(() => {
+      idle.delete(timer);
+      fn();
+    }, ms);
+    idle.add(timer);
+  }
   const every = (min, max, fn) => {
-    const go = () => setTimeout(() => { const svg = current(); if (svg && !document.hidden) fn(svg); go(); }, min + Math.random() * (max - min));
-    go();
+    later(() => {
+      const svg = current();
+      if (svg && !document.hidden && !svg.closest('.quiet-return')) fn(svg);
+      every(min, max, fn);
+    }, min + Math.random() * (max - min));
   };
-  every(2500, 6000, (svg) => { moment(svg, 'pal-blink', 180); if (Math.random() < 0.2) setTimeout(() => moment(svg, 'pal-blink', 180), 260); });
-  every(9000, 16000, (svg) => moment(svg, 'pal-smile', 1800));
-  every(11000, 18000, (svg) => moment(svg, 'pal-stretch', 2200));
-  every(40000, 75000, () => { if (kindsToday !== null && !document.querySelector('dialog[open]')) say(false); });
+  function schedule() {
+    for (const timer of idle) clearTimeout(timer);
+    idle.clear();
+    if (calmMode()) {
+      hidePalNote();
+      current()?.classList.remove('pal-blink', 'pal-smile', 'pal-stretch');
+      return;
+    }
+    every(2500, 6000, (svg) => {
+      moment(svg, 'pal-blink', 180);
+      if (Math.random() < 0.2) later(() => moment(svg, 'pal-blink', 180), 260);
+    });
+    every(9000, 16000, (svg) => moment(svg, 'pal-smile', 1800));
+    every(11000, 18000, (svg) => moment(svg, 'pal-stretch', 2200));
+    every(40000, 75000, () => { if (kindsToday !== null && !document.querySelector('dialog[open]')) say(false); });
+  }
+  schedule();
+  document.addEventListener('calm-change', schedule);
 }
 
 /** Remembers what its notes need, so it can speak up on its own too. Call on every draw. */
@@ -67,6 +93,9 @@ export function palContext(kinds, lp) {
 let lastQuote;
 let hideT = 0;
 function say(tapped, greeting = false) {
+  // Calm keeps the mascot's tab response without logging or timing a note
+  // the user never sees.
+  if (calmMode()) return;
   const tab = onStart();
   if (!tab) return;
   welcomed = true;
@@ -111,7 +140,7 @@ export function hidePalNote() {
 // When the app opens it greets you now and then (about 3 times in 10), not every time.
 const GREET_CHANCE = 0.3;
 export function palWelcome() {
-  if (welcomed || document.hidden || document.querySelector('dialog[open]')) return;
+  if (welcomed || calmMode() || document.hidden || document.querySelector('dialog[open]')) return;
   welcomed = true; // decided once per launch, whether it speaks or not
   if (Math.random() >= GREET_CHANCE) return;
   say(false, true);

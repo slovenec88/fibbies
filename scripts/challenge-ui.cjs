@@ -60,13 +60,23 @@ async function run(browser) {
   const times = page.locator('#mine .rc-dur');
   await times.first().waitFor();
   const standard = await times.allInnerTexts();
-  for (const scale of ['1.25', '1']) {
-    await click('#btn-settings');
-    await click('#set-scale [data-v="' + scale + '"]');
-    await click('[data-panel=today]');
-    if (scale === '1') assert.deepEqual(await times.allInnerTexts(), standard);
-    else assert.notDeepEqual(await times.allInnerTexts(), standard);
-  }
+  // Legacy defaults and a one-off Long pick leave the favorite badges unchanged.
+  await page.evaluate(() => localStorage.setItem('limber.settings', '{"scale":"1.25"}'));
+  await page.reload();
+  await times.first().waitFor();
+  assert.deepEqual(await times.allInnerTexts(), standard);
+  const favorite = '#mine [data-open="top5-before"]';
+  await click(favorite);
+  assert.equal(await page.innerText('#dt-time'), '5:10');
+  await click('.lengths [data-v="1.25"]');
+  assert.equal(await page.innerText('#dt-time'), '6:19');
+  await click('#dt-back');
+  await times.first().waitFor();
+  assert.deepEqual(await times.allInnerTexts(), standard);
+  await click(favorite);
+  await page.waitForSelector('.lengths [data-v="1"][aria-pressed=true]');
+  assert.equal(await page.innerText('#dt-time'), '5:10');
+  await click('#dt-back');
   await page.evaluate(() => localStorage.removeItem('limber.favorites'));
   const order = [2, 0, 3, 1];
   for (let n = 1; n <= 4; n++) {
@@ -215,7 +225,7 @@ async function run(browser) {
   await page.emulateMedia({ colorScheme: 'dark' });
   for (const lang of ['sl', 'de', 'es', 'fr', 'it', 'pt', 'en']) {
     await page.evaluate(
-      (lang) => localStorage.setItem('limber.settings', JSON.stringify({ lang, voice: false, scale: 1.25 })),
+      (lang) => localStorage.setItem('limber.settings', JSON.stringify({ lang, voice: false })),
       lang,
     );
     await page.reload();
@@ -229,7 +239,7 @@ async function run(browser) {
   }
   assert.equal(await page.locator('[data-min]').count(), 0);
   assert.equal(await cards.count(), 6);
-  assert.equal((await stored('limber.settings')).scale, 1.25);
+  assert.equal((await stored('limber.settings')).scale, undefined);
   // Leave the completed dashboard visible across 2 AM. The first tap must use the new day.
   const previousPlace = await page.getAttribute('.meadow', 'data-place');
   await page.clock.setFixedTime(new Date(beforeReset + 120000));
@@ -296,7 +306,7 @@ async function run(browser) {
   assert.match(await page.innerText('.trail-note'), /is waiting for you/);
   assert.deepEqual(errors, []);
   console.log(
-    'Passed: chest order, repeated and partial workouts, motion, categories, favorites, stats, seven locales, default duration and player',
+    'Passed: chest order, repeated and partial workouts, motion, categories, favorites, stats, seven locales, one-off duration and player',
   );
 }
 (async () => {

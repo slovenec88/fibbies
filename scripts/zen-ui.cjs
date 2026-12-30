@@ -46,7 +46,10 @@ async function interruptions(page) {
   });
   assert.notEqual(result.hold, result.resumed);
   assert.equal(result.elapsed, '0:13');
-  assert.equal(result.total, '1:08');
+  // Resuming on a fresh inhale can repeat a partial cycle. The finish clock
+  // and history both cap practice credit at the selected duration.
+  assert.equal(result.total, '1:04');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage['limber.history']).at(-1).secs), 64);
   await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
 }
 
@@ -151,6 +154,30 @@ async function run(browser) {
     await page.goto('http://localhost/');
     const habitat = await page.getAttribute('.meadow', 'data-place');
     await landscape(page, '.meadow', habitat, false);
+    if (habitat === 'jungle' || habitat === 'glade') {
+      const water = page.locator('.meadow .life :is(.rings, .splash)');
+      assert.ok(await water.count() > 0);
+      const toggle = () => page.locator('#set-calm').evaluate(input => input.click());
+      await toggle();
+      assert.ok(await water.evaluateAll(nodes => nodes.every(node => getComputedStyle(node).opacity === '0')));
+      await toggle();
+      if (await page.evaluate(() => matchMedia('(prefers-reduced-motion: no-preference)').matches)) {
+        // Sample the ripples at their peaks and after the last fade in Normal.
+        assert.ok(await water.evaluateAll(nodes => nodes.every(node => {
+          const [a] = node.getAnimations();
+          if (!a) return false;
+          const peak = a.effect.getKeyframes().find(frame => Number(frame.opacity) > .7);
+          if (!peak) return false;
+          a.pause();
+          // A negative delay can skip the first peak. Sample the final cycle.
+          const { endTime, duration } = a.effect.getComputedTiming();
+          a.currentTime = endTime - duration * (1 - peak.computedOffset);
+          const visible = Number(getComputedStyle(node).opacity) > .7;
+          a.finish();
+          return visible && getComputedStyle(node).opacity === '0';
+        })));
+      }
+    }
     await click('#prize');
     assert.equal(await page.getAttribute('.trail-note', 'data-place'), habitat);
     await click('#sheet-home .sheet-done');
@@ -160,7 +187,6 @@ async function run(browser) {
     assert.equal(await page.innerText('[data-goal=breath] b'), titles[locale]);
     await click('[data-goal=breath]');
     assert.ok(await page.locator('[data-breath=slow]').first().evaluate(b => b.scrollWidth <= b.clientWidth + 1));
-    const before = await progress();
     if (locale === 'sl') {
       await click('[data-panel=today]');
       await goalLaunches(page);
@@ -178,6 +204,11 @@ async function run(browser) {
         return !dialog.open && !dialog.onclose;
       });
     }
+    // The interruption check completes a qualifying box session before the short exits.
+    const before = await progress();
+    const practices = locale === 'sl' ? 1 : 0;
+    assert.equal((JSON.parse(before[0]) ?? []).length, practices);
+    assert.equal(JSON.parse(before[1])?.pendingChests?.length ?? 0, practices);
     assert.equal(await page.locator('#hits [data-breath]:not(.widePick)').count(), 6);
     const dark = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
     const blue = dark ? 'oklch(0.37 0.085 262)' : 'oklch(0.9 0.07 262)';
@@ -320,7 +351,7 @@ async function run(browser) {
       await page.waitForSelector('#breathe[open][data-end]');
       assert.equal(await page.getAttribute('.br-card', 'data-zen'), habitat);
       const saved = await progress();
-      assert.equal(JSON.parse(saved[0]).length, 1);
+      assert.equal(JSON.parse(saved[0]).length, practices + 1);
       if (locale === 'sl') {
         assert.equal(await page.innerText('.br-go'), 'Nadaljuj');
         assert.equal(await page.innerText('#br-count'), '0:24');
@@ -359,8 +390,8 @@ async function run(browser) {
         await landscape(page, '#pl-stage', replayHabitat, true);
         assert.equal(await page.getAttribute('.br-card', 'data-zen'), replayHabitat);
         const replayed = await progress();
-        assert.equal(JSON.parse(replayed[0]).length, 2);
-        assert.equal(JSON.parse(replayed[1]).chests, 2);
+        assert.equal(JSON.parse(replayed[0]).length, practices + 2);
+        assert.equal(JSON.parse(replayed[1]).chests, practices + 2);
         await click('.br-skip');
         await click('.br-skip');
         await page.waitForSelector('#view-done.active');
@@ -384,8 +415,8 @@ async function run(browser) {
         await page.waitForSelector('#view-detail.active');
         await page.waitForTimeout(900);
         assert.equal(await page.locator('#snackbar.show, #view-done.active').count(), 0);
-        assert.equal(JSON.parse((await progress())[0]).length, 3);
-        assert.equal(JSON.parse((await progress())[1]).chests, 3);
+        assert.equal(JSON.parse((await progress())[0]).length, practices + 3);
+        assert.equal(JSON.parse((await progress())[1]).chests, practices + 3);
       }
     }
     assert.deepEqual(errors, []);

@@ -1,3 +1,4 @@
+import { settle, clearScene, onPracticeClose } from './settle.js';
 import { lengths, practice, defaultPace, ending, currentBreath } from './breath-patterns.js';
 import { t } from './i18n.js';
 import { petalGuide, warmMinuteBell, unlockAudio, voiceGuide, ringMinuteBell, stopBreathNotes } from './audio.js';
@@ -82,7 +83,7 @@ function cardMeta(id, phases) {
 }
 
 export function breathingInfo(id, settings) {
-  const { phases, duration, title } = practice(id, settings.scale, settings.breathPace?.[id]);
+  const { phases, duration, title } = practice(id, lengths[0].scale, settings.breathPace?.[id]);
   return { id, title: t(title), duration, meta: cardMeta(id, phases) };
 }
 
@@ -91,9 +92,9 @@ export function breathingThumb(id) {
   return art + critterSVG(fibbie('zenny', 1));
 }
 
-export function startBreathing(id, zone, settings, save, updateCard) {
+export function startBreathing(id, currentHabitat, settings, save, updateCard) {
   if (guidance(settings, id === 'focus', id === 'hum') !== 'silent') unlockAudio();
-  openBreathing({ id, zone, settings, save, updateCard });
+  openBreathing({ id, currentHabitat, settings, save, updateCard });
 }
 
 export function breathCues(settings, exercise = ending) {
@@ -107,7 +108,7 @@ export function breathCues(settings, exercise = ending) {
 }
 
 // Workout callers save before opening and decide where to go after dismissal.
-export function openBreathing({ id, zone, settings: shared, save: persist, onClose, reward, cues, workoutTitle, updateCard }) {
+export function openBreathing({ id, zone, currentHabitat = () => zone, settings: shared, save: persist, onClose, reward, cues, workoutTitle, updateCard }) {
   if (dialog.open || dialog.onclose) return;
   // Another tab can change defaults. Keep the open player's timing and audio together.
   const settings = { ...shared };
@@ -117,11 +118,11 @@ export function openBreathing({ id, zone, settings: shared, save: persist, onClo
     return true;
   }
   const closing = !!onClose, focus = id === 'focus', box = id === 'box', hum = id === 'hum';
-  let exercise = closing ? ending : practice(id, settings.scale, settings.breathPace?.[id]);
-  const { title } = exercise;
   const adjustable = !closing && !focus;
-  let scale = settings.scale, paceChanged = false;
+  let scale = lengths[0].scale, paceChanged = false;
   const patternAt = value => practice(id, value, settings.breathPace?.[id]);
+  let exercise = closing ? ending : patternAt(scale);
+  const { title } = exercise;
   let playCue, lastCue, frame, mode, startedAt, elapsed = 0, repeated = 0;
   let soundFailed = false, showReward = false;
   dialog.dataset.hue = '';
@@ -144,7 +145,7 @@ export function openBreathing({ id, zone, settings: shared, save: persist, onClo
 <button class="br-go"></button><button class="br-skip"></button></div>`;
   const find = s => dialog.querySelector(s);
   const description = t(hum ? 'humGuide' : focus ? 'ownRhythm' : box ? 'boxGuide' : 'breathGuide');
-  const header = practiceHeader(dialog, zone, t(title), description);
+  const header = practiceHeader(dialog, currentHabitat, t(title), description);
   const count = header.count, phase = find('#br-phase'), action = find('#br-action'),
     guide = find('#br-guide'), bud = find('#br-flower'), halo = find('.br-halo'), track = find('.br-track'),
     steps = find('.br-steps'), primary = find('.br-go'), secondary = find('.br-skip'),
@@ -203,7 +204,8 @@ export function openBreathing({ id, zone, settings: shared, save: persist, onClo
     e.currentTarget.setAttribute('aria-pressed', dim);
     e.currentTarget.lastChild.textContent = t(dim ? 'brBright' : 'brDim');
   };
-  function rest() {
+  function rest(now = performance.now()) {
+    if (mode === 'play') elapsed = Math.min(exercise.duration * 1000, Math.max(elapsed, now - startedAt));
     cancelAnimationFrame(frame);
     stopAudio();
     wakeLock.off();
@@ -230,6 +232,7 @@ export function openBreathing({ id, zone, settings: shared, save: persist, onClo
   };
   function setup() {
     rest();
+    clearScene(dialog);
     state('setup');
     elapsed = repeated = 0;
     lastCue = undefined;
@@ -278,18 +281,26 @@ export function openBreathing({ id, zone, settings: shared, save: persist, onClo
     hint();
     primary.textContent = t('resume');
   }
+  function activeSeconds() {
+    return Math.min(exercise.duration, (repeated + elapsed) / 1000);
+  }
+  function record() {
+    if (!closing) settle(dialog, { id, habitat: header.habitat, total: exercise.duration, skips: 0,
+      active: activeSeconds() });
+  }
   function complete(natural = false) {
     rest();
     state('done');
     primary.focus({ preventScroll: true });
     if (natural && sound() === 'pings') ringMinuteBell(true);
-    count.textContent = closing ? '' : clock(Math.floor((repeated + Math.min(elapsed, exercise.duration * 1000)) / 1000));
+    count.textContent = closing ? '' : clock(Math.round(activeSeconds()));
     phase.textContent = '';
     action.textContent = t('brRest');
     guide.textContent = t('naturalBreath');
     primary.textContent = t('done');
     secondary.hidden = closing && !reward;
     secondary.textContent = t(closing ? 'brReward' : 'again');
+    record();
   }
   function tick(now) {
     if (!dialog.open || mode !== 'play') return;
@@ -344,16 +355,20 @@ export function openBreathing({ id, zone, settings: shared, save: persist, onClo
     }
   }
   document.addEventListener('visibilitychange', visibility);
-  dialog.onclose = () => {
-    rest();
+  onPracticeClose(dialog, now => {
+    rest(now);
+    if (mode === 'play' || mode === 'pause') record();
     document.removeEventListener('visibilitychange', visibility);
-    dialog.onclose = null;
+    clearScene(dialog);
     dialog.replaceChildren();
     if (paceChanged) updateCard();
     onClose?.(showReward);
-  };
+  });
   primary.onclick = () => {
-    if (mode === 'done') dialog.close();
+    if (mode === 'done') {
+      dialog.close();
+      if (dialog.dataset.gift && !dialog.hasAttribute('data-end')) document.dispatchEvent(new Event('quiet-home'));
+    }
     else if (mode === 'play') pause();
     else {
       if (sound() !== 'silent') unlockAudio();

@@ -37,7 +37,7 @@ const assert = require('node:assert/strict');
       const selected = hum ? 'slower' : 'steady';
       assert.equal(await page.getAttribute('[data-pace=' + selected + ']', 'aria-pressed'), 'true');
       if (hum) {
-        assert.deepEqual(await page.locator('.lengths b').allTextContents(), ['2:00', '5:00', '10:00', '15:00']);
+        assert.deepEqual(await page.locator('.lengths b').allTextContents(), ['5:00', '10:00', '15:00']);
         await shot('humming');
       }
       assert.ok(await page.isChecked('.br-switch input'));
@@ -100,6 +100,6 @@ const assert = require('node:assert/strict');
       assert.equal(await page.getAttribute('#breathe', 'data-state'), 'play');
     }
     assert.deepEqual(errors, []);
-    console.log('Passed both tracks per exercise, independent guidance and four humming lengths');
+    console.log('Passed both tracks per exercise, independent guidance and three humming lengths');
   } finally { await browser.close(); }
 })();

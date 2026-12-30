@@ -3,11 +3,14 @@ import { createFx } from './fx-canvas.js';
 import { critterSVG, esc } from './critter.js';
 import { fx, haptics, voiceGuide } from './audio.js';
 import { t } from './i18n.js';
+import { calmBurst } from './calm-burst.js';
+import { calmMode } from './calm-motion.js';
 
 // Glow colour per stage reached: 2 = coral, 3 = violet, 4 = gold.
 const HUE = { 2: 12, 3: 285, 4: 75 };
 
 export function playMerge(dlg, from, to, commit) {
+  const calm = calmMode();
   const timers = new Set();
   let alive = true;
   const later = (ms, fn) => {
@@ -73,19 +76,21 @@ export function playMerge(dlg, from, to, commit) {
   }
 
   return new Promise((resolve) => {
+    let cancelBurst;
     let canClose = false,
       merged = false;
-    const v = createFx(root, { colors: [...colors, 'warm'] });
+    const v = calm ? null : createFx(root, { colors: [...colors, 'warm'] });
     const finish = () => {
       if (!alive) return;
       alive = false;
+      cancelBurst?.();
       for (const id of timers) clearTimeout(id);
       dlg.removeEventListener('click', onTap);
       dlg.removeEventListener('cancel', onCancel);
       if (dlg.open) dlg.close();
       dlg.innerHTML = '';
       unbind();
-      v.stop();
+      v?.stop();
       resolve(merged);
     };
     const onTap = () => {
@@ -166,7 +171,8 @@ export function playMerge(dlg, from, to, commit) {
         const d = 0.131 + 0.208 * q;
         twins.forEach((el, i) => {
           const side = i ? 1 : -1;
-          el.style.transform = `translateX(${side * d * trigger.clientWidth}px) rotate(${side * 17 * q}deg) scaleX(${-side})`;
+          const tilt = calm ? 0 : side * 17 * q;
+          el.style.transform = `translateX(${side * d * trigger.clientWidth}px) rotate(${tilt}deg) scaleX(${-side})`;
         });
         root
           .querySelectorAll('.e-band path')
@@ -177,6 +183,18 @@ export function playMerge(dlg, from, to, commit) {
         if (!merged) return finish();
         trigger.disabled = true;
         root.classList.add('snap');
+        if (calm) {
+          // Show the saved result immediately. Let Done accept the next tap
+          // so the release that committed the pair cannot dismiss it.
+          root.querySelector('.mx-orbit').hidden = true;
+          root.classList.add('born', 'can-close');
+          for (const star of root.querySelectorAll('.mx-stars i.on')) star.classList.add('lit');
+          const next = root.querySelector('.e-next');
+          next.onclick = finish;
+          next.focus({ preventScroll: true });
+          cancelBurst = calmBurst(root.querySelector('.mx-born .critter'), colors, to.stage - 1);
+          return;
+        }
         fx.pop();
         const ms = quiet() ? 0 : 230 + (to.stage - 2) * 35;
         if (ms) {
@@ -199,6 +217,7 @@ export function playMerge(dlg, from, to, commit) {
           reveal();
         });
       },
+      { silent: !!calm },
     );
   });
 }

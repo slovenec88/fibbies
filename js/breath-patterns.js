@@ -33,7 +33,6 @@ export function currentBreath(exercise, seconds) {
 
 // Length changes the number of whole breaths, never the pace.
 export const lengths = [
-  { scale: 0.8, label: 'short', minutes: 2, boxes: 2 },
   { scale: 1, label: 'standard', minutes: 5, boxes: 4 },
   { scale: 1.25, label: 'long', minutes: 10, boxes: 8 },
   { scale: 'flex', label: 'flex60', minutes: 15, boxes: 12 },
@@ -46,7 +45,7 @@ export function defaultPace(id) {
 }
 
 export function practice(id, scale, pace = defaultPace(id)) {
-  const { minutes, boxes } = lengths.find(l => l.scale === scale) ?? lengths[1];
+  const { minutes, boxes } = lengths.find(l => l.scale === scale) ?? lengths[0];
   if (id === 'focus') return { title: 'ownPace', phases: [], duration: minutes * 60 };
   const values = pace === 'slower' ? slower[id] : exercises[id].phases.map(p => p.seconds);
   const cycle = values.reduce((sum, n) => sum + n, 0);

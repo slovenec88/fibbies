@@ -57,20 +57,19 @@ async function run(browser) {
     const rect = el.getBoundingClientRect();
     return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === el;
   }));
-  assert.equal(await page.locator('#home-scroll #set-scale, #home-scroll [data-i18n=holdLength]').count(), 0);
-  assert.ok(await page.isVisible('#sheet-settings #set-scale'));
-  assert.equal(await page.getAttribute('#set-scale [aria-checked=true]', 'data-v'), '1');
+  assert.equal(await page.locator('#set-scale, [data-i18n=holdLength], #set-scale-next').count(), 0);
   assert.equal(await page.isChecked('#set-voice'), true);
   await click('#lang-open');
   await click('#set-lang [lang=en]');
   assert.equal(await page.getAttribute('html', 'lang'), 'sl');
-  await click('#set-scale [data-v="0.8"]');
-  await page.waitForSelector('#scale-error:visible');
-  assert.equal(await page.getAttribute('#set-scale [aria-checked=true]', 'data-v'), '1');
+  await click('#set-calm');
+  assert.equal(await page.isChecked('#set-calm'), false);
+  assert.equal(await page.locator('html.calm').count(), 0);
   await page.evaluate(() => window.recover());
-  await click('#set-scale [data-v="0.8"]');
-  assert.equal(await page.isVisible('#scale-error'), false);
-  assert.equal((await stored('limber.settings')).scale, 0.8);
+  await click('#set-calm');
+  assert.equal(await page.isVisible('#set-error'), false);
+  assert.equal((await stored('limber.settings')).calm, true);
+  assert.equal((await stored('limber.settings')).scale, undefined);
 
   const broken = 'FIBBIES1:' + btoa(JSON.stringify({ v: 1, data: { 'limber.profile': '{"xp":5,"fibs":[null]}' } }));
   await click('#set-backup-restore');
@@ -83,16 +82,18 @@ async function run(browser) {
   const other = await context.newPage();
   await other.goto(origin);
   await other.click('#btn-settings');
-  await other.click('#set-scale [data-v=flex]');
+  assert.equal(await other.isChecked('#set-calm'), true);
+  await other.click('#set-calm');
   await other.click('#set-voice');
   await other.click('#lang-open');
   await other.click('#set-lang [lang=en]');
   await page.waitForSelector('#lang-current[lang=en]');
   assert.equal(await page.isChecked('#set-voice'), false);
-  assert.equal(await page.getAttribute('#set-scale [aria-checked=true]', 'data-v'), 'flex');
-  assert.match(await page.innerText('#set-scale-note'), /longest/i);
-  await click('#set-scale [data-v="1"]');
-  await other.waitForSelector('#set-scale [data-v="1"][aria-checked=true]');
+  assert.equal(await page.isChecked('#set-calm'), false);
+  await click('#set-calm');
+  await other.waitForSelector('html.calm #set-calm:checked');
+  await click('#set-calm');
+  await other.waitForSelector('html:not(.calm) #set-calm:not(:checked)');
   await click('[data-panel=today]');
   await click('#flex-card');
   // Exactly one question at a time. Zero is a valid answer, and both sides are required.
@@ -159,26 +160,22 @@ async function run(browser) {
 
   await page.evaluate(() => { location.hash = '#/r/top5-before'; });
   const duration = '.lengths [aria-pressed=true]';
+  await page.waitForSelector('#dt-start');
+  assert.deepEqual(await page.locator('.lengths button b').allTextContents(), ['5:10','6:19','7:26']);
   assert.match(await page.innerText(duration), /5:10/);
-  await other.click('#set-scale [data-v="0.8"]');
-  await page.waitForSelector(duration + ':has-text("4:16")');
-  assert.match(await page.innerText('#dt-start'), /4:16/);
-  await other.click('#set-scale [data-v="1"]');
-  await page.waitForSelector(duration + ':has-text("5:10")');
-  await click('.lengths [data-v=flex]');
-  assert.equal(await page.getAttribute(duration, 'data-v'), 'flex');
-  await click('.lengths [data-v="0.8"]');
-  assert.match(await page.innerText('#dt-time'), /4:16/);
-  assert.match(await page.locator('.mr-time').first().innerText(), /24/);
-  assert.equal((await stored('limber.settings')).scale, 1);
+  assert.equal(await page.innerText('#dt-time'), '5:10');
+  await click('.lengths [data-v="1.25"]');
+  assert.equal(await page.innerText('#dt-time'), '6:19');
+  assert.match(await page.locator('.mr-time').first().innerText(), /38/);
+  assert.equal((await stored('limber.settings')).scale, undefined);
   await other.click('#set-voice');
   await click('#dt-settings');
   await click('#set-close');
-  await page.waitForSelector('.lengths [data-v="0.8"][aria-pressed=true]');
+  await page.waitForSelector('.lengths [data-v="1.25"][aria-pressed=true]');
   await page.press('#dt-start', 'Enter');
   await click('#pl-play');
   await click('#pl-next');
-  assert.match(await page.innerText('#pl-badge'), /4:08/); // 4:16 minus the skipped preparation
+  assert.match(await page.innerText('#pl-badge'), /6:11/); // 6:19 minus the skipped preparation
   assert.match(await page.innerText('#pl-side'), /left leg/i);
   const pose = () => page.locator('#pl-fig path').first().getAttribute('d');
   const frozen = await pose();
@@ -186,7 +183,7 @@ async function run(browser) {
   await page.waitForFunction(d => document.querySelector('#pl-fig path').getAttribute('d') !== d, frozen);
   await page.waitForSelector('#pl-preview:enabled', { timeout: 10000 });
   assert.equal(await pose(), frozen);
-  assert.equal(await page.innerText('#pl-time'), '0:24');
+  assert.equal(await page.innerText('#pl-time'), '0:38');
   assert.equal(await page.isVisible('#pl-paused'), true);
   await page.setViewportSize({ width: 568, height: 320 });
   await page.waitForFunction(() => {
@@ -197,17 +194,19 @@ async function run(browser) {
   await click('#pl-preview');
   await click('#pl-next');
   assert.equal(await page.isEnabled('#pl-preview'), true);
-  assert.match(await page.innerText('#pl-badge'), /3:40/);
+  assert.match(await page.innerText('#pl-badge'), /5:29/);
   assert.match(await page.innerText('#pl-side'), /right leg/i);
   await click('#pl-prev');
   await click('#pl-sound');
-  await other.click('#set-scale [data-v="1.25"]');
-  await page.waitForSelector('#sheet-settings #set-scale-next');
-  assert.match(await page.innerText('#set-scale-next'), /next session/i);
-  await other.click('#set-scale [data-v="1"]');
-  await page.waitForSelector('#set-scale-next', { state: 'hidden' });
+  // A setting changed in another tab must not reset a paused Long workout.
+  await other.click('#set-calm');
+  await page.waitForSelector('html.calm #set-calm:checked');
+  await other.click('#set-calm');
+  await page.waitForSelector('html:not(.calm) #set-calm:not(:checked)');
   await other.close();
   await click('#set-close');
+  assert.equal(await page.innerText('#pl-time'), '0:38');
+  assert.equal(await page.isVisible('#player.paused'), true);
   const finished = await page.evaluate(() => new Date(2026, 11, 26, 1, 59).getTime());
   await page.clock.setFixedTime(new Date(finished));
   await fail('limber.profile');
@@ -227,11 +226,17 @@ async function run(browser) {
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('limber.profile'))?.chests === 1);
   const history = await stored('limber.history');
   assert.equal(history.length, 1);
-  assert.equal(history[0].secs, 256);
+  assert.equal(history[0].secs, 379);
   assert.equal(history[0].day, '2026-12-25');
   assert.equal(history[0].at, finished);
   await page.waitForURL('**/#/done/top5-before');
   await page.waitForSelector('#view-done:visible');
+  await click('#rw-skip');
+  await click('#rw-again');
+  await page.waitForSelector('#player:not([inert]) #pl-play');
+  await click('#pl-play');
+  await click('#pl-next');
+  assert.match(await page.innerText('#pl-badge'), /6:11/, 'Again repeats the chosen duration');
 
   await page.evaluate(() => {
     const p = JSON.parse(localStorage.getItem('limber.profile'));
@@ -254,8 +259,81 @@ async function run(browser) {
     return !!readBackupCode(makeBackupCode());
   }));
   assert.equal((await stored('limber.profile')).fibs.length, 1);
+
+  // A retry across 02:00 belongs to the practice that just ended. Again
+  // keeps the duration while picking up the new day's habitat.
+  await page.clock.setFixedTime(new Date(finished));
+  await page.goto(origin + '/?practice');
+  await click('[data-goal=breath]');
+  await page.locator('#hits [data-breath=box]').first().click();
+  await click('[data-length="1"]');
+  const habitat = await page.getAttribute('.br-card', 'data-zen');
+  const endPractice = action => page.evaluate(async action => {
+    let tick;
+    const raf = window.requestAnimationFrame;
+    const now = performance.now;
+    window.requestAnimationFrame = fn => fn.name === 'tick' ? (tick = fn, 0) : raf(fn);
+    let ms = 0;
+    performance.now = () => ms;
+    try {
+      document.querySelector('.br-go').click();
+      // The tap crosses halfway between frames. Eligibility uses the tap time.
+      tick(ms = 63993);
+      ms = 64007;
+      document.querySelector(action).click();
+      await Promise.resolve();
+    } finally {
+      window.requestAnimationFrame = raf;
+      performance.now = now;
+    }
+  }, action);
+  await fail('limber.profile');
+  await endPractice('.br-skip');
+  await page.waitForSelector('#dlg-save[open]');
+  await page.clock.setFixedTime(new Date(finished + 120000));
+  await retry();
+  await page.waitForSelector('.open-saved');
+  assert.equal(await page.innerText('#br-count'), '1:04');
+  const recorded = (await stored('limber.history')).at(-1);
+  assert.deepEqual([recorded.at, recorded.secs, recorded.day], [finished, 64, '2026-12-25']);
+  assert.equal((await stored('limber.profile')).pendingChests[0].habitat, habitat);
+  await click('.br-skip');
+  const replay = await page.getAttribute('.br-card', 'data-zen');
+  assert.notEqual(replay, habitat);
+  assert.equal(await page.innerText('#breathe .lengths [aria-pressed=true] b'), '2:08');
+  await fail('limber.profile');
+  await endPractice('.br-x');
+  await retry();
+  await page.waitForFunction(() => JSON.parse(localStorage['limber.profile']).pendingChests.length === 2);
+  assert.deepEqual((await stored('limber.profile')).pendingChests.map(c => c.habitat), [habitat, replay]);
+  assert.ok(await page.isHidden('#breathe'));
+
+  // A second tap before the queued close event must not leave an empty modal.
+  await click('[data-act=back]');
+  await click('#prize');
+  await page.locator('[data-saved="0"]').evaluate(button => {
+    button.click();
+    document.querySelector('#bank-player #rw-later').click();
+    button.click();
+  });
+  await page.waitForSelector('#bank-player .reward', { state: 'detached' });
+  assert.ok(await page.isHidden('#bank-player'));
+  assert.equal((await stored('limber.profile')).pendingChests.length, 2);
+  await click('[data-saved="0"]');
+  await click('#bank-player #rw-skip');
+  await page.waitForSelector('#bank-player #rw-home');
+  await page.evaluate(async () => {
+    const { voiceGuide, haptics } = await import('/js/audio.js');
+    window.stops = [];
+    voiceGuide.stop = () => window.stops.push('voice');
+    haptics.stop = () => window.stops.push('haptics');
+  });
+  await click('#bank-player #rw-home');
+  await page.waitForSelector('#bank-player .reward', { state: 'detached' });
+  assert.deepEqual(await page.evaluate(() => window.stops), ['voice', 'haptics']);
+  assert.equal((await stored('limber.profile')).pendingChests.length, 1);
   assert.deepEqual(errors, []);
-  console.log('Passed: empty and damaged exports, settings failures, two-tab and temporary durations, paused preview, remaining time and side swaps, guided flexibility, session notice, retry across 02:00 and Back, merge retry');
+  console.log('Passed: empty and damaged exports, settings failures and two-tab sync, workout length and replay, paused preview, remaining time and side swaps, guided flexibility, retry across 02:00 and Back, merge retry');
 }
 
 (async () => {

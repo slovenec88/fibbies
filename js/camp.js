@@ -1,3 +1,5 @@
+import { calmMs, calmMode } from './calm-motion.js';
+
 // Slot zero is the friend in front. Keep the arrangement while this group is on screen.
 let group, arrangement;
 const center = b => {
@@ -27,6 +29,14 @@ export function arrangeFriends(camp) {
     if(still.matches)return;
     const to=center(b), x=from.x-to.x, y=from.y-to.y, size=from.size/to.size;
     const at=(dx,dy)=>`${dx}px ${dy}px`;
+    if(calmMode()){
+      const duration=calmMs();
+      if(duration)b.animate([
+        {translate:at(x,y),scale:String(size)},
+        {translate:'0px 0px',scale:'1'}
+      ],{duration,easing:'ease-out'});
+      return;
+    }
     b.animate([
       {translate:at(x,y),scale:String(size)},
       {translate:at(x*.52,y*.52-height),scale:String((size+1)*.52),offset:.42},

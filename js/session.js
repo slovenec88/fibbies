@@ -1,5 +1,5 @@
 // Timer engine. Time-based (not tick-counting) so it stays accurate when throttled.
-import { buildTimeline, sideLabel, routineScale } from './data.js';
+import { buildTimeline, sideLabel } from './data.js';
 import { sfx, voiceGuide, haptics } from './audio.js';
 import { t } from './i18n.js';
 
@@ -10,12 +10,13 @@ const now = () => performance.now();
 const CHEER_CHANCE = 0.35;
 
 export class Session {
-  constructor(routine, { scale = 1, onStep, onTick, onDone } = {}) {
+  constructor(routine, { scale = 1, calmMode = () => false, onStep, onTick, onDone } = {}) {
     this.routine = routine;
     const { steps, moves, total } = buildTimeline(routine, scale);
     this.steps = steps;
     this.moves = moves;
     this.total = total;
+    this.calmMode = calmMode;
     this.onStep = onStep;
     this.onTick = onTick;
     this.onDone = onDone;
@@ -30,7 +31,7 @@ export class Session {
     this.timer = null;
     this.activeMs = 0; // real time spent un-paused
     this.skips = 0;
-    this.scale = routineScale(routine, scale); // what was actually done: rewards count "Max" HIIT as Long
+    this.scale = scale;
   }
 
   get step() { return this.steps[this.i]; }
@@ -218,7 +219,7 @@ export class Session {
     if (!this.paused) this.activeMs += now() - this.resumedWall;
     this.finished = true;
     clearInterval(this.timer);
-    if (this.quietFinish) haptics.stop();
+    if (this.quietFinish || this.calmMode()) haptics.stop();
     else {
       sfx.complete();
       haptics.buzz([80, 80, 80, 80, 200]);
