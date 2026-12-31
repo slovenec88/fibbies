@@ -3039,7 +3039,8 @@ body:has(dialog[open], #app[inert]) .view :is(.life, .host, #dt-start) * {
 :is(#finder,#mine) [data-breath] .rc-thumb .critter{width:67%}
 #finder .round:focus:not(:focus-visible),#finder button:focus:not(:focus-visible){outline:none}
 #finder [data-goal]:focus-visible,#finder [data-sub]:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
-:is(#finder,#mine) .routine-card{scroll-margin-top:80px}
+/* Keep keyboard focus clear of the sticky finder, including filters. */
+#home-scroll:has(#catalog[data-home=no]:not([hidden])){scroll-padding-top:calc(80px + env(safe-area-inset-top))}
 #finder .finderTop{position:sticky;top:0;z-index:5}
 #finder #hits h3,.pickTitle{padding-left:14px}
 #finder #hits h3{margin:10px 0 0;font-size:19px}

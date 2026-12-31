@@ -304,7 +304,9 @@ export function openBreathing({ id, zone, currentHabitat = () => zone, settings:
   }
   function tick(now) {
     if (!dialog.open || mode !== 'play') return;
-    elapsed = Math.max(0, now - startedAt);
+    // The first queued frame can predate Resume. Don't jump back to the
+    // preceding exhale or hold after restarting on an inhale.
+    elapsed = Math.max(elapsed, now - startedAt);
     const s = elapsed / 1000;
     if (s >= exercise.duration) return complete(true);
     setText(count, clock(Math.ceil(exercise.duration - s)));
@@ -342,7 +344,7 @@ export function openBreathing({ id, zone, currentHabitat = () => zone, settings:
     if (key === 'inhale' && round !== lastCue && age < .15) {
       lastCue = round;
       soundFailed = false;
-      if (playCue && !playCue(unavailable)) unavailable();
+      if (playCue && !playCue(unavailable, startedAt + round * exercise.cycle * 1000)) unavailable();
     }
     setText(guide, soundFailed ? t('brSoundError') : stepHint(breath));
   }

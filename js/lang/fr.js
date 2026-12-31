@@ -569,6 +569,7 @@ export const UI = {
   backupTitle: "Code de sauvegarde",
   backupPaste: "Colle ton code de sauvegarde ici",
   backupInvalid: "Ça ne ressemble pas à un code de sauvegarde Fibbies.",
+  backupChanged: "Ta progression a changé entre-temps.",
   backupConfirm: ({ level, here }) => `Cette sauvegarde est au niveau ${level}. Ce téléphone est au niveau ${here}. Remplacer la progression de ce téléphone ? C’est irréversible.`,
   backupReplace: "Remplacer",
   backupRestoreBtn: "Restaurer",

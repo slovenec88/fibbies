@@ -572,6 +572,7 @@ export const UI = {
   backupTitle: "Varnostna koda",
   backupPaste: "Sem prilepi varnostno kodo",
   backupInvalid: "To ni videti kot varnostna koda Fibbies.",
+  backupChanged: "Medtem se je tvoj napredek spremenil.",
   backupConfirm: ({ level, here }) => `Ta varnostna kopija je na stopnji ${level}. Ta telefon je na stopnji ${here}. Zamenjam napredek na tem telefonu? Tega ni mogoče razveljaviti.`,
   backupReplace: "Zamenjaj",
   backupRestoreBtn: "Obnovi",

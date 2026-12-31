@@ -107,7 +107,27 @@ async function run(browser) {
     return results;
   });
   assert.deepEqual(fallback, [true, false, true, false]);
-  console.log('First hold, Space and cancelled voice playback passed');
+  // A slow decode or failed fetch must not insert a stale prompt through
+  // either the recording or the device voice fallback.
+  const late = await page.evaluate(async () => {
+    const { playClip } = await import('/js/voice-clips.js');
+    let ms = 0;
+    const fetch = window.fetch;
+    performance.now = () => ms;
+    const ctx = {
+      state: 'running',
+      decodeAudioData(bytes, done) { ms += 4000; done({ duration: .1 }); },
+      createBufferSource() { throw new Error('Started an expired recording'); },
+    };
+    try {
+      window.fetch = async () => new Response('clip');
+      const decoded = await playClip(ctx, null, 'late.ogg', true);
+      window.fetch = async () => { ms += 4000; throw new Error('offline'); };
+      return [decoded, await playClip(ctx, null, 'late-missing.ogg', true)];
+    } finally { window.fetch = fetch; delete performance.now; }
+  });
+  assert.deepEqual(late, [true, true]);
+  console.log('First hold, Space, cancelled and late voice playback passed');
   await page.close();
 }
 

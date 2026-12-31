@@ -7,7 +7,7 @@
 // - Failed writes (storage full, private mode) are reported once, so progress is never lost silently.
 
 import { ROUTINES } from './data.js';
-import { CATCH_LIMIT, FIBBIES, isClassic, species, parseKey, keyOf } from './fibbies.js';
+import { CATCH_LIMIT, FIBBIES, species, parseKey, keyOf } from './fibbies.js';
 
 const PREFIX = 'limber.';
 export const DEVICE_KEYS = new Set(['limber.settings', 'limber.levels-v2']);
@@ -145,21 +145,22 @@ export function snapshotProgress() {
   return data;
 }
 
-/** Replaces all progress keys with `data` (device keys are left alone). All or nothing: if a write
- *  fails, the previous progress is put back and the error is rethrown. */
-export function replaceProgress(data) {
+/** Replace progress, keeping device settings. Return false if the progress the user
+ *  confirmed has changed. A write failure rolls back the replacement and throws. */
+export function replaceProgress(data, expected) {
   if (progressState(data) !== 'valid') throw new Error('Invalid progress');
   const before = snapshotProgress();
+  if (expected && (Object.keys(expected).length !== Object.keys(before).length ||
+      Object.keys(expected).some(k => expected[k] !== before[k]))) return false;
+  // Release space first. A smaller backup should fit even when the device is full.
+  const keys = new Set([...Object.keys(before), ...Object.keys(data)]);
+  const grows = k => !(k in before) || (k in data && data[k].length > before[k].length);
   const written = [];
   try {
-    for (const [k, v] of Object.entries(data)) {
-      if (!synced(k) || v === before[k]) continue;
-      localStorage.setItem(k, v);
-      written.push(k);
-    }
-    for (const k of Object.keys(before)) {
-      if (k in data) continue;
-      localStorage.removeItem(k);
+    for (const k of [...keys].sort((a, b) => grows(a) - grows(b))) {
+      if (!synced(k) || data[k] === before[k]) continue;
+      if (k in data) localStorage.setItem(k, data[k]);
+      else localStorage.removeItem(k);
       written.push(k);
     }
   } catch (e) {
@@ -171,10 +172,17 @@ export function replaceProgress(data) {
     }
     throw e;
   }
+  return true;
 }
 
 /** XP stored in a progress snapshot (0 when missing or unreadable). */
-export const xpOf = (data) => { try { return JSON.parse(data['limber.profile']).xp || 0; } catch { return 0; } };
+export function xpOf(data) {
+  // Restore also previews the local snapshot, which may be damaged.
+  try {
+    const xp = JSON.parse(data['limber.profile']).xp;
+    return count(xp) ? xp : 0;
+  } catch { return 0; }
+}
 
 /** Asks the browser not to evict the site's storage under pressure (web only; harmless elsewhere). */
 export function requestPersistence() {
@@ -211,13 +219,12 @@ const validCatch = f => validFib(f) && count(f.at) && parseKey(f.k).stage === 1;
 const validDiscovery = ([k, at]) => validKey(k) && count(at);
 // Legacy saves expand each count into individual Fibbies during migration.
 const validLegacy = ([id, f]) => species(id) && record(f) && count(f.count) && f.count <= 100000;
-// Generated IDs are unlimited. Bound the total expansion of a compact legacy map.
+// Bound total expansion across all families, including Originals.
 function legacyEntries(map) {
   let remaining = 100000;
   return Object.entries(map).filter(entry => {
     if (!validLegacy(entry)) return false;
-    const [id, f] = entry;
-    if (isClassic(id)) return true;
+    const [, f] = entry;
     const copies = Math.max(1, f.count);
     if (copies > remaining) return false;
     remaining -= copies;

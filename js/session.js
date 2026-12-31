@@ -94,11 +94,11 @@ export class Session {
   }
 
   /** Jump to step index, resetting its clock. */
-  enter(i, { silent = false } = {}) {
+  enter(i, { silent = false, startedAt = now() } = {}) {
     this.awaitingStart = false;
     this.i = i;
     this.elapsedBefore = 0;
-    this.resumedAt = now();
+    this.resumedAt = startedAt;
     this.lastWhole = Math.ceil(this.step.secs);
     this.halfDone = false;
     this.formCuePending = !silent && this.step.kind === 'hold';
@@ -135,20 +135,20 @@ export class Session {
     // Catch up if the page was throttled for a long time.
     let guard = 0;
     while (rem <= 0 && guard++ < 200) {
-      const overflow = this.stepElapsed() / 1000 - this.step.secs;
+      // Anchor automatic transitions to the previous step's deadline.
+      // Announcing and painting a new pose must not extend every interval.
+      const boundary = this.resumedAt + this.step.secs * 1000 - this.elapsedBefore;
       if (this.i >= this.steps.length - 1) {
         this.complete();
         return;
       }
-      const big = overflow > 1.5;
+      const big = now() - boundary > 1500;
       if (big) {
         this.skips++; // time passed unseen (throttled page): not a perfect run
         voiceGuide.stop();
       }
       if (this.step.kind === 'hold' && !big) sfx.holdEnd();
-      this.enter(this.i + 1, { silent: big });
-      this.elapsedBefore = Math.max(0, overflow) * 1000;
-      this.resumedAt = now();
+      this.enter(this.i + 1, { silent: big, startedAt: boundary });
       rem = this.remaining();
     }
     const whole = Math.ceil(rem);
@@ -196,7 +196,6 @@ export class Session {
       return;
     }
     this.enter(j, { silent: this.paused });
-    if (!this.paused) this.resumedAt = now();
     this.onTick?.(this);
   }
 

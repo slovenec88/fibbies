@@ -568,6 +568,7 @@ export const UI = {
   backupTitle: "Sicherungscode",
   backupPaste: "Sicherungscode hier einfügen",
   backupInvalid: "Das sieht nicht nach einem Fibbies-Sicherungscode aus.",
+  backupChanged: "Dein Fortschritt hat sich inzwischen geändert.",
   backupConfirm: ({ level, here }) => `Diese Sicherung ist auf Level ${level}. Dieses Handy ist auf Level ${here}. Fortschritt auf diesem Handy ersetzen? Das lässt sich nicht rückgängig machen.`,
   backupReplace: "Ersetzen",
   backupRestoreBtn: "Wiederherstellen",

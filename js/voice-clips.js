@@ -106,15 +106,19 @@ export function playClip(ctx, out, src, interrupt) {
   pending++;
   const job = queue.then(async () => {
     if (my !== epoch) return true;
+    // Measure loading time only. An intentional wait behind another spoken
+    // line (e.g. HIIT rest followed by the next move) doesn't count.
+    const start = performance.now();
+    const expired = () => my !== epoch || performance.now() - start > 1500;
     // The audio context sleeps in the background; if it won't wake, let the device voice speak.
     if (ctx.state !== 'running') {
       try { await ctx.resume(); } catch { /* check state below */ }
-      if (my !== epoch) return true;
+      if (expired()) return true;
       if (ctx.state !== 'running') return false;
     }
     let buf;
-    try { buf = typeof src === 'string' ? await decode(ctx, src) : src.buffer; } catch { return my !== epoch; }
-    if (my !== epoch) return true;
+    try { buf = typeof src === 'string' ? await decode(ctx, src) : src.buffer; } catch { return expired(); }
+    if (expired()) return true;
     let node = null;
     await new Promise((done) => {
       node = ctx.createBufferSource();

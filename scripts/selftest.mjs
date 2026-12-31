@@ -241,6 +241,12 @@ await test('a transient read failure cannot replace progress with defaults on th
     assert.equal(retry.length, 1);
   }
 });
+await test('restore only calculates levels from valid local XP', () => {
+  for (const raw of ['{"xp":1e400}', '{"xp":"Infinity"}', '{"xp":-1}', '{"xp":1.5}', 'null', '{']) {
+    assert.equal(S.xpOf({ 'limber.profile': raw }), 0);
+  }
+  assert.equal(S.xpOf({ 'limber.profile': '{"xp":9000000}' }), 9000000);
+});
 await test('damaged local profile keeps usable progress and a raw copy before migration', async () => {
   const { loadProfile, saveProfile } = await import(new URL('rewards.js', root));
   const raw = JSON.stringify({
@@ -550,6 +556,29 @@ await test('restore under a persistent quota rolls back all keys including a shr
   });
   assert.deepEqual(rejected, ['limber.flex']);
   assert.deepEqual(S.snapshotProgress(), old);
+});
+
+await test('a smaller backup can reuse space from absent keys, and failed restores put those keys back', () => {
+  const old = {
+    'limber.history': JSON.stringify(Array(10).fill({day: '2026-01-02', secs: 45})),
+    'limber.profile': '{"xp":5}',
+  };
+  const data = { 'limber.profile': JSON.stringify({xp: 456, fibs: Array(8).fill({k: 'octi@1', at: 1})}) };
+  reset(old);
+  withFullStorage(() => {
+    const tooBig = { ...data, 'limber.favorites': JSON.stringify(Array(25).fill('top5-before')) };
+    assert.throws(() => S.replaceProgress(tooBig), /full/);
+    assert.deepEqual(S.snapshotProgress(), old);
+    assert.ok(S.replaceProgress(data));
+    assert.deepEqual(S.snapshotProgress(), data);
+  });
+});
+
+await test('the legacy copy bound applies to mixed families, even Originals', () => {
+  const fibbies = { hippy: {count: 60000}, zenny: {count: 39999}, g_8: {count: 1} };
+  assert.ok(S.profileSchema.valid({xp: 0, fibbies}));
+  fibbies.zenny.count++;
+  assert.equal(S.profileSchema.valid({xp: 0, fibbies}), false);
 });
 
 await test('all three workout lengths increase work and preserve the length of each break', async () => {

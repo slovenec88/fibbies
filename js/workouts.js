@@ -305,6 +305,17 @@ export function createWorkouts({
   function render() {
     watch.disconnect();
     settleGoals = null;
+    // Keep the search field mounted across midnight and cross-tab refreshes.
+    // Replacing a focused input dismisses the phone keyboard and loses the caret.
+    const input = search && find('input');
+    if (input) {
+      input.placeholder = label('search');
+      input.setAttribute('aria-label', input.placeholder);
+      find('[data-act=back]').setAttribute('aria-label', t('back'));
+      if (input.value !== term) input.value = term;
+      renderList();
+      return;
+    }
     const home = !group && !search;
     if (home) root.style.removeProperty('--h');
     catalog.dataset.home = home ? 'yes' : 'no';

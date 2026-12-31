@@ -17,6 +17,13 @@ export function unlockAudio({ speech = false } = {}) {
       master.gain.value = 0.9;
       const comp = ctx.createDynamicsCompressor();
       master.connect(comp).connect(ctx.destination);
+      // A call or an audio device change can suspend only the audio clock.
+      // Don't replay part of an old breath or prompt when it starts again.
+      ctx.addEventListener('statechange', () => {
+        if (ctx.state === 'running') return;
+        if (breathNotes.size) stopBreathNotes();
+        stopClips();
+      });
     }
     if (ctx.state !== 'running') ctx.resume().catch?.(() => {});
     try { if (navigator.audioSession) navigator.audioSession.type = 'transient'; } catch { /* ignore */ } // ducks other audio instead of stopping it
@@ -256,6 +263,7 @@ export const voiceGuide = {
         if (played) return ended();
       }
     }
+    if (performance.now() - start > 1000) return ended();
     if (!this.sayDevice(text, true, unavailable, ended)) unavailable();
   },
   sayDevice(text, interrupt, unavailable, ended) {
@@ -367,10 +375,9 @@ function waitForResume(remaining) {
 export function petalGuide({ title, cycle }) {
   const url = breathTracks[title][cycle];
   if (ctx) sample(url).catch(() => {});
-  return unavailable => {
+  return (unavailable, start = performance.now()) => {
     if (!ctx) return false;
     const generation = ++cueGeneration;
-    const start = performance.now();
     sample(url).then(async buffer => {
       if (generation !== cueGeneration) return;
       const remaining = cueDeadlineMs - (performance.now() - start);
@@ -411,9 +418,11 @@ export function ringMinuteBell(done = false) {
   if (ctx?.state !== 'running') return false;
   const pitch = done ? .89 : 1;
   const generation = ++cueGeneration;
-  const start = ctx.currentTime;
+  // The audio clock freezes on interruption, even during a slow download.
+  const start = performance.now();
+  const current = () => generation === cueGeneration && ctx.state === 'running' && performance.now() - start < 500;
   sample(minuteBell).then(buffer => {
-    if (generation !== cueGeneration || ctx.currentTime - start > .5) return;
+    if (!current()) return;
     function strike(rate, delay, level, length) {
       const note = ctx.createBufferSource(), gain = ctx.createGain();
       const at = ctx.currentTime + delay;
@@ -431,7 +440,7 @@ export function ringMinuteBell(done = false) {
     strike(pitch, 0, 1, 2.95);
     if (done) strike(1.33, .55, .63, 2.5);
   }).catch(() => {
-    if (generation === cueGeneration && ctx.currentTime - start < .5) bell(440 * pitch, 0, 1.5, .08, 'sine', breathNotes);
+    if (current()) bell(440 * pitch, 0, 1.5, .08, 'sine', breathNotes);
   });
   return true;
 }

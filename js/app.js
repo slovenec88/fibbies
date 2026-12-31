@@ -24,7 +24,7 @@ import { playReward } from './reward-screen.js';
 import { playMerge } from './merge-fx.js';
 import { native, isNative } from './native.js';
 import { t, LANGS, getLang, setLang, onLangChange, translateDom, numLocale } from './i18n.js';
-import { readJSON, writeJSON, historySchema, favoritesSchema, saveSession, withProfileLock, savingProfile, onSaveFail, requestPersistence, makeBackupCode, readBackupCode, replaceProgress, xpOf } from './storage.js';
+import { readJSON, writeJSON, historySchema, favoritesSchema, saveSession, withProfileLock, savingProfile, onSaveFail, requestPersistence, makeBackupCode, readBackupCode, snapshotProgress, replaceProgress, xpOf } from './storage.js';
 import { exerciseGuide, localizeContent } from './localize.js';
 import { setupInstallPrompt } from './install.js';
 import { setupPal, palTap, palContext, palWelcome, hidePalNote } from './pal.js';
@@ -96,7 +96,7 @@ function updateThemeColor() {
   const theme = $('meta[name="theme-color"]');
   // Resolve the surface color to rgb for <meta name="theme-color">
   const view = $('.view.active');
-  if (view && view.id === 'view-done' && !calmMode()) {
+  if (view && view.id === 'view-done' && !calmMode() && !reducedMotion.matches) {
     theme.setAttribute('content', '#140e26');
     native.statusBar(true);
     return;
@@ -106,13 +106,19 @@ function updateThemeColor() {
   if (!opaque(c)) c = getComputedStyle(document.body).backgroundColor;
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
-  const x = cv.getContext('2d');
-  x.fillStyle = '#000';
-  x.fillStyle = c;
-  x.fillRect(0, 0, 1, 1);
-  const [r, g, b] = x.getImageData(0, 0, 1, 1).data;
-  theme.setAttribute('content', `rgb(${r},${g},${b})`);
-  native.statusBar((r * 299 + g * 587 + b * 114) / 1000 < 128);
+  try {
+    const x = cv.getContext('2d');
+    if (!x) throw new Error('Canvas unavailable');
+    x.fillStyle = c;
+    x.fillRect(0, 0, 1, 1);
+    const [r, g, b] = x.getImageData(0, 0, 1, 1).data;
+    theme.setAttribute('content', `rgb(${r},${g},${b})`);
+    native.statusBar((r * 299 + g * 587 + b * 114) / 1000 < 128);
+  } catch {
+    // Some browsers restrict reading pixels or cannot allocate a canvas.
+    theme.setAttribute('content', c);
+    native.statusBar(document.documentElement.dataset.theme === 'dark');
+  }
 }
 darkScheme.addEventListener?.('change', () => {
   if (settings.theme === 'system') applyTheme();
@@ -245,8 +251,27 @@ const safeToReload = () => settingsView.hidden && !session && !rewardPlayer && !
 // New screens opened by a tap still start at the top.
 const scrollMemory = new Map();
 const homeScroll = $('#home-scroll');
+// Browsers can tab to rows behind sticky controls, even with scroll margins.
+// Check after native focus scrolling and leave touch and mouse scrolling alone.
+document.addEventListener('focusin', ({ target }) => {
+  const list = target.closest('#finder');
+  if (!list && !target.matches('#view-detail :is(.move-row, .lengths button, input, #closing-guide button)')) return;
+  if (list && (target.closest('.finderTop') || catalog.dataset.home === 'yes')) return;
+  requestAnimationFrame(() => {
+    if (!target.matches(':focus-visible')) return;
+    const row = target.getBoundingClientRect();
+    if (list) {
+      const top = $('.finderTop', list).getBoundingClientRect().bottom + 5;
+      if (row.top < top) homeScroll.scrollTop += row.top - top;
+    } else {
+      const bottom = $('.start-bar').getBoundingClientRect().top - 5;
+      if (row.bottom > bottom) window.scrollBy(0, Math.min(row.top, row.bottom - bottom));
+    }
+  });
+});
 const scrollPosition = () => currentView === 'home' ? homeScroll.scrollTop : window.scrollY;
 let shownHash = null;
+let previewOrigin;
 let backNav = false; // set while handling a Back (popstate) navigation
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 let viewTransition;
@@ -254,6 +279,7 @@ function show(name) {
   if (shownHash != null && currentView && currentView !== 'player') scrollMemory.set(shownHash, scrollPosition());
   const target = location.hash || '#/';
   const restoreTo = backNav ? scrollMemory.get(target) : target === shownHash ? scrollPosition() : undefined;
+  const returnFocus = backNav && currentView === 'detail' ? previewOrigin : null;
   shownHash = target;
   // An older async swap must not hide a workout launched before it ran.
   viewTransition?.skipTransition();
@@ -269,8 +295,11 @@ function show(name) {
     wakeFigures();
     if (name === 'home' && levelNoticePending) setTimeout(showLevelNotice, 1200);
     if (name === 'player') $('#snackbar').classList.remove('show');
-    if (name === 'home') homeScroll.scrollTop = restoreTo ?? 0;
-    else if (restoreTo != null) window.scrollTo(0, restoreTo);
+    if (name === 'home') {
+      homeScroll.scrollTop = restoreTo ?? 0;
+      if (returnFocus) $(returnFocus)?.focus({ preventScroll: true });
+      previewOrigin = null;
+    } else if (restoreTo != null) window.scrollTo(0, restoreTo);
     else if (name !== 'player') window.scrollTo(0, 0);
     updateThemeColor();
   };
@@ -323,7 +352,7 @@ function scheduleDayRefresh() {
   next.setHours(DAY_ENDS_AT, 0, 0, 0);
   dayTimer = setTimeout(refreshIfNewDay, next.getTime() - Date.now() + 100);
 }
-function renderHome() {
+function renderHome({ keepFinder = false } = {}) {
   homeDay = dayKey();
   scheduleDayRefresh();
   const profile = loadProfile(log);
@@ -332,7 +361,7 @@ function renderHome() {
   if (!albumPage.hidden) renderAlbum(profile);
   renderFlexCard();
 
-  workouts.render();
+  if (!keepFinder) workouts.render();
 }
 
 /** Days with a session this week (Monday first). */
@@ -356,7 +385,8 @@ homeSheet.addEventListener('close', () => {
     homeSheet.replaceChildren();
   }
 });
-function showHomeSheet(title, content) {
+function showHomeSheet(title, content, opener = '') {
+  homeSheet.dataset.opener = opener;
   homeSheet.innerHTML = `<div class="sheet-handle"></div><h2 id="home-sheet-title" class="sheet-title">${esc(title)}</h2>
     ${content}<button class="btn tonal sheet-done">${t('close')}</button>`;
   $('.sheet-done', homeSheet).onclick = () => homeSheet.close();
@@ -633,10 +663,10 @@ function renderMine() {
   if (recent) $('.last-list').append(workouts.savedCard(entries.get(recent.id)));
   for (const id of saved) $('.pins-list').append(workouts.savedCard(routineById(id)));
   $('#pickFav').onclick = () => showHomeSheet(t('favorites'),
-    ROUTINES.map((r) => mineRow(r, pins)).join(''));
+    ROUTINES.map((r) => mineRow(r, pins)).join(''), '#pickFav');
   if ($('#past')) $('#past').onclick = () => {
     const history = log.filter(inHistory).reverse();
-    showHomeSheet(t('historyTitle'), `<button class="btn tonal" id="more-history">${t('moreHistory')}</button>`);
+    showHomeSheet(t('historyTitle'), `<button class="btn tonal" id="more-history">${t('moreHistory')}</button>`, '#past');
     const more = $('#more-history');
     more.onclick = () => {
       const current = readPins();
@@ -996,6 +1026,11 @@ document.addEventListener('click', (e) => {
   }
   const o = e.target.closest('[data-open]');
   if (o) {
+    // The catalog gets rebuilt on return. A suggested workout can also appear
+    // in the regular list, so identify the actual button the user chose.
+    const list = o.closest('#mine') ? '#mine' : '#hits';
+    const kind = o.classList.contains('widePick') ? '.widePick' : ':not(.widePick)';
+    previewOrigin = homeSheet.open ? homeSheet.dataset.opener : `${list} [data-open="${o.dataset.open}"]${kind}`;
     go(`#/r/${o.dataset.open}`);
   }
 });
@@ -1989,9 +2024,15 @@ function dragToClose(dlg, canClose = () => true) {
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
   });
   let x0 = 0, y0 = 0, t0 = 0, dy = 0, active = false, dragging = false, pointer = null;
-  const reset = () => { dlg.style.transition = ''; dlg.style.translate = ''; };
+  let settleTimer;
+  const reset = () => {
+    clearTimeout(settleTimer);
+    dlg.style.transition = '';
+    dlg.style.translate = '';
+  };
   const onHandle = (e) => !!e.target.closest('.sheet-handle, .sheet-title');
   const start = ({ clientX, clientY }) => {
+    reset();
     x0 = clientX; y0 = clientY; t0 = performance.now(); dy = 0; active = true; dragging = false;
   };
   dlg.addEventListener('touchstart', (e) => {
@@ -2030,13 +2071,16 @@ function dragToClose(dlg, canClose = () => true) {
     dlg.style.transition = 'translate ' + ms + 'ms cubic-bezier(.2,0,0,1)';
     if (dismiss) {
       dlg.style.translate = '0 100%';
-      setTimeout(() => { dlg.close(); reset(); }, ms);
+      settleTimer = setTimeout(() => { dlg.close(); reset(); }, ms);
     } else {
       dlg.style.translate = '';
-      setTimeout(reset, ms + 10);
+      settleTimer = setTimeout(reset, ms + 10);
     }
   };
   const cancel = () => { active = dragging = false; reset(); };
+  // Back can interrupt a dismissal. Its old timer must never close a
+  // different sheet that reused this dialog in the meantime.
+  dlg.addEventListener('close', () => { pointer = null; cancel(); });
   dlg.addEventListener('touchend', () => { if (pointer === null) end(); });
   dlg.addEventListener('touchcancel', () => { if (pointer === null) cancel(); });
   // The handle owns its pointer so a mouse or finger can keep dragging outside the sheet.
@@ -2105,11 +2149,14 @@ document.querySelectorAll('dialog').forEach((d) => {
 });
 
 // ---------- Keeping data safe ----------
-function refreshDashboard() {
+const refreshProgress = () => refreshDashboard({ keepFinder: true });
+function refreshDashboard({ keepFinder = false } = {}) {
   if (session || currentView !== 'home' || !settingsView.hidden) return;
   const dialog = document.querySelector('dialog[open]');
-  if (dialog) dialog.addEventListener('close', refreshDashboard, { once: true });
-  else renderHome();
+  if (dialog) dialog.addEventListener('close', keepFinder ? refreshProgress : refreshDashboard, { once: true });
+  // Progress doesn't change the catalog. Keep the current row, scroll and
+  // focus when another tab earns a reward or edits its favorites.
+  else renderHome({ keepFinder });
 }
 // Another open copy of the app (a browser tab next to the installed app) changed the saved data.
 window.addEventListener('storage', (e) => {
@@ -2125,7 +2172,8 @@ window.addEventListener('storage', (e) => {
     else if (currentView === 'detail') refreshDetail();
     setSoundIcon();
   }
-  if (e.key === null || e.key.startsWith('limber.')) refreshDashboard();
+  if (e.key === null || e.key === 'limber.settings') refreshDashboard();
+  else if (e.key.startsWith('limber.')) refreshProgress();
 });
 // A second practice can finish while the previous save is waiting for its turn.
 // Keep each failed result until its own Retry or Close.
@@ -2176,18 +2224,35 @@ function openBackup(code) {
 $('#dlg-backup-cancel').onclick = () => dlgBackup.close();
 let backupPending = null; // a valid code waiting for the second tap ("Replace")
 $('#backup-text').addEventListener('input', () => { backupPending = null; $('#dlg-backup-ok').textContent = t('backupRestoreBtn'); });
-$('#dlg-backup-ok').onclick = () => {
+function confirmBackup(backup, changed = false) {
+  const before = snapshotProgress();
+  backupPending = { ...backup, before };
+  const level = levelProgress(xpOf(backup.data)).level;
+  const prompt = t('backupConfirm', { level, here: levelProgress(xpOf(before)).level });
+  $('#backup-msg').textContent = changed ? t('backupChanged') + ' ' + prompt : prompt;
+  $('#dlg-backup-ok').textContent = t('backupReplace');
+}
+$('#dlg-backup-ok').onclick = async () => {
   if (!backupPending) {
     const b = readBackupCode($('#backup-text').value);
     if (!b) { $('#backup-msg').textContent = t('backupInvalid'); return; }
-    backupPending = b;
-    const lvl = levelProgress(xpOf(b.data)).level;
-    $('#backup-msg').textContent = t('backupConfirm', { level: lvl, here: levelProgress(loadProfile().xp).level });
-    $('#dlg-backup-ok').textContent = t('backupReplace');
+    try { confirmBackup(b); } catch { $('#backup-msg').textContent = t('saveFailed'); }
     return;
   }
   const b = backupPending;
-  try { replaceProgress(b.data); } catch { $('#backup-msg').textContent = t('saveFailed'); return; }
+  $('#dlg-backup-ok').disabled = true;
+  try {
+    const restored = await withProfileLock(() => {
+      if (!dlgBackup.open || backupPending !== b) return false;
+      // Another tab may have earned a chest since the first confirmation.
+      if (!replaceProgress(b.data, b.before)) { confirmBackup(b, true); return false; }
+      return true;
+    });
+    if (!restored) return;
+  } catch {
+    $('#backup-msg').textContent = t('saveFailed');
+    return;
+  } finally { $('#dlg-backup-ok').disabled = false; }
   try { sessionStorage.setItem('fibbies.restored-backup', '1'); } catch { /* ignore */ }
   location.reload();
 };

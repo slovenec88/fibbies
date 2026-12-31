@@ -7,7 +7,7 @@ async function run(browser, mode) {
     viewport: mode === 'chest' ? { width: 375, height: 812 } : { width: 320, height: 620 },
     locale: mode === 'merge' ? 'de' : 'sl',
     colorScheme: mode === 'chest' ? 'dark' : 'light',
-    reducedMotion: mode === 'skip' ? 'reduce' : 'no-preference',
+    reducedMotion: mode === 'reduced' ? 'reduce' : 'no-preference',
     serviceWorkers: 'block',
   });
   page.setDefaultTimeout(16000);
@@ -22,7 +22,7 @@ async function run(browser, mode) {
     if (url.pathname === '/')
       return route.fulfill({
         contentType: 'text/html',
-        body: '<meta charset="utf-8"><link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/styles.css"><main></main><dialog class="merge-fx"></dialog>',
+        body: '<meta charset="utf-8"><link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/calm.css"><main></main><dialog class="merge-fx"></dialog>',
       });
     return route.fulfill({ path: path.join(__dirname, '..', url.pathname) });
   });
@@ -94,7 +94,7 @@ async function run(browser, mode) {
         return { premature, chimes, announcements, fill: host.querySelector('i').style.transform };
       };
     }
-    if (mode === 'chest' || mode === 'skip') {
+    if (['chest', 'skip', 'reduced'].includes(mode)) {
       const { playReward } = await import('/js/reward-screen.js');
       playReward(
         view,
@@ -112,6 +112,15 @@ async function run(browser, mode) {
       );
     }
   }, mode);
+  if (mode === 'reduced') {
+    assert.equal(await page.locator('.rw-flash, .rw-bright, .reward canvas').count(), 0);
+    for (let i = 0; i < 3; i++) await page.press('.rw-chest', 'Enter');
+    await page.waitForSelector('.reward.done #rw-home:focus');
+    assert.equal(await page.locator('.reward canvas, .rw-level.celebrate').count(), 0);
+    assert.match((await page.innerText('.rw-loot > strong')).replace(/\D/g, ''), /160440/);
+    assert.equal(await page.locator('.rw-actions').evaluate(el => el.inert), false);
+    await snap('reduced');
+  }
   if (mode === 'skip') {
     await page.click('#rw-skip');
     await page.waitForSelector('.reward.done');
@@ -149,7 +158,7 @@ async function run(browser, mode) {
       assert.ok(meter.y + meter.height <= face.y, 'Level meter covers the knot');
     }
   }
-  if (['knot', 'chest', 'skip'].includes(mode)) {
+  if (['knot', 'chest', 'skip', 'reduced'].includes(mode)) {
     assert.equal(await page.locator('dialog[open],.launch-pal').count(), 0);
     assert.ok(await page.isVisible('.rw-level.levelup'));
     assert.equal(await page.innerText('.rw-progress strong'), 'NOVA STOPNJA!');
@@ -206,7 +215,7 @@ async function run(browser, mode) {
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
-    await Promise.all(['merge', 'knot', 'level', 'chest', 'skip'].map((mode) => run(browser, mode)));
+    await Promise.all(['merge', 'knot', 'level', 'chest', 'skip', 'reduced'].map((mode) => run(browser, mode)));
   } finally {
     await browser.close();
   }

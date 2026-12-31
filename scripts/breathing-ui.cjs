@@ -21,7 +21,7 @@ async function run(browser) {
     const stop = AudioBufferSourceNode.prototype.stop;
     window.tones = [];
     AudioBufferSourceNode.prototype.start = function (...args) {
-      if (this.buffer?.duration > 3) tones.push({ rate: this.playbackRate.value, note: this });
+      if (this.buffer?.duration > 3) tones.push({ rate: this.playbackRate.value, note: this, offset: args[1] });
       return start.apply(this, args);
     };
     AudioBufferSourceNode.prototype.stop = function (...args) {
@@ -119,7 +119,7 @@ async function run(browser) {
   const completed = [];
   async function finishPractice(id) {
     completed.push(id);
-    assert.ok(await page.isVisible('#breathe[data-state=done] .open-saved'));
+    await page.waitForSelector('#breathe[data-state=done] .open-saved');
     assert.equal(await page.isVisible('#bank-player'), false);
     const { history, pending } = await page.evaluate(() => ({
       history: JSON.parse(localStorage['limber.history']),
@@ -133,7 +133,7 @@ async function run(browser) {
     assert.equal(await page.innerText('#prize .bank-count'), String(completed.length));
     await click('[data-goal=breath]');
   }
-  for (const id of ['slow', 'long', 'box', 'focus']) {
+  for (const id of ['slow', 'long', 'box', 'hum', 'focus']) {
     await click('[data-breath=' + id + ']');
     const durations = id === 'box' ? ['1:04', '2:08', '3:12'] : ['5:00', '10:00', '15:00'];
     assert.ok(await page.isChecked('.br-switch input'));
@@ -153,8 +153,35 @@ async function run(browser) {
       await checkTones(1);
       await advance(52000);
       await checkTones(1);
+    } else if (id === 'hum') {
+      // Interrupt only the audio device. The visual clock continues and
+      // the next cue starts at the same offset as its inhale.
+      if (!unavailable) {
+        await page.evaluate(() => tones[0].note.context.suspend());
+        await page.waitForFunction(() => tones[0].cancelled);
+        await page.evaluate(() => tones[0].note.context.resume());
+      }
+      await advance(12125);
+      if (!unavailable) {
+        await page.waitForFunction(() => tones.length === 2);
+        assert.equal(await page.evaluate(() => tones[1].offset), .125);
+        assert.ok(await page.evaluate(() => Math.abs(tones[1].note.buffer.duration - 12) < .1));
+      }
+      await click('.br-go');
+      await click('.br-go');
+      const inhale = await page.innerText('#br-action');
+      await advance(-40); // first queued animation frame predates Resume
+      assert.equal(await page.innerText('#br-action'), inhale);
+      await advance(288040);
     } else if (id === 'focus') {
-      await advance(59999);
+      // The audio clock was suspended while the practice clock moved on.
+      // Even if the bell is cached, a queued strike cannot play this late.
+      await page.evaluate(async () => {
+        const { ringMinuteBell } = await import('/js/audio.js');
+        ringMinuteBell();
+        window.advance(59999);
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
       await checkTones(0);
       await advance(1);
       await click('.br-go');

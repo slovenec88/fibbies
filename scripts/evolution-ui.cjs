@@ -158,8 +158,45 @@ async function run(browser) {
   }
   await q.waitForSelector('#practice-test .open-saved');
   assert.equal(await q.locator('#practice-test .open-saved').count(), 1);
+  await q.evaluate(() => document.getElementById('practice-test').close());
+
+  // A new reward or opening an existing chest in the other tab invalidates
+  // the restore confirmation, even when the level itself hasn't changed.
+  await p.click('#btn-settings');
+  await p.click('#set-backup-restore');
+  const data = { 'limber.profile': '{"xp":42}' };
+  await p.fill('#backup-text', 'FIBBIES1:' + btoa(JSON.stringify({v:1, data})));
+  await p.click('#dlg-backup-ok');
+  await q.evaluate(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+    const id = JSON.parse(localStorage['limber.profile']).pendingChests[0].id;
+    document.dispatchEvent(new CustomEvent('open-saved', {detail:id}));
+  });
+  await q.click('#bank-player #rw-skip');
+  await q.waitForSelector('#bank-player .show-loot #rw-home:focus');
+  await q.click('#bank-player #rw-home');
+  const updated = await q.evaluate(() => JSON.parse(localStorage['limber.profile']));
+  assert.equal(updated.pendingChests.length, 1);
+  await p.click('#dlg-backup-ok');
+  await p.waitForSelector('#dlg-backup[open] #dlg-backup-ok:enabled');
+  assert.match(await p.innerText('#backup-msg'), /progress has changed/);
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage['limber.profile'])), updated);
+  // Closing a queued restore leaves the updated profile untouched.
+  await holdProfile();
+  await p.click('#dlg-backup-ok');
+  await p.waitForSelector('#dlg-backup-ok:disabled');
+  await p.click('#dlg-backup-cancel');
+  await p.evaluate(() => window.unlockProfile());
+  await p.waitForFunction(() => !document.getElementById('dlg-backup-ok').disabled);
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage['limber.profile'])), updated);
+  // A fresh confirmation replaces the profile as requested.
+  await p.click('#set-backup-restore');
+  await p.fill('#backup-text', 'FIBBIES1:' + btoa(JSON.stringify({v:1, data})));
+  await p.click('#dlg-backup-ok');
+  await Promise.all([p.waitForEvent('load'), p.click('#dlg-backup-ok')]);
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage['limber.profile'])), {xp:42});
   assert.deepEqual(errors, []);
-  console.log(browser.browserType().name(), 'passed rotation, cancellation, focus, concurrent merges, Calm changes, no-canvas fallback, practice, saved-chest credit and retries');
+  console.log(browser.browserType().name(), 'passed rotation, cancellation, focus, concurrent merges, Calm changes, no-canvas fallback, practice, saved-chest credit, retries and restore');
 }
 
 (async () => {

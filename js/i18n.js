@@ -612,6 +612,7 @@ const EN = {
   backupTitle: "Backup code",
   backupPaste: "Paste your backup code here",
   backupInvalid: "That doesn't look like a Fibbies backup code.",
+  backupChanged: "Your progress has changed since you opened this backup.",
   backupConfirm: ({ level, here }) => `This backup is at level ${level}. This phone is at level ${here}. Replace the progress on this phone? This can’t be undone.`,
   backupReplace: "Replace",
   backupRestoreBtn: "Restore",

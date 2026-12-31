@@ -568,6 +568,7 @@ export const UI = {
   backupTitle: "Código de copia",
   backupPaste: "Pega aquí tu código de copia",
   backupInvalid: "Eso no parece un código de copia de Fibbies.",
+  backupChanged: "Tu progreso ha cambiado desde que abriste la copia.",
   backupConfirm: ({ level, here }) => `Esta copia está en el nivel ${level}. Este teléfono está en el nivel ${here}. ¿Reemplazar el progreso de este teléfono? No se puede deshacer.`,
   backupReplace: "Reemplazar",
   backupRestoreBtn: "Restaurar",

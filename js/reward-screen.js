@@ -23,9 +23,11 @@ export const TIER_COLORS = [['#f2c14e', '#ff9f1c'], ['#5aa9e6', '#4cc9f0'], ['#b
 const POWER = [0.7, 1.7, 2.4, 3]; // wooden subtle ... legendary the full show
 export const RAINBOW = ['#ff5fa2', '#ffd60a', '#4cc9f0', '#5ee38f', '#b388ff'];
 
-export function playReward(root, rw, { stats = [], onHome, onAgain, onOpen, onLater }) {
-  numFmt = null;
+export function playReward(root, rw, options, fallback = false) {
+  const { stats = [], onHome, onAgain, onOpen, onLater } = options;
   const calm = calmMode();
+  const simple = calm || quiet() || fallback;
+  numFmt = null;
   let fast = false;
   let alive = true;
   const timers = new Set();
@@ -40,9 +42,9 @@ export function playReward(root, rw, { stats = [], onHome, onAgain, onOpen, onLa
 
   const PULLS = pullsFor(rw.tier);
   root.innerHTML = `
-    <div class="reward${calm ? ' calm-reward' : ''}" data-tier="${rw.tier}">
+    <div class="reward${simple ? ' calm-reward' : ''}" data-tier="${rw.tier}">
       ${onOpen ? `<button id="rw-later" aria-label="${t('back')}"><span aria-hidden="true" class="ms">arrow_back</span></button>` : ''}
-      ${calm ? '' : `<div class="rw-bright" aria-hidden="true"></div>
+      ${simple ? '' : `<div class="rw-bright" aria-hidden="true"></div>
       <div class="rw-light" aria-hidden="true"><div class="rw-beams"></div></div>
       <div class="rw-flash" aria-hidden="true"></div>
       <div class="rw-banner" aria-hidden="true"></div>`}
@@ -51,7 +53,7 @@ export function playReward(root, rw, { stats = [], onHome, onAgain, onOpen, onLa
         <div class="rw-tier">${TIERS[rw.tier].label}</div>
         <button class="rw-chest" aria-label="${t('openChest')}"><span class="rw-pillar" aria-hidden="true"></span>${chestSVG(rw.tier)}<span class="lid-up ms" aria-hidden="true">keyboard_double_arrow_up</span></button>
         <div class="rw-tap"><span aria-live="polite" class="rw-tap-txt"></span><span class="rw-dots" aria-hidden="true">${'<i></i>'.repeat(PULLS)}</span></div>
-        ${calm ? '' : `<div class="rw-count">
+        ${simple ? '' : `<div class="rw-count">
           <div class="rw-label">${t('fibersLabel')}</div>
           <div class="rw-big-wrap"><div class="rw-big">0</div></div>
           <div class="rw-level"></div>
@@ -98,12 +100,17 @@ export function playReward(root, rw, { stats = [], onHome, onAgain, onOpen, onLa
   $('#rw-home').onclick = () => { stop(); onHome(); };
   if (onAgain) $('#rw-again').onclick = () => { stop(); onAgain(); };
 
-  // Skip the long show and sound engine. The reveal never blocks Done.
-  if (calm) {
+  function announceCatch() {
+    const line = rw.ranAway ? 'say.ranAway' : rw.isNew ? 'say.newFriend' : 'say.copy';
+    voiceGuide.say(t(line, rw.fibbie), { interrupt: false, alt: t(line + 'Any', rw.fibbie) });
+  }
+  // Reduce Motion skips the flashes, shake and particle show. Only Calm
+  // silences the reveal. Both routes use the same claim and earned total.
+  if (simple) {
     const chest = $('.rw-chest');
     const lid = $('.chest-lid');
     let hits = 0;
-    async function reveal() {
+    async function reveal(skipped = false) {
       if (!(await claim()) || wrap.classList.contains('opened')) return;
       releasePull?.();
       releasePull = null;
@@ -122,14 +129,18 @@ export function playReward(root, rw, { stats = [], onHome, onAgain, onOpen, onLa
         <small>${esc(!rw.ranAway && rw.copies >= 2 ? t('mergeHint') : f.blurb)}</small>
         <strong>${esc(t('fibersStretched', { x: '+' + fmt(rw.total) }))}</strong>
         <div class="rw-level"></div>`;
-      levelMeter($('.rw-level'), rw)(rw.total, true);
+      levelMeter($('.rw-level'), rw)(rw.total, calm || skipped);
       wrap.classList.add('opened', 'show-loot', 'done');
       $('.rw-actions').inert = false;
-      if (rw.ranAway) {
+      if (!calm) {
+        if (!skipped) { fx.open(); haptics.buzz(50); }
+        announceCatch();
+      } else if (rw.ranAway) {
         const animation = calmReveal(loot);
         stopShow = () => animation?.cancel();
       } else {
-        stopShow = calmBurst(loot.querySelector('.critter'), TIER_COLORS[rw.tier], rw.tier);
+        try { stopShow = calmBurst(loot.querySelector('.critter'), TIER_COLORS[rw.tier], rw.tier); }
+        catch { /* The catch is visible even if the device has no canvas. */ }
       }
       $('#rw-home').focus({ preventScroll: true });
     }
@@ -140,9 +151,9 @@ export function playReward(root, rw, { stats = [], onHome, onAgain, onOpen, onLa
         wrap.dataset.hits = String(++hits);
         if (hits === PULLS) reveal();
         else prepare();
-      }, { tapTarget: chest, silent: true });
+      }, { tapTarget: chest, silent: calm });
     }
-    $('#rw-skip').onclick = reveal;
+    $('#rw-skip').onclick = () => reveal(true);
     wrap.classList.add('ready');
     prepare();
     return { stop };
@@ -157,20 +168,26 @@ export function playReward(root, rw, { stats = [], onHome, onAgain, onOpen, onLa
   const lv = (a, b, c) => Math.round(P <= 1 ? a * P : P <= 2 ? a + (b - a) * (P - 1) : b + (c - b) * (P - 2));
   const [tc, tc2] = TIER_COLORS[rw.tier];
   const legendary = rw.tier === 3;
-  const fxAll = createFx(wrap, { colors: [tc, tc2] });
+  let core, flare, fxAll;
+  try {
+    // Lighting: god rays (two layers turning opposite ways), a white-hot core behind the chest and a
+    // lens-flare streak. All are small pre-drawn canvases that the graphics chip scales, spins and fades.
+    const rayCount = Math.max(8, lv(14, 18, 22));
+    const raysA = raysCanvas(legendary ? RAINBOW : [tc, tc, tc2], rayCount, { seed: rw.tier + 1 });
+    const raysB = raysCanvas(legendary ? [...RAINBOW].reverse() : [tc2, '#ffffff', tc], Math.round(rayCount * 0.6), { soft: 1.6, seed: rw.tier + 7 });
+    raysA.className = 'ray-a'; raysB.className = 'ray-b';
+    $('.rw-beams').append(raysA, raysB);
+    core = coreCanvas(tc); core.className = 'rw-core';
+    flare = flareCanvas(legendary ? '#ffe680' : tc2); flare.className = 'rw-flare';
+    $('.rw-light').append(core, flare);
+    $('.rw-pillar').append(pillarCanvas(tc));
+    fxAll = createFx(wrap, { colors: [tc, tc2] });
+  } catch {
+    // Reuse the simple reveal before binding pulls or claiming a saved chest.
+    return playReward(root, rw, options, true);
+  }
   // After Skip the show races to the end: effects stay quiet instead of all firing at once.
   const vfx = Object.fromEntries(Object.entries(fxAll).map(([k, f]) => [k, k === 'stop' ? f : (...a) => { if (!fast) f(...a); }]));
-  // Lighting: god rays (two layers turning opposite ways), a white-hot core behind the chest and a
-  // lens-flare streak. All are small pre-drawn canvases that the graphics chip scales, spins and fades.
-  const rayCount = Math.max(8, lv(14, 18, 22));
-  const raysA = raysCanvas(legendary ? RAINBOW : [tc, tc, tc2], rayCount, { seed: rw.tier + 1 });
-  const raysB = raysCanvas(legendary ? [...RAINBOW].reverse() : [tc2, '#ffffff', tc], Math.round(rayCount * 0.6), { soft: 1.6, seed: rw.tier + 7 });
-  raysA.className = 'ray-a'; raysB.className = 'ray-b';
-  $('.rw-beams').append(raysA, raysB);
-  const core = coreCanvas(tc); core.className = 'rw-core';
-  const flare = flareCanvas(legendary ? '#ffe680' : tc2); flare.className = 'rw-flare';
-  $('.rw-light').append(core, flare);
-  $('.rw-pillar').append(pillarCanvas(tc));
   wrap.dataset.power = ['0', '2', '3', '3'][rw.tier]; // light, rays and glow: wooden gentle, rare bright, epic and legendary full
   // Pulls never cut the show short; only this small Skip button does.
   let skipped = false;
@@ -661,9 +678,7 @@ $('.chest-base').animate([{transform:'scale(1.13,.83)'},{transform:'scale(.95,1.
     if(!fast)fx.pop();
     haptics.buzz(50);
     { const l = centerOf(loot.querySelector('.rw-critter') || loot); vfx.burst(l.x, l.y, 10 + P * 6, ['heart', 'star', 'spark'], 0.6); }
-    if (!ran) {
-      voiceGuide.say(t(rw.isNew ? 'say.newFriend' : 'say.copy', f), { interrupt: false, alt: t(rw.isNew ? 'say.newFriendAny' : 'say.copyAny', f) });
-    } else {
+    if (ran) {
       const card = loot.querySelector('.rw-card');
       const runner = loot.querySelector('.rw-runner');
       await sleep(1200);
@@ -693,8 +708,8 @@ $('.chest-base').animate([{transform:'scale(1.13,.83)'},{transform:'scale(.95,1.
         if (!alive) return;
       }
       card.classList.add('gone');
-      voiceGuide.say(t('say.ranAway', f), { interrupt: false, alt: t('say.ranAwayAny', f) });
     }
+    announceCatch();
 
     await sleep(200);
     if (!alive) return;

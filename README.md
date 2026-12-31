@@ -6,7 +6,7 @@
 
 **Stretch a little. Build a little strength.**
 
-Follow short guided routines to warm up, stretch, or build strength. Open chests, collect little Fibbies, and come back to a fresh thought from the Fibbie on your home screen.
+Warm up, build strength or take a quiet break with guided breathing, humming and full-body shaking. Collect Fibbies in eight habitats and wake sleepy friends with your next practice.
 
 **[Try Fibbies in your browser](https://fibbies.juringari.com/)** · [Android APK](https://github.com/slovenec88/fibbies/releases/latest) · [Project page](https://juringari.com/fibbies/)
 
@@ -32,7 +32,7 @@ Take a 2-Minute Reset at your desk, warm up before a run, try a strength routine
 <img src="docs/screenshots/exercise-preview.png" width="200" alt="Arm Circles preview with an illustrated figure and a short guide">
 </div>
 
-Tap any workout row to preview a routine. Pull the Fibbie down and let go, or tap **Start**. The view zooms out to show the instructor in the same landscape. On a keyboard, press Enter or hold Space and release.
+Tap any workout row to preview a routine. Tap **Start**, or hold the mascot and let go for a bigger jump. The view zooms out to show the instructor in the same landscape. On a keyboard, press Enter or hold Space and release.
 
 ### Take a breathing break
 

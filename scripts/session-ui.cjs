@@ -74,6 +74,27 @@ async function run(browser) {
     finally { s.destroy(); }
   }), true, 'An expired preparation prompt cannot fall back to device speech');
 
+  // Rendering a new pose takes time. Even with a slow frame for each
+  // transition, a full Max Tabata must match the Start button.
+  const timing = await page.evaluate(async () => {
+    const { Session } = await import('/js/session.js');
+    const { ROUTINES } = await import('/js/data.js');
+    let ms = 0;
+    performance.now = () => ms;
+    const s = new Session(ROUTINES.find(r => r.id === 'hiit-tabata'), {
+      scale: 'flex', onStep: () => { ms += 100; },
+    });
+    try {
+      s.start();
+      for (let i = 0; i < s.steps.length && !s.finished; i++) {
+        ms += Math.round(s.remaining() * 1000);
+        s.tick();
+      }
+      return [s.activeSeconds(), s.total];
+    } finally { s.destroy(); delete performance.now; }
+  });
+  assert.equal(timing[0], timing[1], 'Drawing each new move must not stretch the workout');
+
   // Direct launches used to let a delayed notice cover the pause button.
   await launch();
   for (const colorScheme of ['dark', 'light']) {

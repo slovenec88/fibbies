@@ -37,10 +37,39 @@ async function run(browser, native) {
   };
   const today = '[data-panel=today][aria-current]';
   await page.goto('http://localhost/');
+  if (!native) {
+    // Interrupt a dismissing sheet with Back, then immediately reuse the
+    // same dialog for the chest trail. The old timer must not close it.
+    await click('#stats');
+    const handle = page.locator('#sheet-home .sheet-handle');
+    await handle.evaluate(el => Promise.all(el.parentElement.getAnimations().map(a => a.finished)));
+    const box = await handle.boundingBox();
+    await page.mouse.move(box.x + 10, box.y + 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 10, box.y + 139, {steps: 2});
+    await page.locator('#sheet-home').evaluate(d => d.addEventListener('pointerup', () => {
+      window.wasClosing = d.style.translate.includes('100%');
+      setTimeout(() => {
+        d.close();
+        document.querySelector('#prize').click();
+      }, 0);
+    }, {once:true}));
+    await page.mouse.up();
+    assert.ok(await page.evaluate(() => window.wasClosing));
+    await page.waitForTimeout(300);
+    assert.ok(await page.isVisible('#sheet-home .daily-chests'));
+    await back('[data-goal=hips]');
+  }
   await click('[data-goal=hips]');
   await page.selectOption('#finder select', '5');
   await click('[data-act=search]');
   await page.fill('#finder input', 'hips');
+  // A background sync must preserve the live input, keyboard and selection.
+  assert.ok(await page.locator('#finder input').evaluate(input => {
+    input.setSelectionRange(1, 3);
+    window.dispatchEvent(new StorageEvent('storage', { storageArea: localStorage, key:'limber.settings' }));
+    return document.activeElement === input && input.selectionStart === 1 && input.selectionEnd === 3;
+  }));
   await click('#btn-settings');
   await click('#lang-open');
   await back('#sheet-settings:visible');
@@ -56,13 +85,36 @@ async function run(browser, native) {
   await click('#dt-settings');
   await back('#view-detail.active:not([inert]) #dt-start');
   await page.waitForSelector('#sheet-settings', { state: 'hidden' });
+  // The sticky launch control should never hide the row selected by Tab.
+  await page.focus('#dt-settings');
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    const focused = await page.evaluate(async () => {
+      await new Promise(requestAnimationFrame);
+      const el = document.activeElement;
+      const box = el.getBoundingClientRect();
+      return {id:el.id, hidden: el.matches('.move-row') && box.bottom > document.querySelector('#dt-start').getBoundingClientRect().top};
+    });
+    assert.ok(!focused.hidden);
+    if (focused.id === 'dt-start') break;
+  }
   await back('#finder select');
+  await page.waitForSelector('#hits .widePick:focus');
+  assert.ok(await page.locator('#hits .widePick').evaluate(row => {
+    window.dispatchEvent(new StorageEvent('storage', { storageArea: localStorage, key:'limber.profile' }));
+    return document.activeElement === row;
+  }));
   await back('[data-goal=hips]');
   await click('[data-goal=breath]');
   await click('[data-breath=box]');
+  // A change seen while a dialog is open gets processed on close. It must
+  // keep the same opener in the catalog so focus can return there.
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage',
+    { storageArea: localStorage, key:'limber.history' })));
   await click('.br-go');
   await back('#catalog');
   assert.ok(await page.isHidden('#breathe'));
+  await page.waitForSelector('#hits [data-breath=box]:focus');
   await back('[data-goal=breath]');
   assert.equal(await page.evaluate(() => history.state.d || 0), 0);
   assert.equal(await page.evaluate(() => localStorage.getItem('limber.history')), null);
@@ -106,6 +158,15 @@ async function run(browser, native) {
   await click('#btn-album');
   await back(today);
   await click('[data-goal=all]');
+  await page.locator('#hits .routine-card').nth(7).focus();
+  for (let i = 0; i < 7; i++) {
+    await page.keyboard.press('Shift+Tab');
+    assert.ok(await page.evaluate(async () => {
+      await new Promise(requestAnimationFrame);
+      return document.activeElement.getBoundingClientRect().top + 1 >=
+        document.querySelector('.finderTop').getBoundingClientRect().bottom;
+    }), 'Keyboard navigation must keep results clear of the sticky header');
+  }
   await page.locator('#home-scroll').evaluate(el => el.scrollTop = 1600);
   await click('#btn-album');
   await back('.place');
@@ -120,6 +181,7 @@ async function run(browser, native) {
   await click('#sheet-home .mine-link');
   await page.waitForSelector('#dt-start');
   await back('#view-home.active');
+  await page.waitForSelector('#pickFav:focus');
   await page.waitForFunction(() => history.state.d === 0);
   await click('[data-goal=quick]');
   await click('#hits [data-open]');
