@@ -78,6 +78,7 @@ Three active days in seven qualify for a consistency multiplier. It grows by 10%
 - The Fibbie beside your XP blinks, waves, and stretches. Tap it to hear a soft sound and see a kind thought in your language.
 - Build a streak, level up, and track changes with the [weekly flexibility check](docs/screenshots/flexibility.png).
 - Turn on **Calm mode** in Settings for still backgrounds, shorter transitions and silent celebrations. Exercise cues and music keep playing.
+- Choose **Light** or **Dark** in **Settings → Theme**, or leave **System** selected to follow your device.
 - Install Fibbies from your browser for offline use, or download the signed Android APK from GitHub Releases.
 - Use the app and spoken guidance in English, German, Spanish, French, Italian, Portuguese, or Slovenian.
 - Your progress stays on your device. Copy a backup code in Settings to move it between devices.

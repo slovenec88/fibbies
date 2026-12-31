@@ -532,6 +532,7 @@ const EN = {
   // settings
   'voiceSection': 'Voice',
   voiceGuidance: 'Voice guidance',
+  theme: "Theme", themeSystem: "System", themeLight: "Light", themeDark: "Dark",
   calmMode: "Calm mode",
   calmModeSub: "Shorter animations and quieter celebrations",
   waitingChests: "Unopened chests",

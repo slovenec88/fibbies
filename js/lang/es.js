@@ -488,6 +488,7 @@ export const UI = {
   'focus.hiit': "HIIT",
   "voiceSection": "Voz",
   voiceGuidance: "Guía por voz",
+  theme: "Tema", themeSystem: "Sistema", themeLight: "Claro", themeDark: "Oscuro",
   calmMode: "Modo tranquilo",
   calmModeSub: "Animaciones más cortas y celebraciones más discretas",
   waitingChests: "Cofres sin abrir",

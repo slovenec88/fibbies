@@ -35,7 +35,7 @@
 .fib-sheet[data-habitat=cave] { --habitat:#d9b7ff; }
 .fib-sheet[data-habitat=cave] .fs-stage::after { top:87%; }
 .fib-sheet[data-habitat=cave] .fs-critter::before { content:""; position:absolute; inset:83% 19% 5%; border-radius:50%; background:radial-gradient(ellipse,#170c41a6,transparent 71%); z-index:-1; }
-@media (prefers-color-scheme:dark) { .fib-sheet { --ink:var(--habitat); } }
+:where(html[data-theme=dark]) .fib-sheet { --ink:var(--habitat); }
 .fib-sheet .sheet-handle { position:absolute; top:4px; left:calc(50% - 16px); z-index:2; background:white; }
 #fib-info { display:contents; }
 .fs-stage { aspect-ratio:400/274; width:calc(100% + 2 * var(--inset)); position:relative; overflow:hidden; }

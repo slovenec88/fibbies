@@ -65,6 +65,11 @@ async function run(browser) {
   await click('#set-calm');
   assert.equal(await page.isChecked('#set-calm'), false);
   assert.equal(await page.locator('html.calm').count(), 0);
+  const palette = await page.getAttribute('html', 'data-theme');
+  await click('#set-theme [value=dark]');
+  assert.ok(await page.isChecked('#set-theme [value=system]'));
+  assert.equal(await page.getAttribute('html', 'data-theme'), palette);
+  assert.ok(await page.isVisible('#set-error'));
   await page.evaluate(() => window.recover());
   await click('#set-calm');
   assert.equal(await page.isVisible('#set-error'), false);
@@ -83,6 +88,10 @@ async function run(browser) {
   await other.goto(origin);
   await other.click('#btn-settings');
   assert.equal(await other.isChecked('#set-calm'), true);
+  await other.click('#set-theme [value=dark]');
+  await page.waitForSelector('html.calm[data-theme=dark] #set-theme [value=dark]:checked', { state: 'attached' });
+  await click('#set-theme [value=system]');
+  await other.waitForSelector('html.calm #set-theme [value=system]:checked', { state: 'attached' });
   await other.click('#set-calm');
   await other.click('#set-voice');
   await other.click('#lang-open');

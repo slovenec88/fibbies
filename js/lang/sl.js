@@ -492,6 +492,7 @@ export const UI = {
   'focus.hiit': "HIIT",
   'voiceSection': 'Glas',
   voiceGuidance: 'Glasovno vodenje',
+  theme: "Tema", themeSystem: "Sistemska", themeLight: "Svetla", themeDark: "Temna",
   calmMode: "Mirni način",
   calmModeSub: "Krajše animacije in bolj umirjene nagrade",
   waitingChests: "Neodprte skrinje",

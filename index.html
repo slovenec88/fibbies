@@ -5,9 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Fibbies · Stretch & Loot</title>
   <meta name="description" content="Fibbies: follow-along 5–10 minute stretching routines for before and after exercise, evenings and work breaks. Open treasure chests, collect cute muscle friends, keep your streak.">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a100d">
   <meta name="theme-color" content="#f5fcf8">
   <meta name="color-scheme" content="light dark">
+  <script>
+    // Paint the saved palette before the app and its language files load.
+    (() => {
+      let choice;
+      try { choice = JSON.parse(localStorage.getItem('limber.settings'))?.theme; } catch {}
+      const dark = choice === 'dark' || (choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      if (dark) document.querySelector('meta[name="theme-color"]').content = '#0a100d';
+    })();
+  </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -167,6 +176,33 @@
       <span data-i18n="noVoice"></span>
       <button class="btn tonal ripple" id="set-lang-install" hidden><span aria-hidden="true" class="ms">download</span><span data-i18n="installVoice">Install voice</span></button>
     </div>
+
+    <section class="m3-group">
+      <h3 class="m3-section" id="theme-title" data-i18n="theme">Theme</h3>
+      <div id="set-theme" role="radiogroup" aria-labelledby="theme-title">
+        <label>
+          <input type="radio" name="theme" value="system" checked>
+          <span>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg>
+            <span data-i18n="themeSystem">System</span>
+          </span>
+        </label>
+        <label>
+          <input type="radio" name="theme" value="light">
+          <span>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/></svg>
+            <span data-i18n="themeLight">Light</span>
+          </span>
+        </label>
+        <label>
+          <input type="radio" name="theme" value="dark">
+          <span>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.7 14.2A9 9 0 0 1 9.8 3.3a9 9 0 1 0 10.9 10.9Z"/></svg>
+            <span data-i18n="themeDark">Dark</span>
+          </span>
+        </label>
+      </div>
+    </section>
 
     <section class="m3-group">
       <h3 class="m3-section" data-i18n="backupSection">Your progress</h3>

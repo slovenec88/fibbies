@@ -35,6 +35,7 @@ setupInstallPrompt();
 // ---------- Storage ----------
 // All reads and writes go through js/storage.js (unreadable data is rescued, failed writes reported).
 const settingChecks = {
+  theme: value => ['system', 'light', 'dark'].includes(value),
   calm: value => typeof value === 'boolean',
   shakeGuidance: value => ['voice', 'music', 'pings', 'silent'].includes(value),
   breathPace: value => value && typeof value === 'object' && !Array.isArray(value) &&
@@ -60,10 +61,9 @@ function readSettings() {
   delete saved.scale; // Older versions saved a global duration. Each new session starts at Standard.
   return saved;
 }
-const defaults = { calm: false, voice: true, lang: getLang() };
+const defaults = { theme: 'system', calm: false, voice: true, lang: getLang() };
 const settings = { ...defaults, ...readSettings() };
-// Sound cues and vibration are always on, and the look follows the phone (light/dark) in the app's
-// own colour: these were settings once, so drop any saved choice.
+// Retired preferences, including the old custom palette.
 for (const k of ['sound', 'haptics', 'mode', 'hue', 'breathTimings']) delete settings[k];
 // Session history. Streaks are counted from it, so keep plenty: 3000 entries is years of use (~250 KB).
 const HISTORY_MAX = 3000;
@@ -82,12 +82,17 @@ function applySettings() {
     $('#calm-friend').innerHTML = critterSVG(zenny);
     document.dispatchEvent(new Event('calm-change'));
   }
-  requestAnimationFrame(updateThemeColor);
+  applyTheme();
 }
 
 const darkScheme = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const system = darkScheme.matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = settings.theme === 'system' ? system : settings.theme;
+  requestAnimationFrame(updateThemeColor);
+}
 function updateThemeColor() {
-  const theme = $(darkScheme.matches ? 'meta[name="theme-color"][media]' : 'meta[name="theme-color"]:not([media])');
+  const theme = $('meta[name="theme-color"]');
   // Resolve the surface color to rgb for <meta name="theme-color">
   const view = $('.view.active');
   if (view && view.id === 'view-done' && !calmMode()) {
@@ -108,7 +113,9 @@ function updateThemeColor() {
   theme.setAttribute('content', `rgb(${r},${g},${b})`);
   native.statusBar((r * 299 + g * 587 + b * 114) / 1000 < 128);
 }
-darkScheme.addEventListener?.('change', () => requestAnimationFrame(updateThemeColor));
+darkScheme.addEventListener?.('change', () => {
+  if (settings.theme === 'system') applyTheme();
+});
 
 // ---------- Helpers ----------
 const catOf = (id) => CATEGORIES.find((c) => c.id === id);
@@ -1613,6 +1620,7 @@ function saveSetting(key, value) {
 function syncSettings() {
   $('#set-voice').checked = settings.voice;
   $('#set-calm').checked = settings.calm;
+  for (const option of document.querySelectorAll('#set-theme input')) option.checked = option.value === settings.theme;
   syncLanguage();
 }
 function syncLanguage() {
@@ -1729,6 +1737,9 @@ function leaveSettings(returnToCaller = true) {
   refreshIfNewDay();
   showLevelNotice();
 }
+$('#set-theme').onchange = e => {
+  if (saveSetting('theme', e.target.value)) applyTheme();
+};
 $('#set-calm').onchange = e => {
   if (!saveSetting('calm',e.target.checked)) return;
   applySettings();

@@ -38,8 +38,9 @@ input, textarea { -webkit-user-select: text; user-select: text; -webkit-touch-ca
   --group-item: var(--surface-container-lowest);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root, [data-hue] {
+:root { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+:root:where([data-theme=dark]), :where(html[data-theme=dark]) [data-hue] {
     --primary: oklch(0.83 0.10 var(--h));
     --on-primary: oklch(0.30 0.07 var(--h));
     --primary-container: oklch(0.37 0.085 var(--h));
@@ -65,7 +66,6 @@ input, textarea { -webkit-user-select: text; user-select: text; -webkit-touch-ca
     --fig-far: oklch(0.56 0.07 var(--h));
     --fig-shadow: oklch(0 0 0 / 0.3);
     --group-item: var(--surface-container-high);
-  }
 }
 
 /* ========= Base ========= */
@@ -941,7 +941,7 @@ html.native, html.native body { overscroll-behavior: none; }
 .col-empty { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; color: var(--on-surface-variant); font-size: 13px; line-height: 1.4; }
 .col-empty .critter { width: 56px; height: 56px; flex: none; }
 .critter.sil { filter: brightness(0) opacity(.3); }
-@media (prefers-color-scheme: dark) { .critter.sil { filter: brightness(0) invert(1) opacity(.3); } }
+:where(html[data-theme=dark]) .critter.sil { filter: brightness(0) invert(1) opacity(.3); }
 
 .fib-sheet #fib-body { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .fs-critter.born .critter { animation: born .8s cubic-bezier(.3,1.7,.5,1) both, bob 2s ease-in-out .8s infinite; }
@@ -1249,6 +1249,29 @@ html:has(#app[inert]){overflow:hidden}
 .settings-sheet .sheet-title { font-family: var(--font-display); font-size: 30px; font-weight: 600; letter-spacing: -.01em; margin: 0 4px 4px; }
 .m3-section { font-size: 14px; font-weight: 600; color: var(--primary); margin: 15px 16px 0; letter-spacing: .01em; }
 .m3-group { display: grid; margin-top: 14px; background: var(--group-item); border-radius: 22px; }
+#set-theme {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px;
+  margin: 10px 12px 12px; padding: 4px; background: var(--surface-container); border-radius: 18px;
+}
+#set-theme label { position: relative; }
+#set-theme input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#set-theme label > span {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 3px 6px;
+  height: 100%; min-height: 46px; padding: 6px 3px; border-radius: 14px;
+  font-size: 15px; font-weight: 600; color: var(--on-surface-variant);
+  transition: background-color .16s ease-out, color .16s ease-out;
+}
+#set-theme svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+#set-theme input:checked + span { background: var(--primary); color: var(--on-primary); }
+#set-theme input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (forced-colors: active) {
+  #set-theme input:checked + span::after {
+    content: ""; position: absolute; inset: 0; border: 2px solid Highlight; border-radius: inherit; pointer-events: none;
+  }
+}
+@media (max-width: 380px) {
+  #set-theme label > span { flex-direction: column; font-size: 14px; }
+}
 .m3-item + .m3-item { border-top: 1px solid var(--surface-container); }
 .m3-item {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; text-align: left;
@@ -1923,14 +1946,8 @@ a.m3-item { text-decoration: none; }
     transition: none;
   }
 }
-@media (prefers-color-scheme: dark) {
-  #player .ring-track {
-    stroke: var(--zen-dark);
-  }
-  #player .ring-bar {
-    stroke: var(--zen-paper);
-  }
-}
+:where(html[data-theme=dark]) #player .ring-track { stroke: var(--zen-dark); }
+:where(html[data-theme=dark]) #player .ring-bar { stroke: var(--zen-paper); }
 
 /* Fibbies on a field trip */
 /* The tab bar has its own row. The browser never has to reposition a fixed
@@ -2986,9 +3003,7 @@ body:has(dialog[open], #app[inert]) .view :is(.life, .host, #dt-start) * {
 :is(#finder,#mine) button{transition:background .18s ease-out,transform .18s ease-out}
 :is(#finder,#mine) button:active{transform:scale(.97)}
 @media(max-width:350px){.areas button,.subjects button{padding-inline:10px;font-size:14px}:is(#finder,#mine) .rc-thumb{width:56px;height:56px}.finderTop h2{font-size:25px}}
-@media(prefers-color-scheme:dark){
- .place .fig{background:color-mix(in srgb,var(--hill) 21%,var(--group-item));--fig-near:var(--wash)}
-}
+:where(html[data-theme=dark]) .place .fig{background:color-mix(in srgb,var(--hill) 21%,var(--group-item));--fig-near:var(--wash)}
 @media(prefers-reduced-motion:reduce){:is(#finder,#mine) *{transition:none!important}}
 #catalog[data-safety=no] ~ .footnote{display:none}
 #finder .finderTop{background:var(--surface)}

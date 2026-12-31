@@ -10,7 +10,7 @@ The current app is the visual reference. The behavior below should be understand
 | --- | --- | --- |
 | **Workouts** · **Vaje** | Daily habitat, goals and body areas, last workout, favorites and flexibility check | One vertical scroll. Keep search and filters in results, installation in Settings. |
 | **Album** | All discovered families and their forms, filters and available pairs | A full tab with a detail sheet for one Fibbie. Keep one collection rather than duplicating it in a journal. |
-| **Settings** · **Nastavitve** | Voice, Calm mode, language, backups and app info | Keep the bottom bar visible. Changes save immediately. |
+| **Settings** · **Nastavitve** | Voice, Calm mode, language, theme, backups and app info | Keep the bottom bar visible. Changes save immediately. |
 
 Keep the bottom bar anchored through scrolling, browser toolbar changes, resizing and Back, including Firefox on Android. Respect the bottom safe area and restore each tab’s scroll position. Use the animated mascot on Workouts and Hippy and Zenny together on Album. Show both first forms without frames. On selection they lean toward each other, Zenny following a beat later, then settle. Keep their labels and selected state readable without motion.
 
@@ -67,7 +67,9 @@ Use [app.js](../js/app.js) for session eligibility and [rewards.js](../js/reward
 
 ## Visual language and motion
 
-Use Atkinson Hyperlegible Next and the existing Material You tonal pairs in [styles.css](../styles.css). Follow the system theme. Keep text readable over artwork, including the next exercise in dark mode. Reuse the app’s rounded silhouettes, expressive faces, local illustrations and familiar controls. Let a row stay a row when a card, badge, extra heading or floating action would repeat it.
+Use Atkinson Hyperlegible Next and the existing Material You tonal pairs in [styles.css](../styles.css). Keep text readable over artwork in both themes. Reuse the app’s rounded silhouettes, expressive faces, local illustrations and familiar controls. Let a row stay a row when a card, badge, extra heading or floating action would repeat it.
+
+Offer **System**, **Light** and **Dark** under Theme in Settings. Default to System and follow device changes while it is selected. Apply a manual choice immediately and keep it across launches, including the first paint. Keep the browser and status bar in sync. Calm mode and the Mindfulness dimmer are independent of this preference.
 
 Start a design review with the question “What can I do here?” Keep the primary action visible and label it with the result. Avoid a stack of instruction chips, duplicate calls to action and horizontal carousels inside the main vertical flow. Preserve room for the mascot, the body demonstrating a move and the expressive details of a friend.
 
@@ -126,6 +128,7 @@ The [full-body shaking review](somatic-practices.md) lives in Mindfulness. Use l
 14. **Compare lengths.** Open Runner’s Warm-Up and verify 4:52, 5:54 and 6:52. Check Tight Hips at 5:14, 6:22 and 7:31. Each choice updates Start and the individual move times. For HIIT 45/15, verify 23:14, 28:59 and 34:44 with the same intervals. In a fresh Firefox session open Full-body shaking and tap Dim once.
 15. **Leave halfway.** Pause Standard box breathing at 32 seconds and go Back. Expect one chest on Home and 0:32 in History. Start again from History and verify that Standard is selected. Dismiss setup and check that the chest count stays the same.
 16. **Compare rewards.** With other bonuses equal, 15 minutes of slow breathing earns three times the fibers and XP of five minutes. Restore a chest earned with the old Max bonus and check that opening it displays the original total without changing the balance.
+17. **Choose a theme.** Set the device to Dark and Fibbies to Light. Reopen the app and check the light palette on Workouts, Album and Settings. Switch to System, then change the device theme and verify the app follows without a reload.
 
 ## Review and delivery
 

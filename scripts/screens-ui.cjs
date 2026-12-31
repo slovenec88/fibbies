@@ -217,8 +217,50 @@ async function run(browser) {
   assert.equal(await page.getAttribute('#lang-current', 'lang'), 'sl');
   await click('#set-calm');
   assert.equal(await page.evaluate(() => localStorage.getItem('fibbies.rescue.limber.settings')), damaged);
+
+  // Follow the device until a theme is explicitly chosen. Check the first
+  // paint before the module runs, including with the opposite device palette.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const palette = scheme => page.waitForFunction(expected =>
+    getComputedStyle(document.documentElement).colorScheme === expected, scheme);
+  await palette('dark');
+  assert.ok(await page.isChecked('#set-theme [value=system]'));
+  await page.press('#set-theme [value=system]', 'ArrowRight');
+  await palette('light');
+  assert.ok(await page.isChecked('#set-theme [value=light]'));
+  assert.ok(await page.isChecked('#set-calm'));
+  const pending = page.waitForRequest('**/js/app.js');
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route('**/js/app.js', async route => { await gate; await route.fallback(); }, { times: 1 });
+  const restart = page.reload();
+  await pending;
+  try { assert.equal(await page.getAttribute('html', 'data-theme'), 'light'); }
+  finally { release(); }
+  await restart;
+  await page.waitForSelector('#sheet-settings');
+  assert.ok(await page.isChecked('#set-theme [value=light]'));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await click('#set-theme [value=dark]');
+  await palette('dark');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.emulateMedia({ colorScheme: 'light' });
+  assert.equal(await page.getAttribute('html', 'data-theme'), 'dark');
+  await click('#set-theme [value=system]');
+  await palette('light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await palette('dark');
+  assert.ok(await page.isChecked('#set-theme [value=system]'));
+  if (browser.browserType() === chromium) {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await click('#set-theme [value=dark]');
+    await page.locator('#set-theme [value=dark]').blur();
+    const marked = await page.locator('#set-theme label > span').evaluateAll(options =>
+      options.map(el => getComputedStyle(el, '::after').borderTopStyle === 'solid'));
+    assert.deepEqual(marked, [false, false, true]);
+  }
   assert.deepEqual(errors, []);
-  console.log('Passed direct-link settings, recovery, translation, day rollover, resume, launch and narrow greetings');
+  console.log('Passed direct-link settings, themes, recovery, translation, day rollover, resume, launch and narrow greetings');
 }
 
 (async () => {
