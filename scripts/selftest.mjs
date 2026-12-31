@@ -658,6 +658,84 @@ await test('regularity counts active days once and never stacks with a daily str
     routine: { cat }, holdSecs: 300, ratio: 1, secs, skips: 0, scale: 1, priorToday: new Set(prior),
     firstToday: !prior.length, streak: 1, profile,
   }, () => roll);
+  await test('evolutions: one practice wakes all families, opening a saved chest never does', async () => {
+    const { awakeCount, countOf, groups, mergeFibbies } = await import(new URL('fibbies.js', root));
+    const keys = ['hippy@1', 'hippy@1', 'hippy@2', 'hippy@3', 'zenny@1', 'zenny@1'];
+    reset({ 'limber.profile': JSON.stringify({ ...prof(), fibs: keys.map(k => ({ k })) }) });
+    const p = loadProfile([]);
+    assert.deepEqual(mergeFibbies(p, 'hippy@1'), { key: 'hippy@2', isNew: false });
+    assert.equal(countOf(p, 'hippy@2'), 2);
+    assert.equal(awakeCount(p, 'hippy@2'), 1);
+    assert.equal(groups(p).find(g => g.key === 'hippy@2').canMerge, false);
+    assert.equal(mergeFibbies(p, 'hippy@2'), null);
+    assert.ok(mergeFibbies(p, 'zenny@1'));
+    assert.ok(saveProfile(p));
+    const backup = S.makeBackupCode();
+    reset({});
+    S.replaceProgress(S.readBackupCode(backup).data);
+    const restored = loadProfile([]);
+    assert.deepEqual(restored, p);
+    applyReward(restored, { total: 0, chest: false });
+    const reward = run('breath', [], restored);
+    assert.equal(mergeFibbies(restored, 'hippy@2'), null);
+    assert.equal(awakeCount(restored, 'zenny@2'), 0);
+
+    const saved = bankChest(restored, reward, 'reef');
+    assert.equal(awakeCount(restored, 'zenny@2'), 1);
+    assert.equal(groups(restored).find(g => g.key === 'hippy@2').canMerge, true);
+    assert.ok(mergeFibbies(restored, 'hippy@2'));
+    assert.equal(mergeFibbies(restored, 'hippy@3'), null);
+    assert.ok(openBankedChest(restored, saved.id));
+    assert.equal(mergeFibbies(restored, 'hippy@3'), null);
+    applyReward(restored, run('strength', [], restored));
+    assert.deepEqual(mergeFibbies(restored, 'hippy@3'), { key: 'hippy@4', isNew: true });
+    assert.equal(awakeCount(restored, 'hippy@4'), 0);
+    applyReward(restored, run('after', [], restored));
+    assert.equal(awakeCount(restored, 'hippy@4'), 1);
+    assert.equal(groups(restored).find(g => g.key === 'hippy@4').canMerge, false);
+  });
+  await test('evolutions: a resting copy survives a merge of two awake copies of its form', async () => {
+    const { awakeCount, mergeFibbies } = await import(new URL('fibbies.js', root));
+    const p = prof();
+    const resting = { k: 'g_8@2', sleeping: true };
+    p.fibs.push(resting, { k: 'g_8@2' }, { k: 'g_8@2' });
+    assert.equal(awakeCount(p, 'g_8@2'), 2);
+    assert.ok(mergeFibbies(p, 'g_8@2'));
+    assert.equal(p.fibs[0], resting);
+    assert.deepEqual(p.fibs.map(f => [f.k, f.sleeping]), [['g_8@2', true], ['g_8@3', true]]);
+  });
+  await test('album: two awake copies take priority over a sleeping third copy', async () => {
+    const { albumHTML, formsHTML } = await import(new URL('friends-ui.js', root));
+    const { t } = await import(new URL('i18n.js', root));
+    const p = prof();
+    p.fibs.push({ k:'hippy@2' }, { k:'hippy@2' }, { k:'hippy@2', sleeping:true });
+    for (const filter of ['original','all','pairs']) {
+      const tiles = albumHTML(p, filter, 'glade');
+      assert.ok(tiles.includes('data-fib="hippy@2"'));
+      assert.ok(!tiles.includes(t('friendSleeping')));
+      if (filter === 'original') assert.match(tiles, /×2</);
+    }
+    assert.ok(!formsHTML(p, 'hippy', 2).includes(t('friendSleeping')));
+    p.fibs.shift();
+    assert.ok(albumHTML(p, 'original', 'glade').includes(t('friendSleeping')));
+    assert.doesNotMatch(albumHTML(p, 'pairs', 'glade'), /data-fib=/);
+  });
+  await test('album: a fresh catch gets the highlight while its evolved form sleeps', async () => {
+    const { albumHTML } = await import(new URL('friends-ui.js', root));
+    const p = { ...prof(), catches: [{ k: 'hippy@1', at: 5 }] };
+    p.fibs.push({ k:'hippy@2', sleeping:true }, { k:'hippy@2' }, { k:'hippy@1' });
+    assert.match(albumHTML(p, 'all', 'glade', 'hippy'), /data-fib="hippy@1"/);
+    assert.match(albumHTML(p, 'all', 'glade'), /data-fib="hippy@2"/);
+    assert.doesNotMatch(albumHTML(p, 'pairs', 'glade'), /data-fib=/);
+    p.fibs.push({ k:'hippy@1' });
+    assert.match(albumHTML(p, 'pairs', 'glade'), /data-fib="hippy@1"/);
+  });
+  await test('evolutions: reject invalid sleep in backups and rescue owned copies on device', () => {
+    const p = { ...prof(), fibs: [{ k: 'hippy@1', sleeping: true }, { k: 'hippy@2', sleeping: 'no' }] };
+    reset({ 'limber.profile': JSON.stringify(p) });
+    assert.throws(() => S.makeBackupCode(), /Invalid progress/);
+    assert.deepEqual(loadProfile([]).fibs, [{ k: 'hippy@1' }, { k: 'hippy@2' }]);
+  });
   await test('rewards: Max earns for extra time with no extra multiplier, even from an older caller', () => {
     const earn = (seconds, scale) => computeReward({ holdSecs: seconds, secs: seconds, ratio: 1, skips: 0,
       scale, priorToday: new Set(), profile: prof() }, () => .5);
@@ -1161,8 +1239,16 @@ await test('regularity counts active days once and never stacks with a daily str
         applyReward(p, reward);
         for (let stage = 1; stage <= 3; stage++) mergeFibbies(p, keyOf(sp, stage));
       }
+      // Eight catches still suffice. The last two merges happen after
+      // practices that earn a different friend, regardless of habitat.
+      for (const stage of [2, 3]) {
+        assert.equal(mergeFibbies(p, keyOf(sp, stage)), null);
+        catchOne(p, 'quaddy');
+        assert.ok(mergeFibbies(p, keyOf(sp, stage)));
+      }
       assert.equal(countOf(p, keyOf(sp, 4)), 1);
-      assert.equal(p.fibs.length, 1);
+      assert.equal(countOf(p, 'quaddy@1'), 2);
+      assert.equal(p.fibs.length, 3);
     }
   });
 

@@ -17,23 +17,30 @@ export function onPracticeClose(dialog, finish) {
   };
 }
 
+// Again reuses the controls. Only the current result can add a shortcut.
+const results = new WeakMap();
 export function clearScene(dialog) {
+  results.delete(dialog);
   dialog.querySelector('.open-saved')?.remove();
   delete dialog.dataset.gift;
 }
 
 // The original practice scene, Done and Again stay in place. A chest is
 // already safe on Home before the optional shortcut is shown.
-export function settle(dialog, detail) {
+export async function settle(dialog, detail) {
   // Back and Close can save a qualifying practice after its player has gone.
   // Retry that exact practice without attaching a shortcut to a different one.
   const controls = dialog?.querySelector('.br-controls');
+  if (dialog) results.set(dialog, detail);
+  const current = () => controls?.isConnected && dialog.open && results.get(dialog) === detail;
   detail.retry = () => {
-    if (!detail.reward) settle(controls?.isConnected ? dialog : null, detail);
+    if (!detail.reward) settle(current() ? dialog : null, detail);
   };
   document.dispatchEvent(new CustomEvent('practice-complete', { detail }));
+  await detail.saving;
   const r = detail.reward;
-  if (!r?.id || !dialog?.open) return;
+  // Done or Again may have already left this result while the save was queued.
+  if (!r?.id || !current()) return;
   dialog.dataset.gift = 'saved';
   const open = document.createElement('button');
   open.className = 'open-saved';

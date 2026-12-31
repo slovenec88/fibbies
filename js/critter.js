@@ -47,9 +47,12 @@ function eye(cx, cy, k, pupil) {
 const closedEye = (cx, cy) => `<path d="M${cx - 7} ${cy + 1} q7 6 14 0" stroke="${INK}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
 const star = (x, y, r, fill) => `<path d="M${x} ${y - r} L${x + r * 0.3} ${y - r * 0.3} L${x + r} ${y} L${x + r * 0.3} ${y + r * 0.3} L${x} ${y + r} L${x - r * 0.3} ${y + r * 0.3} L${x - r} ${y} L${x - r * 0.3} ${y - r * 0.3}Z" fill="${fill}"/>`;
 
-function face(g, fy, W, pupil) {
+function face(g, fy, W, pupil, sleeping) {
   let eyes;
-  switch (g.eyes) {
+  if (sleeping) {
+    const positions = g.eyes === 'cyclops' ? [60] : g.eyes === 'three' ? [42,60,78] : [47,73];
+    eyes = positions.map(x => closedEye(x, fy)).join('');
+  } else switch (g.eyes) {
     case 'big': eyes = eye(46, fy, 1.2, pupil) + eye(74, fy, 1.2, pupil); break;
     case 'sparkle': eyes = eye(47, fy, 1, pupil) + eye(73, fy, 1, pupil) + star(51, fy - 3, 3.6, '#fff') + star(77, fy - 3, 3.6, '#fff'); break;
     case 'sleepy': eyes = closedEye(47, fy) + closedEye(73, fy); break;
@@ -59,13 +62,16 @@ function face(g, fy, W, pupil) {
     default: eyes = eye(47, fy, 1, pupil) + eye(73, fy, 1, pupil);
   }
   if (g.head === 'frog' && g.eyes === 'round') {
-    eyes = eye(39, fy - 22, 1.1, pupil) + eye(81, fy - 22, 1.1, pupil)
+    eyes = [39, 81].map(x => sleeping ? closedEye(x, fy - 22) : eye(x, fy - 22, 1.1, pupil)).join('')
       + `<path d="M56 ${fy}v1M64 ${fy}v1" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`;
   }
   const my = fy + 12;
   let mouth;
   const w = `<path d="M53.5 ${my} q3.25 4.2 6.5 0 q3.25 4.2 6.5 0" stroke="${INK}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-  switch (g.mouth) {
+  if (sleeping) {
+    mouth = `<g class="nap-mouth"><ellipse cx="60" cy="${my}" rx="3.5" ry="3" fill="${INK}"/>
+      <ellipse cx="60" cy="${my + 1.3}" rx="2.2" ry="1.2" fill="#ff98a4"/></g>`;
+  } else switch (g.mouth) {
     case 'smile': mouth = `<path d="M53 ${my} q7 7 14 0" stroke="${INK}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`; break;
     case 'open': mouth = `<path d="M53.5 ${my} q6.5 11 13 0 z" fill="${INK}"/><ellipse cx="60" cy="${my + 4.6}" rx="3.4" ry="2" fill="#ff8fab"/>`; break;
     case 'tongue': mouth = `${w}<path d="M57.5 ${my + 2.2} q2.5 6 5 0 z" fill="#ff6f91"/>`; break;
@@ -74,8 +80,9 @@ function face(g, fy, W, pupil) {
     default: mouth = w;
   }
   const cx = Math.min(25, W / 2 - 9);
-  const cheeks = g.cheeks === false ? '' : `<ellipse cx="${60 - cx}" cy="${fy + 13}" rx="6.5" ry="3.8" fill="#ff8fab" opacity=".75"/>
-    <ellipse cx="${60 + cx}" cy="${fy + 13}" rx="6.5" ry="3.8" fill="#ff8fab" opacity=".75"/>`;
+  const cy = fy + (sleeping ? 9 : 13);
+  const cheeks = g.cheeks === false ? '' : `<ellipse cx="${60 - cx}" cy="${cy}" rx="6.5" ry="3.8" fill="#ff8fab" opacity=".75"/>
+    <ellipse cx="${60 + cx}" cy="${cy}" rx="6.5" ry="3.8" fill="#ff8fab" opacity=".75"/>`;
   const glasses = g.acc === 'glasses' && !['cyclops', 'three'].includes(g.eyes)
     ? `<circle cx="47" cy="${fy}" r="12" fill="#fff" fill-opacity=".15" stroke="${INK}" stroke-width="2.6"/><circle cx="73" cy="${fy}" r="12" fill="#fff" fill-opacity=".15" stroke="${INK}" stroke-width="2.6"/><path d="M59 ${fy - 1} q1 -2 2 0" stroke="${INK}" stroke-width="2.6" fill="none"/>`
     : '';
@@ -250,11 +257,42 @@ function wings(kind, W, yT, H, hue2) {
   return [-1, 1].map((sd) => `<ellipse cx="${60 + sd * (x + 2)}" cy="${y}" rx="14" ry="9" fill="#fff" stroke="#c9d6ff" stroke-width="2" transform="rotate(${sd * 25} ${60 + sd * (x + 2)} ${y})"/>`).join('');
 }
 
+// A curled leaf and a tiny star pillow. Keep the whole sleeping pose in
+// the drawing itself so it works in static Album portraits as well.
+const nest = `<ellipse cx="60" cy="112" rx="46" ry="6" fill="#173330" opacity=".16"/>
+  <path d="M6 80Q34 95 59 94T115 78C110 111 88 115 59 115Q16 116 6 80Z" fill="#238b72"/>
+  <path d="M6 80Q38 70 66 86Q93 73 115 78Q67 130 6 80Z" fill="#85dfaf"/>
+  <path d="M6 80Q64 107 115 78Q64 121 6 80Z" fill="#c5f8c3"/>`;
+const tuck = `<path d="M16 98Q45 109 98 101Q92 116 59 115Q31 114 16 98Z" fill="#53bf92"/>
+  <path d="M30 105Q44 111 58 110" stroke="#9ce6b8" stroke-width="2.8" stroke-linecap="round" fill="none"/>`;
+const dreams = `<g class="nap-dreams" fill="none" stroke="#40345f" stroke-linejoin="round" stroke-linecap="round">
+  <g class="nap-z"><path d="M96 24l8 -2 -6 11 8 -2" stroke-width="6.5"/><path d="M96 24l8 -2 -6 11 8 -2" stroke="#fff9dc" stroke-width="3.4"/></g>
+  <g class="nap-z"><path d="M107 0l13 2 -15 12 13 2" stroke-width="8"/><path d="M107 0l13 2 -15 12 13 2" stroke="white" stroke-width="4.4"/></g>
+  </g>`;
+function hug(g, width, fy, body, dark) {
+  const pillow = ['medal', 'bolt'].includes(g.acc) ? '' : `
+    <path d="M-5 -7Q0 -20 5 -7Q22 -7 12 3L10 5Q15 20 0 12Q-15 20 -10 5Q-23 -7 -5 -7Z" fill="#ffc056"/>
+    <path d="M-5 -7Q0 -20 5 -7Q22 -7 12 2L8 4Q13 17 0 9Q-14 17 -8 4Q-23 -7 -5 -7Z" fill="#ffe584"/>
+    <path d="M-4 -5L-1 -9M-9 -4l-2 1" stroke="#fffad5" stroke-width="2.5" stroke-linecap="round"/>`;
+  const arms = [-1,1].map(side => `<g transform="scale(${side} 1)">
+    <path d="M${width / 2 - 3} -12Q${width / 2 + 5} 5 13 3" fill="none" stroke="${dark}" stroke-linecap="round" stroke-width="9"/>
+    <circle cx="13" cy="3" r="6.5" fill="${body}"/>
+    ${g.acc === 'wristbands' ? '<path d="M21 -2v9" stroke="#4cc9f0" stroke-width="3"/>' : ''}
+    </g>`).join('');
+  return `<g class="nap-hug"><g transform="translate(60 ${fy + 29})">${pillow}${arms}</g></g>`;
+}
+
+// A few originals have their own colours (a snowman is white).
+export function bodyColor(f) {
+  return f.genome.body || `oklch(0.84 ${f.stage >= 4 ? 0.16 : 0.13} ${f.genome.hue})`;
+}
+
 /**
  * SVG string for a Fibbie (from fibbie() in fibbies.js).
  * opts.locked draws a "?" placeholder; opts.className adds classes (e.g. 'sil' for a silhouette).
+ * opts.sleeping tucks the same form into a leaf, including on static portraits.
  */
-export function critterSVG(f, { locked = false, className = '' } = {}) {
+export function critterSVG(f, { locked = false, className = '', sleeping = false } = {}) {
   if (locked || !f) {
     return `<svg viewBox="-10 -14 140 140" class="critter ${className}" aria-hidden="true">
       <ellipse cx="60" cy="112" rx="30" ry="5" fill="#000" opacity=".1"/>
@@ -265,8 +303,7 @@ export function critterSVG(f, { locked = false, className = '' } = {}) {
   const s = SHAPE[g.shape] || SHAPE.bean;
   const { d, rect, yT } = bodyPath(s);
   const W = s.W;
-  const chroma = f.stage >= 4 ? 0.16 : 0.13;
-  const body = g.body || `oklch(0.84 ${chroma} ${g.hue})`; // a few originals have their own colours (a snowman is white)
+  const body = bodyColor(f);
   const dark = g.dark || `oklch(0.66 0.15 ${g.hue})`;
   const pupil = f.glow >= 2 && !f.classic ? `oklch(0.42 0.16 ${g.hue2})` : INK;
   const fy = yT + s.H * (g.shape === 'drop' || g.shape === 'pear' ? 0.5 : 0.42);
@@ -281,7 +318,7 @@ export function critterSVG(f, { locked = false, className = '' } = {}) {
     wave: [[-hx, yT + 2, -(W / 2 + 4), yT + 14], [W / 2 + 14, yT + s.H * 0.66, W / 2 + 12, yT + s.H * 0.46]],
     out: [[-(W / 2 + 18), yT + s.H * 0.36, -(W / 2 + 10), sy + 6], [W / 2 + 18, yT + s.H * 0.36, W / 2 + 10, sy + 6]],
   }[g.arms || 'up'] || [];
-  const arms = hands.map(([x, y, cx, cy], i) => {
+  const arms = sleeping ? '' : hands.map(([x, y, cx, cy], i) => {
     const sx = 60 + (i ? 1 : -1) * (W / 2 - 8);
     return `<path d="M${sx} ${sy} Q${60 + cx} ${cy} ${60 + x} ${y}" stroke="${dark}" stroke-width="9" fill="none" stroke-linecap="round"/><circle cx="${60 + x}" cy="${y}" r="6.5" fill="${body}"/>`
       + (g.acc === 'wristbands' ? `<circle cx="${60 + x + (i ? 1 : -1)}" cy="${y + 4}" r="7" fill="#fff" fill-opacity="0" stroke="#4cc9f0" stroke-width="3"/>` : '');
@@ -307,10 +344,7 @@ export function critterSVG(f, { locked = false, className = '' } = {}) {
     ? [[12, 20, 5], [108, 12, 4], [112, 70, 3.5]].slice(0, f.glow).map(([x, y, r]) => star(x, y, r, '#ffd60a')).join('') : '';
   const scale = art ? 1 : [1, 1, 1.04, 1.08, 1.1][f.stage] || 1;
 
-  return `<svg viewBox="-10 -14 140 140" class="critter ${className}" aria-hidden="true">
-    ${aura}
-    <ellipse cx="60" cy="112" rx="${W * 0.45}" ry="5" fill="#000" opacity=".1"/>
-    <g transform="translate(60 110) scale(${scale}) translate(-60 -110)">
+  const figure = `<g transform="translate(60 110) scale(${scale}) translate(-60 -110)">
     ${wingKind ? wings(wingKind, W, yT, s.H, g.hue2) : ''}
     ${halo}${art?.back || ''}
     ${headBehind(g, W, yT, body, dark)}
@@ -321,12 +355,24 @@ export function critterSVG(f, { locked = false, className = '' } = {}) {
     <g clip-path="url(#${id}c)">${pattern(g, s, yT, fy)}${scarf}</g>
     <ellipse cx="60" cy="${yT + s.H * 0.62}" rx="${W * 0.32}" ry="${s.H * 0.24}" fill="#fff" opacity=".28"/>
     <path d="M${60 - W * 0.32} ${yT + 12} q6 -5 13 -3 M${60 - W * 0.35} ${yT + 22} q4 -3 8 -2" stroke="#fff" stroke-opacity=".55" stroke-width="3" fill="none" stroke-linecap="round"/>
-    ${face(g, fy, W, pupil)}
+    ${face(g, fy, W, pupil, sleeping)}
     ${festive(g.acc, fy)}
     ${headFront(g, yT)}
     ${topAcc}${art?.front || ''}
     ${lowerAccessory(g.acc)}
-    </g>
+    ${sleeping ? hug(g, W, fy, body, dark) : ''}
+    </g>`;
+  if (sleeping) return `<svg viewBox="-10 -14 140 140" class="critter sleeping ${className}" aria-hidden="true">
+    ${aura}<g transform="translate(0 3)">${nest}</g>
+    <g class="nap-turn"><g class="nap-breathe">
+      <g transform="translate(60 72) rotate(-23) scale(.94 .9) translate(-60 -70)">${figure}</g>
+    </g></g>
+    <g transform="translate(0 3)">${tuck}</g>${dreams}
+  </svg>`;
+  return `<svg viewBox="-10 -14 140 140" class="critter ${className}" aria-hidden="true">
+    ${aura}
+    <ellipse cx="60" cy="112" rx="${W * 0.45}" ry="5" fill="#000" opacity=".1"/>
+    ${figure}
     ${sparkles}
   </svg>`;
 }

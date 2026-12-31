@@ -4,6 +4,7 @@ import { calmMode, calmReveal } from './calm-motion.js';
 import { levelMeter } from './level-meter.js';
 // The end-of-session payoff: chest drop, open, count-up, multipliers, loot, XP.
 import { TIERS } from './rewards.js';
+import { withProfileLock } from './storage.js';
 import { critterSVG, chestSVG, esc, stars } from './critter.js';
 import { fx, voiceGuide, haptics } from './audio.js';
 import { t, getLang, numLocale } from './i18n.js';
@@ -79,19 +80,19 @@ export function playReward(root, rw, { stats = [], onHome, onAgain, onOpen, onLa
   }
   // A stored chest stays in the queue until the lid opens or the user skips.
   // A failed save or an already claimed chest must never show a second payout.
-  function claim() {
-    if (!alive) return false;
-    if (!onOpen) return true;
-    const open = onOpen;
-    onOpen = null;
-    let fresh;
-    try { fresh = open(); }
-    finally { if (!fresh) { stop(); onLater?.(); } }
-    if (!fresh || !alive) return false;
-    rw = fresh;
-    $('#rw-later').remove();
-    $('#rw-skip span').textContent = t('skip');
-    return true;
+  let claiming;
+  async function claim() {
+    if (!alive || !onOpen) return alive;
+    // The animation and Skip can reach the same lid while a merge is saving.
+    claiming ??= withProfileLock(() => alive && onOpen()).then(fresh => {
+      if (!alive) return;
+      if (!fresh) { stop(); onLater?.(); return; }
+      rw = fresh;
+      $('#rw-later').remove();
+      $('#rw-skip span').textContent = t('skip');
+    });
+    await claiming;
+    return alive;
   }
   if (onOpen) $('#rw-later').onclick = () => { stop(); onLater?.(); };
   $('#rw-home').onclick = () => { stop(); onHome(); };
@@ -102,8 +103,8 @@ export function playReward(root, rw, { stats = [], onHome, onAgain, onOpen, onLa
     const chest = $('.rw-chest');
     const lid = $('.chest-lid');
     let hits = 0;
-    function reveal() {
-      if (!claim()) return;
+    async function reveal() {
+      if (!(await claim()) || wrap.classList.contains('opened')) return;
       releasePull?.();
       releasePull = null;
       $('#rw-skip').hidden = true;
@@ -173,8 +174,8 @@ export function playReward(root, rw, { stats = [], onHome, onAgain, onOpen, onLa
   wrap.dataset.power = ['0', '2', '3', '3'][rw.tier]; // light, rays and glow: wooden gentle, rare bright, epic and legendary full
   // Pulls never cut the show short; only this small Skip button does.
   let skipped = false;
-  $('#rw-skip').onclick = () => {
-    if (!claim()) return;
+  $('#rw-skip').onclick = async () => {
+    if (!(await claim()) || skipped) return;
     fast = true;
     skipped = true;
     $('#rw-skip').hidden = true;
@@ -458,7 +459,7 @@ export function playReward(root, rw, { stats = [], onHome, onAgain, onOpen, onLa
     brighten(0.75, chargeMs);
     { const c = centerOf($('.rw-chest')); vfx.implode(c.x, c.y, lv(18, 45, 90), chargeMs); }
     await sleep(chargeMs);
-    if (!claim()) return;
+    if (!(await claim())) return;
     updateLevel = levelMeter($('.rw-level'), rw);
     flash();
     brighten(0.9, 400);

@@ -13,8 +13,9 @@ import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
 import { wakeLock } from './wakelock.js';
 import { Session } from './session.js';
 import { bankChest, peekBankedChest, openBankedChest, loadProfile, saveProfile, computeReward, regularDays, applyReward, dailyHabitat, todaysCats, counts, levelProgress, fmtBig, xpLabel, QUESTS, dailyBonus, LONG_SECS, TIERS } from './rewards.js';
-import { formsHTML, albumHTML, setupFriendPlay } from './friends-ui.js';
-import { fibbie, parseKey, countOf, mergeFibbies, MAX_STAGE } from './fibbies.js';
+import { formsHTML, albumHTML } from './friends-ui.js';
+import { fibbie, parseKey, countOf, awakeCount, mergeFibbies, MAX_STAGE } from './fibbies.js';
+import { friendScene } from './friend-scene.js';
 import { FLEX_TESTS, WEEK_DAYS, loadFlex, saveFlex, scoreOf, levelOf, cleanAnswer, imbalances, daysSinceLast, fmtDay, flexChartSVG, chartPoints } from './flex.js';
 import { critterSVG, chestSVG, esc, stars } from './critter.js';
 import { calmMode, calmMs, calmReveal } from './calm-motion.js';
@@ -23,7 +24,7 @@ import { playReward } from './reward-screen.js';
 import { playMerge } from './merge-fx.js';
 import { native, isNative } from './native.js';
 import { t, LANGS, getLang, setLang, onLangChange, translateDom, numLocale } from './i18n.js';
-import { readJSON, writeJSON, historySchema, favoritesSchema, saveSession, onSaveFail, requestPersistence, makeBackupCode, readBackupCode, replaceProgress, xpOf } from './storage.js';
+import { readJSON, writeJSON, historySchema, favoritesSchema, saveSession, withProfileLock, savingProfile, onSaveFail, requestPersistence, makeBackupCode, readBackupCode, replaceProgress, xpOf } from './storage.js';
 import { exerciseGuide, localizeContent } from './localize.js';
 import { setupInstallPrompt } from './install.js';
 import { setupPal, palTap, palContext, palWelcome, hidePalNote } from './pal.js';
@@ -238,7 +239,8 @@ let currentView = null;
 let quietReturn = false;
 let pendingReload = false; // a new app version is waiting for a safe moment to load
 // Nothing in progress that a reload would lose: a session, the chest show, or any open sheet or dialog.
-const safeToReload = () => settingsView.hidden && !session && !rewardPlayer && !document.querySelector('dialog[open]');
+const safeToReload = () => settingsView.hidden && !session && !rewardPlayer && !savingProfile()
+  && !$('#breathe').onclose && !document.querySelector('dialog[open]');
 // Scroll position of each screen (by URL), so Back returns to where you were instead of the top.
 // New screens opened by a tap still start at the top.
 const scrollMemory = new Map();
@@ -419,6 +421,7 @@ function animateTab(tab) {
 }
 function showTab(next) {
   hidePalNote();
+  if (next !== 'album') visitMerges.clear();
   const active=$('[data-panel][aria-current]');
   const fromSettings = active === settingsButton;
   const toSettings = next === 'settings';
@@ -493,7 +496,9 @@ function team(profile) {
   return keys.map((k,i) => {
     const { sp,stage } = parseKey(k);
     const f = fibbie(sp,stage);
-    return `<button data-fib="${esc(k)}" aria-label="${esc(f.name)}" aria-haspopup="dialog" style="--delay:-${i * .8}s">${critterSVG(f)}</button>`;
+    const sleeping = profile.fibs.some(copy => copy.k === k && copy.sleeping);
+    const label = sleeping ? f.name + ' · ' + t('friendSleeping') : f.name;
+    return `<button data-fib="${esc(k)}" aria-label="${esc(label)}" aria-haspopup="dialog" style="--delay:-${i * .8}s">${critterSVG(f, {sleeping})}</button>`;
   }).join('');
 }
 
@@ -665,17 +670,18 @@ document.addEventListener('keydown', resumeInteraction, true);
 // ---------- Fibbie sheet: details + merging ----------
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const fibSheet = $('#sheet-fib');
-const actor = $('.fs-critter', fibSheet);
 let fibKey = null;
 let merging = false;
-const playFriend = setupFriendPlay(actor, reducedMotion, () => fibSheet.open && !merging);
+const visitMerges = new Set();
+const justWoke = new Map();
+const sceneFriends = friendScene(fibSheet, () => !merging);
 function openFib(key) {
   fibKey = key;
   renderFib();
   if (!fibSheet.open) {
     fibSheet.showModal();
     fibSheet.scrollTop = 0;
-    playFriend.idle(1200 + Math.random() * 1300);
+    sceneFriends.idle(1200 + Math.random() * 1300);
   }
 }
 function renderFib(born = false, p = loadProfile()) {
@@ -683,35 +689,35 @@ function renderFib(born = false, p = loadProfile()) {
   const f = fibbie(sp, stage);
   const mineral = f.habitat === 'cave' && t('minerals')[sp];
   const n = countOf(p, fibKey);
+  const awake = awakeCount(p, fibKey);
   const next = stage < MAX_STAGE ? fibbie(sp, stage + 1) : null;
   const knowNext = next && p.dex[next.key];
-  const ready = next && n >= 2;
+  const ready = next && awake >= 2;
+  const sleeping = n > awake;
+  const waking = !sleeping && n > 0 ? justWoke.get(fibKey) : 0;
+  justWoke.delete(fibKey);
   fibSheet.dataset.habitat = f.habitat;
   $('#fib-close').classList.toggle('filled', !ready);
   $('#fib-close').classList.toggle('text', !!ready);
-  const copy = index => `<div class="fs-mini${n < index ? ' missing' : ''}">${critterSVG(f)}</div>`;
+  const copy = index => `<div class="fs-mini${awake < index ? ' missing' : ''}">${critterSVG(f)}</div>`;
   // The species keeps its home across all forms, independently of today's drop bonus.
   const scene = $('.fs-stage', fibSheet);
   if ($('.world', scene)?.dataset.region !== f.habitat) {
     $('.world', scene)?.remove();
     scene.insertAdjacentHTML('afterbegin', macro(f.habitat, 'album'));
   }
-  playFriend.reset();
-  actor.setAttribute('aria-label', f.name + ' · ' + t('friendPlay'));
-  actor.classList.toggle('born', born);
-  actor.innerHTML = critterSVG(f);
-  $('.fs-fx', scene).replaceChildren();
+  sceneFriends.show(f, { n, awake, born, waking });
   $('#fib-info').innerHTML = `
     <h2 class="fs-name" id="friend-name">${esc(f.name)}</h2>
     <div class="fs-chips"><span class="rar-chip" data-r="${f.rarity}">${esc(f.rarityLabel)}</span>${mineral ? `<span class="fs-mineral">${esc(mineral)}</span>` : ''}${stars(stage)}</div>
     <p class="fs-blurb">${esc(f.blurb)}</p>
-    ${next ? `<div class="fs-evo">
+    ${next && (ready || sleeping) ? '' : next ? `<div class="fs-evo">
       <div class="fs-pair" aria-hidden="true">${copy(1)}<b>+</b>${copy(2)}
         <span class="ms">arrow_forward</span>
         <div class="fs-mini result">${critterSVG(next, { className: knowNext ? '' : 'sil' })}${knowNext ? '' : '<b>?</b>'}</div>
       </div>
       <div class="fs-status"><strong>${t('nextForm', { n: stage + 1 })} · ${Math.min(n, 2)}/2</strong>
-        ${ready ? (knowNext ? esc(next.name) : t('friendsPair')) : n ? t('needOne') : t('friendsMerged')}
+        ${n ? t('needOne') : t('friendsMerged')}
       </div>
     </div>` : `<div class="fs-max"><span aria-hidden="true" class="ms filled">workspace_premium</span>${t('maxEvo')}</div>`}
     <div class="fs-progress"><b>${t('stageN', { n: stage })}</b><span class="fs-owned">${t('owned', { n })}</span></div>
@@ -725,18 +731,18 @@ async function doMerge() {
   const key = fibKey;
   const { sp, stage } = parseKey(key);
   const profile = loadProfile();
-  if (countOf(profile, key) < 2 || stage >= MAX_STAGE) {
+  if (awakeCount(profile, key) < 2 || stage >= MAX_STAGE) {
     // Another tab may have merged the pair before its storage event arrived.
     renderFib(false, profile);
     return;
   }
   merging = true;
-  playFriend.reset();
+  sceneFriends.stop();
   try {
     await runMerge(key, sp, stage);
   } finally {
     merging = false;
-    playFriend.idle();
+    sceneFriends.idle();
   }
 }
 async function runMerge(key, sp, stage) {
@@ -744,41 +750,34 @@ async function runMerge(key, sp, stage) {
   const f = fibbie(sp, stage);
   $('#fs-merge').disabled = true;
   let failed = false;
+  const bonus = !albumPage.hidden && !visitMerges.has(sp) ? Math.min(2, visitMerges.size) : 0;
   const merged = await playMerge($('#merge-fx'), f, fibbie(sp, stage + 1), () => {
     const p = loadProfile();
     const res = mergeFibbies(p, key);
     if (!res) return false;
     if (!saveProfile(p)) { failed = true; return false; }
+    if (!albumPage.hidden) visitMerges.add(sp);
     fibKey = res.key;
     return true;
-  });
+  }, bonus);
   if (!merged) {
     renderFib();
     if (failed) retrySave(doMerge);
+    else if (fibSheet.open) ($('#fs-merge') || $('#fib-close')).focus({ preventScroll: true });
     return;
   }
   const profile = loadProfile(log);
-  renderFib(!calmMode(), profile);
-  const fxl = $('#fib-body .fs-fx');
-  for (let i = 0; !calmMode() && i < 22; i++) {
-    const el = document.createElement('i');
-    const ang = (i / 22) * Math.PI * 2;
-    const d = 70 + Math.random() * 50;
-    el.style.setProperty('--tx', `${Math.cos(ang) * d}px`);
-    el.style.setProperty('--ty', `${Math.sin(ang) * d}px`);
-    el.style.background = `oklch(0.85 0.17 ${Math.floor(Math.random() * 360)})`;
-    fxl.appendChild(el);
-  }
+  renderFib(true, profile);
+  fibSheet.scrollTop = 0;
+  if (fibSheet.open) ($('.fs-stage button.asleep', fibSheet) || $('#fib-close')).focus({ preventScroll: true });
   if (!albumPage.hidden) renderAlbum(profile);
   if (currentView === 'home') renderProgress(profile);
 }
 $('#fib-close').onclick = () => { if (!merging) fibSheet.close(); };
 fibSheet.addEventListener('close', () => {
   if (fibSheet.open) return;
-  playFriend.reset();
+  sceneFriends.clear();
   $('.fs-stage .world', fibSheet)?.remove();
-  actor.replaceChildren();
-  $('.fs-fx', fibSheet).replaceChildren();
   $('#fib-info').replaceChildren();
 });
 fibSheet.addEventListener('cancel', (e) => { if (merging) e.preventDefault(); });
@@ -796,7 +795,7 @@ document.addEventListener('click', (e) => {
 let albumFilter = 'original';
 let pendingCatch = null;
 function renderAlbum(profile = loadProfile()) {
-  $('#album-body').innerHTML = albumHTML(profile, albumFilter, currentHabitat());
+  $('#album-body').innerHTML = albumHTML(profile, albumFilter, currentHabitat(), pendingCatch?.sp);
 }
 $('#album-body').onclick = (e) => {
   const control = e.target.closest('[data-friends-filter]');
@@ -1429,6 +1428,7 @@ function bankSession(s, at) {
     streak: streak(at), regular: regularDays(log, day), profile, habitat: s.habitat,
   });
   if (reward?.chest) entry.chestTier = reward.tier;
+  const sleepers = reward?.chest ? profile.fibs.filter(f => f.sleeping) : [];
   const deferred = reward?.chest && s.routine.cat === 'breath';
   if (deferred) {
     const saved = bankChest(profile, reward, s.habitat);
@@ -1438,6 +1438,9 @@ function bankSession(s, at) {
     log = readLog();
     return false;
   }
+  if (reward?.chest) justWoke.clear();
+  for (const f of sleepers) justWoke.set(f.k, (justWoke.get(f.k) || 0) + 1);
+  visitMerges.clear();
   if (!deferred && reward?.chest && !reward.ranAway) pendingCatch = reward.fibbie;
   return { reward, secs };
 }
@@ -1446,14 +1449,15 @@ document.addEventListener('practice-complete', ({ detail }) => {
   const { id, total, active, habitat, skips } = detail;
   if (active < total / 2 && active <= LONG_SECS) return;
   detail.at ??= Date.now();
-  const result = bankSession({
+  detail.saving = withProfileLock(() => bankSession({
     routine: { id, cat: 'breath' }, total, activeSeconds: () => active,
     moves: [{ secs: total }], habitat, skips,
-  }, detail.at);
-  if (!result) return retrySave(detail.retry);
-  detail.reward = result.reward;
-  renderProgress(loadProfile(log));
-  renderMine();
+  }, detail.at)).then(result => {
+    if (!result) return retrySave(detail.retry);
+    detail.reward = result.reward;
+    renderProgress(loadProfile(log));
+    renderMine();
+  });
 });
 
 const bankPlayer = $('#bank-player');
@@ -1502,12 +1506,14 @@ function openSaved(id) {
   };
 }
 
-function finish(s, at = Date.now()) {
-  $('#pl-sound').disabled = true;
-  const result = bankSession(s, at);
+async function finish(s, at = Date.now()) {
+  if (session === s) $('#pl-sound').disabled = true;
+  const result = await withProfileLock(() => bankSession(s, at));
+  // Back can start another workout before this save or its retry completes.
+  if (session !== s) return result ? refreshDashboard() : retrySave(() => finish(s, at));
   if (!result) {
     wakeLock.off();
-    return retrySave(() => finish(s, at), leavePlayer);
+    return retrySave(() => finish(s, at), () => { if (session === s) leavePlayer(); });
   }
   const { reward, secs } = result;
   const cues = s.windDown && reward ? breathCues(settings) : undefined;
@@ -1989,7 +1995,7 @@ function dragToClose(dlg, canClose = () => true) {
     x0 = clientX; y0 = clientY; t0 = performance.now(); dy = 0; active = true; dragging = false;
   };
   dlg.addEventListener('touchstart', (e) => {
-    if (pointer !== null || onHandle(e) || e.target.closest('.fs-critter') || e.touches.length !== 1 || !canClose() || dlg.scrollTop > 0) return;
+    if (pointer !== null || onHandle(e) || e.target.closest('.fs-stage button, .fs-wake-hint') || e.touches.length !== 1 || !canClose() || dlg.scrollTop > 0) return;
     start(e.touches[0]);
   }, { passive: true });
   const move = ({ clientX, clientY }, e) => {
@@ -2121,12 +2127,20 @@ window.addEventListener('storage', (e) => {
   }
   if (e.key === null || e.key.startsWith('limber.')) refreshDashboard();
 });
+// A second practice can finish while the previous save is waiting for its turn.
+// Keep each failed result until its own Retry or Close.
+const queuedRetries = [];
 function retrySave(retry, cancel) {
+  if (saveDialog.onclose) {
+    queuedRetries.push([retry, cancel]);
+    return;
+  }
   saveDialog.returnValue = '';
   saveDialog.onclose = () => {
     saveDialog.onclose = null;
     if (saveDialog.returnValue === 'retry') retry();
     else cancel?.();
+    if (queuedRetries.length) retrySave(...queuedRetries.shift());
   };
   saveDialog.showModal();
 }

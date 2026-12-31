@@ -217,7 +217,7 @@ export function fibbie(sp, stage = 1) {
 }
 
 // ---------- Collection ----------
-// profile.fibs: [{ u: uid, k: 'sp@stage', at }]. profile.dex: { 'sp@stage': firstSeenMs }.
+// profile.fibs: [{ u: uid, k: 'sp@stage', at, sleeping? }]. profile.dex: { 'sp@stage': firstSeenMs }.
 // Inventory changes on a merge. Keep the four latest successful catches separately.
 export const CATCH_LIMIT = 4;
 export function recentCatches(p) {
@@ -255,17 +255,19 @@ const uid = () => `${Date.now().toString(36)}${(uidN++).toString(36)}${Math.floo
 export function groups(p) {
   const m = new Map();
   for (const f of p.fibs) {
-    const g = m.get(f.k) || { key: f.k, count: 0, last: 0 };
+    const g = m.get(f.k) || { key: f.k, count: 0, awake: 0, last: 0 };
     g.count++;
+    if (!f.sleeping) g.awake++;
     g.last = Math.max(g.last, f.at || 0);
     m.set(f.k, g);
   }
   return [...m.values()].map((g) => {
     const { sp, stage } = parseKey(g.key);
-    return { ...g, fib: fibbie(sp, stage), canMerge: g.count >= 2 && stage < MAX_STAGE };
+    return { ...g, fib: fibbie(sp, stage), canMerge: g.awake >= 2 && stage < MAX_STAGE };
   }).sort((a, b) => (b.canMerge - a.canMerge) || (b.fib.stage - a.fib.stage) || (b.fib.glow - a.fib.glow) || (b.last - a.last));
 }
 export const countOf = (p, key) => p.fibs.filter((f) => f.k === key).length;
+export const awakeCount = (p, key) => p.fibs.filter((f) => f.k === key && !f.sleeping).length;
 export const discovered = (p) => Object.keys(p.dex || {}).length;
 
 function better(p, key) {
@@ -277,26 +279,32 @@ function better(p, key) {
   return fa.glow > fb.glow || (fa.glow === fb.glow && a.stage >= b.stage);
 }
 
-export function addFibbie(p, key) {
+export function addFibbie(p, key, { sleeping = false } = {}) {
   // A reset clock can be before the epoch. Zero is reserved for migrated copies.
   const at = Math.max(1, Date.now());
+  const copy = { u: uid(), k: key, at };
   if (parseKey(key).stage === 1) p.catches = [{ k: key, at }, ...recentCatches(p)].slice(0, CATCH_LIMIT);
-  p.fibs.push({ u: uid(), k: key, at });
+  else if (sleeping) copy.sleeping = true;
+  p.fibs.push(copy);
   const isNew = !p.dex[key];
   if (isNew) p.dex[key] = at;
   if (better(p, key)) p.buddy = key;
   return isNew;
 }
 
-/** Merge two identical Fibbies into the next stage. Returns the new key, or null. */
+/** Only the new copy sleeps. Other awake pairs of the same form can still merge. */
 export function mergeFibbies(p, key) {
   const { sp, stage } = parseKey(key);
-  if (stage >= MAX_STAGE || countOf(p, key) < 2) return null;
+  if (stage >= MAX_STAGE || awakeCount(p, key) < 2) return null;
   if (!Array.isArray(p.catches)) p.catches = recentCatches(p);
   let removed = 0;
-  p.fibs = p.fibs.filter((f) => !(f.k === key && removed < 2 && ++removed));
+  p.fibs = p.fibs.filter(f => {
+    if (removed === 2 || f.k !== key || f.sleeping) return true;
+    removed++;
+    return false;
+  });
   const next = keyOf(sp, stage + 1);
-  const isNew = addFibbie(p, next);
+  const isNew = addFibbie(p, next, { sleeping: true });
   if (p.buddy === key && !countOf(p, key)) p.buddy = next;
   return { key: next, isNew };
 }

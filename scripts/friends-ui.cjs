@@ -187,12 +187,33 @@ async function run(browser) {
   await page.waitForSelector('.fs-forms [data-fib="hippy@2"][aria-pressed=true]');
   await habitat('glade');
   assert.ok((await actor.getAttribute('aria-label')).includes(await page.innerText('.fs-name')));
+  const story = await page.innerText('.fs-blurb');
+  const wakeHint = page.locator('.fs-wake-hint');
+  assert.equal(await wakeHint.textContent(), '');
   await actor.tap();
+  assert.match(await wakeHint.innerText(), /Ti vadiš, jaz smrčim…/);
+  await actor.tap();
+  assert.match(await wakeHint.innerText(), /Tudi umirjanje šteje!/);
+  const habitatBox = await page.locator('.fs-stage').boundingBox();
+  const bubble = await wakeHint.boundingBox();
+  assert.ok(bubble.y >= habitatBox.y && bubble.y + bubble.height < (await actor.locator('.nap-mouth').boundingBox()).y);
+  assert.equal(await actor.locator('.nap-dreams').isVisible(), false);
+  assert.equal(await page.innerText('.fs-blurb'), story);
   assert.equal(await actor.evaluate(a => a.getAnimations().length), 0);
+  await wakeHint.tap();
+  assert.equal(await actor.locator('.nap-dreams').isVisible(), true);
+  assert.ok(await page.isVisible('#sheet-fib'));
+  assert.equal(await wakeHint.textContent(), '');
+  await actor.tap();
+  assert.match(await wakeHint.innerText(), /Hop, na drugi bok!/);
+  await page.locator('#sheet-fib .sheet-handle').tap();
+  assert.equal(await wakeHint.textContent(), '');
+  await actor.tap();
   const merged = await stored('limber.profile');
   assert.deepEqual(merged.catches, [...fibs].reverse());
   assert.deepEqual(merged.fibs.map((f) => f.k), ['quaddy@1', 'g_8@1', 'hippy@2']);
   await click('.fs-forms [data-fib="hippy@1"]');
+  assert.equal(await wakeHint.textContent(), '');
   assert.match(await page.innerText('.fs-owned'), /0/);
   assert.ok(await page.isVisible('.fs-status'));
   assert.equal(await page.locator('#fs-merge').count(), 0);
@@ -218,9 +239,11 @@ async function run(browser) {
     await page.setViewportSize({ width, height: 720 });
     await page.emulateMedia({ reducedMotion: width === 320 ? 'reduce' : 'no-preference' });
     await seed({ fibs: [...merged.fibs, { k: 'lumi@1', at: 1 }, { k: 'octi@1', at: 2 }] });
-    await page.evaluate(() => document.dispatchEvent(new CustomEvent('practice-complete', {
-      detail: { id: 'slow', habitat: document.querySelector('.meadow').dataset.place, total: 300, active: 300, skips: 0 },
-    })));
+    await page.evaluate(() => {
+      const detail = { id: 'slow', habitat: document.querySelector('.meadow').dataset.place, total: 300, active: 300, skips: 0 };
+      document.dispatchEvent(new CustomEvent('practice-complete', { detail }));
+      return detail.saving;
+    });
     assert.deepEqual(await keys('.camp [data-fib]'), ['octi@1', 'lumi@1', 'hippy@2', 'g_8@1']);
     const [octi, lumi] = await slots.all();
     await checkCamp();

@@ -1,15 +1,16 @@
 import { bindPull, center, quiet } from './pull.js';
-import { createFx } from './fx-canvas.js';
+import { createFx, raysCanvas, coreCanvas } from './fx-canvas.js';
 import { critterSVG, esc } from './critter.js';
 import { fx, haptics, voiceGuide } from './audio.js';
 import { t } from './i18n.js';
 import { calmBurst } from './calm-burst.js';
 import { calmMode } from './calm-motion.js';
+import { withProfileLock } from './storage.js';
 
 // Glow colour per stage reached: 2 = coral, 3 = violet, 4 = gold.
 const HUE = { 2: 12, 3: 285, 4: 75 };
 
-export function playMerge(dlg, from, to, commit) {
+export function playMerge(dlg, from, to, commit, bonus = 0) {
   const calm = calmMode();
   const timers = new Set();
   let alive = true;
@@ -20,58 +21,51 @@ export function playMerge(dlg, from, to, commit) {
     }, ms);
     timers.add(id);
   };
-  const hue = HUE[to.stage] ?? 12;
-  dlg.style.setProperty('--mh', hue);
+  const rank = to.stage - 2;
+  dlg.style.setProperty('--mh', HUE[to.stage] ?? 12);
   const colors = [
     ['#ff97a8', '#ffb073'],
     ['#dcabff', '#ff6bd4'],
     ['#ffe470', '#ff7eac'],
-  ][to.stage - 2];
+  ][rank];
   dlg.style.setProperty('--shine', colors[0]);
   dlg.innerHTML = `
     <div class="mx elastic" data-stage="${to.stage}">
       <div class="mx-glow"></div>
-      <div class="mx-rays"></div>
       <div class="mx-rings"><i></i><i></i><i></i></div>
       <div class="e-top"><button class="e-close" aria-label="${esc(t('close'))}"><span class="ms">close</span></button></div>
       <div class="e-source">${esc(from.name)} <b>× 2</b></div>
-      <svg class="e-band" viewBox="-200 -60 400 120"><path/><path/><path/></svg>
-      <div class="e-arrows"><span class="ms">keyboard_double_arrow_left</span><span class="ms">keyboard_double_arrow_right</span></div>
+      <svg class="e-band" aria-hidden="true" viewBox="-200 -60 400 120"><path/><path/><path/></svg>
+      <div class="e-arrows" aria-hidden="true"><span class="ms">keyboard_double_arrow_left</span><span class="ms">keyboard_double_arrow_right</span></div>
       <button class="pair-pull"></button>
       <div class="e-help"><strong aria-live="polite"></strong><p>${t('pullPair')}</p></div>
       <div class="mx-orbit">
-        <div class="mx-twin a"><div class="mx-spin">${critterSVG(from)}</div></div>
-        <div class="mx-twin b"><div class="mx-spin">${critterSVG(from)}</div></div>
+        <div class="mx-twin a">${critterSVG(from)}</div>
+        <div class="mx-twin b">${critterSVG(from)}</div>
       </div>
-      <div class="mx-core"></div>
-      <div class="mx-wave"></div>
       <div class="mx-born">${critterSVG(to)}</div>
-      <div class="mx-fx"></div>
-      <div class="mx-flash"></div>
       <div class="mx-text">
         <div class="mx-kicker">${esc(t('evolvedKicker'))}</div>
-        <div class="mx-name">${esc(to.name)}</div>
+        <div class="mx-name" id="merge-result">${esc(to.name)}</div>
         <div class="mx-stars" aria-hidden="true">${Array.from({ length: 4 }, (_, i) => `<i class="${i < to.stage ? 'on' : ''}"><span aria-hidden="true" class="ms filled">star</span></i>`).join('')}</div>
-        <button class="e-next">${esc(t('done'))}</button>
+        <button class="e-next" aria-describedby="merge-result">${esc(t('done'))}</button>
       </div>
     </div>`;
   const root = dlg.querySelector('.mx');
-  const fxLayer = dlg.querySelector('.mx-fx');
-
-  // Sparks thrown off the spinning pair, and the big burst when they fuse.
-  function sparks(n, { dist = 160, spread = 1, size = 1, life = 1100 } = {}) {
-    for (let i = 0; i < n; i++) {
-      const p = document.createElement('i');
-      const ang = Math.random() * Math.PI * 2;
-      const d = dist * (0.5 + Math.random() * spread);
-      p.style.setProperty('--tx', `${Math.cos(ang) * d}px`);
-      p.style.setProperty('--ty', `${Math.sin(ang) * d}px`);
-      p.style.setProperty('--s', String(size * (0.5 + Math.random())));
-      p.style.background = `oklch(0.88 0.17 ${hue + (Math.random() * 120 - 60)})`;
-      p.style.animationDuration = `${life * (0.7 + Math.random() * 0.6)}ms`;
-      if (Math.random() < 0.3) p.className = 'star';
-      fxLayer.appendChild(p);
-      setTimeout(() => p.remove(), life * 1.4);
+  // Lighting and particles are optional. A WebView can refuse a 2D context.
+  let v;
+  if (!calm && !quiet()) {
+    try {
+      const rays = raysCanvas(rank === 2 ? [...colors, '#cc98ff'] : colors, 16 + rank * 3, { size: 512 });
+      const core = coreCanvas(colors[0]);
+      rays.className = 'mx-rays';
+      core.className = 'mx-core';
+      for (const canvas of [rays, core]) canvas.setAttribute('aria-hidden', 'true');
+      root.prepend(rays);
+      root.querySelector('.mx-orbit').after(core);
+      v = createFx(root, { colors: [...colors, 'warm'], maxDpr: 1 });
+    } catch {
+      root.querySelectorAll('canvas').forEach(canvas => canvas.remove());
     }
   }
 
@@ -79,7 +73,8 @@ export function playMerge(dlg, from, to, commit) {
     let cancelBurst;
     let canClose = false,
       merged = false;
-    const v = calm ? null : createFx(root, { colors: [...colors, 'warm'] });
+    const trigger = root.querySelector('.pair-pull');
+    const next = root.querySelector('.e-next');
     const finish = () => {
       if (!alive) return;
       alive = false;
@@ -87,6 +82,13 @@ export function playMerge(dlg, from, to, commit) {
       for (const id of timers) clearTimeout(id);
       dlg.removeEventListener('click', onTap);
       dlg.removeEventListener('cancel', onCancel);
+      dlg.removeEventListener('close', finish);
+      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('calm-change', finish);
+      if (merged && !calm) {
+        voiceGuide.stop();
+        haptics.stop();
+      }
       if (dlg.open) dlg.close();
       dlg.innerHTML = '';
       unbind();
@@ -97,38 +99,49 @@ export function playMerge(dlg, from, to, commit) {
       if (canClose) finish();
     };
     const onCancel = finish;
+    const onVisibility = () => {
+      if (document.hidden && (merged || trigger.disabled)) finish();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('calm-change', finish);
     dlg.addEventListener('click', onTap);
     dlg.addEventListener('cancel', onCancel);
     dlg.addEventListener('close', finish, { once: true }); // Android back closes it too
     dlg.showModal();
     root.querySelector('.e-close').onclick = finish;
 
-    const reveal = () => {
-      root.classList.add('born');
+    const reveal = (x, y) => {
       fx.evolve();
       haptics.buzz([80, 40, 200]);
-      if (!quiet()) {
-        const rank = to.stage - 2;
-        const [x, y] = center(root.querySelector('.mx-orbit'));
+      if (v && !quiet()) {
         const wave = () => {
-          v.ring(x, y, { color: colors[0], speed: 740 + rank * 210, width: 17, life: 0.66 });
+          v.ring(x, y, { color: colors[0], speed: 740 + rank * 210, width: 10, life: 0.66 });
           v.burst(
             x,
             y,
-            [48, 98, 160][rank],
+            [40, 70, 105][rank],
             ['band', 'fiber', 'star', 'spark', rank ? 'gem' : 'heart'],
             1.12 + rank * 0.24,
           );
           v.twinkles(9 + rank * 8);
         };
-        wave();
-        v.fountain(x, y, [15, 35, 60][rank], rank > 0);
+        // Let the silhouettes fuse before the first ring and the shower of bands.
+        later(70, wave);
+        later(155, () => v.fountain(x, y, [12, 24, 36][rank], rank > 0));
+        // A second and third family in this visit send up extra showers of hearts.
+        for (let i = 0; i < bonus; i++) {
+          later(420 + i * 390, () => {
+            for (const side of [-1, 1]) {
+              v.burst(x + side * x * .58, y * (.87 - i * .24), 20, ['heart', 'star', 'heart'], .72 + .16 * i);
+            }
+          });
+        }
         if (rank > 0) {
-          later(340, () => {
+          later(410, () => {
             fx.pop();
             wave();
           });
-          v.rockets(rank === 1 ? 3 : 7);
+          later(220, () => v.rockets(rank === 1 ? 3 : 7));
           later(510, () => v.rain(rank === 1 ? 22 : 52));
         }
         if (rank === 2) {
@@ -140,8 +153,6 @@ export function playMerge(dlg, from, to, commit) {
           });
         }
       }
-      sparks(46, { dist: 190, spread: 1.2, size: 1.3, life: 1300 });
-      later(350, () => sparks(24, { dist: 260, spread: 0.6, life: 1500 }));
       // Stars light up one by one.
       const st = dlg.querySelectorAll('.mx-stars i.on');
       st.forEach((s, i) =>
@@ -155,10 +166,10 @@ export function playMerge(dlg, from, to, commit) {
       later(900 + st.length * 230, () => {
         canClose = true;
         root.classList.add('can-close');
+        if (!root.contains(document.activeElement)) next.focus({ preventScroll: true });
       });
     };
 
-    const trigger = root.querySelector('.pair-pull');
     const twins = root.querySelectorAll('.mx-twin');
     const unbind = bindPull(
       trigger,
@@ -172,52 +183,48 @@ export function playMerge(dlg, from, to, commit) {
         twins.forEach((el, i) => {
           const side = i ? 1 : -1;
           const tilt = calm ? 0 : side * 17 * q;
-          el.style.transform = `translateX(${side * d * trigger.clientWidth}px) rotate(${tilt}deg) scaleX(${-side})`;
+          el.style.transform = `translateX(calc(var(--w) * ${side * d})) rotate(${tilt}deg) scale(${-side}, 1)`;
         });
         root
           .querySelectorAll('.e-band path')
           .forEach((path) => path.setAttribute('d', `M${-400 * d} 0 Q0 ${66 * (1 - q)} ${400 * d} 0`));
       },
-      () => {
-        merged = commit();
-        if (!merged) return finish();
-        trigger.disabled = true;
-        root.classList.add('snap');
-        if (calm) {
-          // Show the saved result immediately. Let Done accept the next tap
-          // so the release that committed the pair cannot dismiss it.
-          root.querySelector('.mx-orbit').hidden = true;
-          root.classList.add('born', 'can-close');
-          for (const star of root.querySelectorAll('.mx-stars i.on')) star.classList.add('lit');
-          const next = root.querySelector('.e-next');
-          next.onclick = finish;
-          next.focus({ preventScroll: true });
-          cancelBurst = calmBurst(root.querySelector('.mx-born .critter'), colors, to.stage - 1);
-          return;
-        }
-        fx.pop();
-        const ms = quiet() ? 0 : 230 + (to.stage - 2) * 35;
-        if (ms) {
-          v.implode(...center(trigger), 24 + (to.stage - 2) * 26, ms);
-          twins.forEach((el, i) =>
-            el.animate(
-              [
-                { transform: el.style.transform },
-                { transform: `scale(${i ? -1.35 : 1.35},.73)`, filter: 'brightness(2)' },
-              ],
-              { duration: ms, easing: 'ease-in', fill: 'forwards' },
-            ),
-          );
-          root
-            .querySelector('.e-band')
-            .animate([{ scale: '1 1' }, { scale: '0 1' }], { duration: ms, easing: 'ease-in', fill: 'forwards' });
-        }
-        later(ms, () => {
-          root.classList.add('flash');
-          reveal();
-        });
-      },
+      requestMerge,
       { silent: !!calm },
     );
+    trigger.setAttribute('aria-label', t('merge') + ' · ' + from.name);
+    function requestMerge() {
+      trigger.disabled = true;
+      withProfileLock(release).catch(finish);
+    }
+    function release() {
+      if (!alive || !dlg.open) return;
+      merged = commit();
+      if (!merged) return finish();
+      // The trigger is hidden by .snap. Measure the meeting point while it still has a box.
+      const impact = calm || quiet() ? 0 : 230 + rank * 35;
+      const [x, y] = center(trigger);
+      root.style.setProperty('--impact', impact + 'ms');
+      root.classList.add('snap', 'born');
+      if (calm) {
+        // Show the saved result immediately. Let Done accept the next tap
+        // so the release that committed the pair cannot dismiss it.
+        root.classList.add('can-close');
+        for (const star of root.querySelectorAll('.mx-stars i.on')) star.classList.add('lit');
+        next.onclick = finish;
+        next.focus({ preventScroll: true });
+        try {
+          cancelBurst = calmBurst(root.querySelector('.mx-born .critter'), colors, to.stage - 1);
+        } catch {
+          // The saved result and Done are already usable without a burst.
+        }
+        return;
+      }
+      fx.pop();
+      // The two silhouettes, band, light and next form share one CSS timeline.
+      // This timer only cues secondary effects, never cuts off the travelling pair.
+      later(impact, () => reveal(x, y));
+      if (impact) v?.implode(x, y, 16 + rank * 12, impact);
+    }
   });
 }

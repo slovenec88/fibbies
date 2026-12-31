@@ -1,0 +1,19 @@
+/* Leave room for the practice controls outside the app on short phones. */
+@media (max-height:635px) {
+  .fib-sheet { max-height:100dvh; padding-bottom:6px; }
+  .fs-stage { margin-top:0; height:min(62vw, 100dvh - 284px); }
+  .fs-stage:has(.asleep) { height:min(68.5vw, 100dvh - 246px); }
+  .fs-stage button { max-width:calc(87dvh - 247px); inset-inline:0; margin-inline:auto; }
+  .fs-stage:has(.asleep) button { max-width:calc(95dvh - 298px); }
+  .fs-stage.paired .fs-critter { left:42%; }
+  .fs-stage.paired .fs-mate { left:0; right:42%; }
+  .fs-stage.paired .fs-napper { left:0; }
+  .fib-sheet .fs-name { font-size:24px; }
+  .fs-chips { margin-top:3px; }
+  .fib-sheet .fs-blurb { margin-top:4px; max-width:100%; line-height:1.28; }
+  .fs-blurb + .fs-progress, .fs-forms { margin-top:6px; }
+  .fs-forms button, .fs-unknown { min-height:50px; padding:2px 0; }
+  .fs-forms .critter, .fs-unknown svg { height:30px; }
+  .fib-sheet .fs-max { margin:6px 0; }
+  .fib-sheet .btn.filled, .fib-sheet .sheet-done { margin-top:6px; min-height:44px; height:44px; }
+}

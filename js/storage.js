@@ -83,6 +83,35 @@ function writeRaw(key, str) {
   }
 }
 
+let pendingWrites = 0;
+export const savingProfile = () => pendingWrites > 0;
+
+// A merge, a practice and a saved chest all read and rewrite limber.profile.
+// Keep their short read/change/save steps together across tabs and the installed app.
+export async function withProfileLock(update) {
+  // The packaged app has a single WebView. Write before Android can suspend it.
+  if (globalThis.Capacitor?.isNativePlatform?.()) return update();
+  let entered = false;
+  pendingWrites++;
+  try {
+    if (globalThis.navigator?.locks) {
+      return await navigator.locks.request('fibbies-profile', async () => {
+        entered = true;
+        const result = update();
+        // Firefox publishes localStorage changes at the end of the task.
+        await new Promise(resolve => setTimeout(resolve, 0));
+        return result;
+      });
+    }
+  } catch (error) {
+    // Embedded browsers can expose locks but deny access. Never retry a write.
+    if (entered) throw error;
+  } finally {
+    pendingWrites--;
+  }
+  return update();
+}
+
 // Record the session and its reward together. Never consume a daily chest on a failed save.
 export function saveSession(history, profile) {
   const key = 'limber.history';
@@ -177,6 +206,7 @@ function validKey(key) {
 }
 
 const validFib = f => record(f) && validKey(f.k) && (!('at' in f) || count(f.at));
+const validSleep = f => !('sleeping' in f) || f.sleeping === false || (f.sleeping === true && parseKey(f.k).stage > 1);
 const validCatch = f => validFib(f) && count(f.at) && parseKey(f.k).stage === 1;
 const validDiscovery = ([k, at]) => validKey(k) && count(at);
 // Legacy saves expand each count into individual Fibbies during migration.
@@ -222,7 +252,7 @@ function validProfile(p) {
     && (p.escaped == null || species(p.escaped))
     && (!('chestTrail' in p) || validTrail(p.chestTrail))
     && (!('pendingChests' in p) || (Array.isArray(p.pendingChests) && pendingChests(p.pendingChests).length === p.pendingChests.length))
-    && (!('fibs' in p) || (Array.isArray(p.fibs) && p.fibs.every(validFib)))
+    && (!('fibs' in p) || (Array.isArray(p.fibs) && p.fibs.every(f => validFib(f) && validSleep(f))))
     && (!('catches' in p) || (Array.isArray(p.catches) && p.catches.length <= CATCH_LIMIT && p.catches.every(validCatch)))
     && (!('dex' in p) || (record(p.dex) && Object.entries(p.dex).every(validDiscovery)))
     && (!('fibbies' in p) || (record(p.fibbies) && legacyEntries(p.fibbies).length === Object.keys(p.fibbies).length));
@@ -237,6 +267,7 @@ function recoverProfile(p) {
   if (!validTrail(p.chestTrail)) delete p.chestTrail;
   p.pendingChests = Array.isArray(p.pendingChests) ? pendingChests(p.pendingChests) : [];
   p.fibs = Array.isArray(p.fibs) ? p.fibs.filter(validFib) : [];
+  for (const f of p.fibs) if (!validSleep(f)) delete f.sleeping;
   if (Array.isArray(p.catches)) p.catches = p.catches.filter(validCatch).slice(0, CATCH_LIMIT);
   if (!p.catches?.length || !Array.isArray(p.catches)) delete p.catches;
   p.dex = record(p.dex) ? Object.fromEntries(Object.entries(p.dex).filter(validDiscovery)) : {};

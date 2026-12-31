@@ -61,6 +61,8 @@ For browser regressions, run `node scripts/progress-ui.cjs` with `playwright-cor
 
 With the same setup, run `node scripts/challenge-ui.cjs` for the dashboard, favorites and history, `node scripts/friends-ui.cjs` for catches and the album, `node scripts/album-play-ui.cjs` for play, idle flips and every form (also with `BROWSER=firefox`), and `node scripts/power-ui.cjs` for the interactive rewards and merging.
 
+Run `node scripts/evolution-ui.cjs` in Chromium and with `BROWSER=firefox` for concurrent merges, interrupted pulls, keyboard focus, graphics fallback and saved chests.
+
 Run `node scripts/workouts-ui.cjs` for the six goals, body areas, featured pick, search, length filters and launch. Repeat with `BROWSER=firefox`.
 
 Run `node scripts/shaking-ui.cjs` for the guided movement player and repeat with `BROWSER=firefox`. Set `FILE` to an absolute file URL to exercise a standalone preview. The test checks playback and cancellation of English Azure recordings and intercepts device speech for fallback checks. Run `node scripts/movement-voice-ui.cjs` to play the seated cue and decode every movement clip against its timing in all seven languages. Listen separately on the target device.

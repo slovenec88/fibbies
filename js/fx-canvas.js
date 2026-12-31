@@ -100,14 +100,14 @@ const NAMES = ['burst', 'fountain', 'ring', 'implode', 'rockets', 'rain', 'magne
  * burst, fountain, ring, implode, rockets, rain, magnet, twinkles, embers, stop.
  * `colors`: [main, accent] for this chest.
  */
-export function createFx(host, { colors }) {
+export function createFx(host, { colors, maxDpr = 1.5 }) {
   let alive = true;
   const canvas = document.createElement('canvas');
   canvas.className = 'rw-canvas';
   canvas.setAttribute('aria-hidden', 'true');
   host.appendChild(canvas);
-  // Soft particles look the same at 1.5x and cost about half the pixels of 2x.
-  const size = () => [innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 1.5)];
+  // Limit only the particle layer. Character artwork keeps the full device resolution.
+  const size = () => [innerWidth, innerHeight, Math.min(devicePixelRatio || 1, maxDpr)];
   const [W, H, dpr] = size();
 
   let send, resize, stopEngine;

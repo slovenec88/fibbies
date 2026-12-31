@@ -50,6 +50,13 @@ async function run(browser, mode) {
     const rw = { levelBefore: levelAfter - 1, levelAfter, total: 160440, xpBefore, xpAfter: xpBefore + 160440 };
     if (mode === 'merge') {
       const { playMerge } = await import('/js/merge-fx.js');
+      // Exercise the standalone canvas fallback and observe the actual ring origin.
+      window.Worker = undefined;
+      const arc = CanvasRenderingContext2D.prototype.arc;
+      CanvasRenderingContext2D.prototype.arc = function (x, y, ...rest) {
+        if (this.canvas.classList.contains('rw-canvas')) window.ringOrigin ??= [x, y];
+        return arc.call(this, x, y, ...rest);
+      };
       window.commits = 0;
       playMerge(document.querySelector('dialog'), fibbie('hippy', 2), fibbie('hippy', 3), () => {
         window.commits++;
@@ -155,10 +162,33 @@ async function run(browser, mode) {
     await snap('pair');
     await pull('.pair-pull', 14, 0);
     assert.equal(await page.evaluate(() => window.commits), 0);
+    const box = await page.locator('.pair-pull').boundingBox();
     await pull('.pair-pull', 76, 0);
     await page.waitForSelector('.can-close');
     await snap('merged');
     assert.equal(await page.evaluate(() => window.commits), 1);
+    const [x, y] = await page.evaluate(() => window.ringOrigin);
+    assert.ok(Math.abs(x - box.x - box.width / 2) < 1 && Math.abs(y - box.y - box.height / 2) < 1);
+    // Sample the handoff on the animation timeline, independent of host frame rate.
+    const overlap = await page.evaluate(() => {
+      const actors = [...document.querySelectorAll('.mx-twin, .mx-born')];
+      const animations = actors.map(el => el.getAnimations()[0]);
+      const contact = animations[2].effect.getTiming().delay;
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = contact + 36;
+      }
+      return actors.map(el => {
+        const bounds = el.getBoundingClientRect();
+        return { center: bounds.x + bounds.width / 2, opacity: Number(getComputedStyle(el).opacity) };
+      });
+    });
+    assert.ok(overlap.every(a => a.opacity > 0 && a.opacity < 1), 'both forms overlap at contact');
+    assert.ok(overlap[0].center < x && overlap[1].center > x);
+    assert.ok(Math.abs(overlap[2].center - x) < 1);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.ok(await page.locator('.mx .rw-canvas').isHidden());
+    assert.ok(await page.isVisible('.mx-born .critter'));
   }
   if (mode === 'level') {
     assert.deepEqual(await page.evaluate(() => setMeter(1, 11)),

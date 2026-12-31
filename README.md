@@ -60,7 +60,9 @@ Explore eight habitats, including the Amethyst Cave where five friends grow crys
 
 ### Collect and evolve
 
-Drag your recent friends to swap places on the **Workouts** tab, or tap one to see it in its own habitat. Each friend keeps that home as it evolves, even when the daily landscape changes. Find original Fibbies and wild ones with different shapes, colors, and faces. The [album](docs/screenshots/album.png) tracks your discoveries. Pull two matching Fibbies at the same stage apart and release them to merge. Cancel before releasing to keep both.
+Drag your recent friends to swap places on the **Workouts** tab, or tap one to see it in its own habitat. Each friend keeps that home as it evolves, even when the daily landscape changes. Find original Fibbies and wild ones with different shapes, colors, and faces. The [album](docs/screenshots/album.png) tracks your discoveries. Pull two matching, awake Fibbies apart and release them to merge. Cancel before releasing to keep both.
+
+Your newly evolved Fibbie curls up for a nap. Tap it to find out what it’s dreaming about. You can still merge other awake pairs. Earning a chest from a workout or Mindfulness practice wakes everyone, even if you save the chest for later.
 
 ### Level up
 

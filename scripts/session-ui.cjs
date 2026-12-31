@@ -39,13 +39,18 @@ async function run(browser) {
     await page.waitForSelector('#player:not(.paused):visible');
     await click('#pl-next');
   };
-  const finishAt = seconds => page.evaluate(ms => {
-    window.elapsed += ms;
-    const moves = document.querySelectorAll('#pl-segments .seg').length;
-    for (let i = 0; i <= moves; i++) document.querySelector('#pl-next').click();
-    document.querySelector('#pl-sound').click();
-    return JSON.parse(localStorage.getItem('limber.history')).at(-1);
-  }, seconds * 1000);
+  const finishAt = async seconds => {
+    const count = await page.evaluate(ms => {
+      const n = JSON.parse(localStorage.getItem('limber.history') || '[]').length;
+      window.elapsed += ms;
+      const moves = document.querySelectorAll('#pl-segments .seg').length;
+      for (let i = 0; i <= moves; i++) document.querySelector('#pl-next').click();
+      document.querySelector('#pl-sound').click();
+      return n;
+    }, seconds * 1000);
+    await page.waitForFunction(n => JSON.parse(localStorage.getItem('limber.history') || '[]').length === n + 1, count);
+    return (await stored('limber.history')).at(-1);
+  };
 
   // A slow preparation prompt must not play or fall back to device speech
   // after the countdown has ended and the first move is underway.

@@ -49,6 +49,7 @@ async function interruptions(page) {
   // Resuming on a fresh inhale can repeat a partial cycle. The finish clock
   // and history both cap practice credit at the selected duration.
   assert.equal(result.total, '1:04');
+  await page.waitForFunction(() => localStorage.getItem('limber.history'));
   assert.equal(await page.evaluate(() => JSON.parse(localStorage['limber.history']).at(-1).secs), 64);
   await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
 }

@@ -242,6 +242,9 @@ function credit(profile, r) {
   profile.xp += r.total;
   profile.fibers += r.total;
   if (!r.chest) return;
+  // Both workout and Mindfulness sessions earn credit here. Opening a
+  // previously saved chest only collects its catch and never wakes friends.
+  for (const f of profile.fibs) if (f.sleeping) delete f.sleeping;
   profile.chests += 1;
   profile.chestTrail = r.chestTrail;
 }

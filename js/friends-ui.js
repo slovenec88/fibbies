@@ -1,6 +1,6 @@
 // Home shows chest catches. The album uses the permanent record of
 // discovered forms, with live copy counts even after the last pair is merged.
-import { FIBBIES, MAX_STAGE, fibbie, parseKey, keyOf, countOf, recentCatches } from './fibbies.js';
+import { FIBBIES, MAX_STAGE, fibbie, parseKey, keyOf, countOf, awakeCount, recentCatches } from './fibbies.js';
 import { critterSVG, esc } from './critter.js';
 import { t } from './i18n.js';
 import { habitatSVG } from './habitats.js';
@@ -13,14 +13,18 @@ const character = key => {
   const { sp, stage } = parseKey(key);
   return fibbie(sp, stage);
 };
-const canMerge = f => f.count >= 2 && f.stage < MAX_STAGE;
+const canMerge = f => f.awake >= 2 && f.stage < MAX_STAGE;
 
 export function formsHTML(p, sp, active) {
   const forms = Array.from({ length: MAX_STAGE }, (_, i) => {
     const stage = i + 1, key = keyOf(sp, stage), n = countOf(p, key);
     if (!n && !(key in p.dex)) return `<span class="fs-unknown" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="12" rx="4"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg><b>${stage}.</b></span>`;
-    return `<button data-fib="${esc(key)}" aria-pressed="${stage === active}" aria-label="${esc(t('stageN', { n: stage }) + ', ' + t('copyCount', { n }))}">
-      ${critterSVG(fibbie(sp, stage))}<b>${stage}. · ×${n}</b></button>`;
+    const awake = awakeCount(p, key);
+    const sleeping = awake < n && !canMerge({ awake, stage });
+    const label = [t('stageN', { n: stage }), t('copyCount', { n })];
+    if (sleeping) label.push(t('friendSleeping'));
+    return `<button data-fib="${esc(key)}" aria-pressed="${stage === active}" aria-label="${esc(label.join(', '))}">
+      ${critterSVG(fibbie(sp, stage), { sleeping })}<b>${stage}. · ×${n}</b></button>`;
   });
   return `<div class="fs-forms">${forms.join('')}</div>`;
 }
@@ -28,29 +32,39 @@ export function formsHTML(p, sp, active) {
 function familyTile(row, latest) {
   const f = character(row.target.key);
   return `<button class="friends-tile ripple${latest ? ' latest' : ''}" style="--tone:${f.genome.hue}" data-fib="${esc(row.target.key)}" aria-haspopup="dialog">
-    <img class="critter" alt="" loading="lazy" decoding="async" draggable="false" src="${svgURL(critterSVG(f))}"><b>${esc(fibbie(row.sp).name)}</b><small>${row.forms.length} / ${MAX_STAGE} · ${t('copyCount', { n: row.count })}</small>
+    <img class="critter" alt="" loading="lazy" decoding="async" draggable="false" src="${svgURL(critterSVG(f, { sleeping: row.sleeping }))}"><b>${esc(fibbie(row.sp).name)}</b><small>${row.forms.length} / ${MAX_STAGE} · ${t('copyCount', { n: row.count })}</small>
+    ${row.sleeping ? `<span class="visually-hidden">${t('friendSleeping')}</span>` : ''}
     ${row.pair ? `<em>${t('friendsPair')}</em>` : ''}</button>`;
 }
 
-function familyIndex(p) {
-  const rows = new Map(), counts = new Map();
-  for (const { k } of p.fibs) counts.set(k, (counts.get(k) || 0) + 1);
+function familyIndex(p, incoming) {
+  const rows = new Map(), counts = new Map(), sleepers = new Map();
+  for (const { k, sleeping } of p.fibs) {
+    const copies = counts.get(k) || { count: 0, awake: 0 };
+    copies.count++;
+    if (sleeping) sleepers.set(parseKey(k).sp, k);
+    else copies.awake++;
+    counts.set(k, copies);
+  }
   const keys = new Set([...Object.keys(p.dex), ...counts.keys()]);
   for (const key of keys) {
     const { sp, stage } = parseKey(key);
-    const form = { key, sp, stage, original: originals.has(sp), at: p.dex[key] || 0, count: counts.get(key) || 0 };
-    if (!rows.has(sp)) rows.set(sp, { sp, original: form.original, forms: [], count: 0, at: 0 });
+    const { count = 0, awake = 0 } = counts.get(key) || {};
+    const form = { key, stage, count, awake };
+    if (!rows.has(sp)) rows.set(sp, { sp, original: originals.has(sp), forms: [], count: 0, at: 0 });
     const row = rows.get(sp);
     row.forms.push(form);
     row.count += form.count;
-    row.at = Math.max(row.at, form.at);
+    row.at = Math.max(row.at, p.dex[key] || 0);
   }
   for (const row of rows.values()) {
     row.forms.sort((a, b) => b.stage - a.stage);
     row.pair = row.forms.find(canMerge);
-    // Keep a pair reachable, then show the latest catch even if a higher form exists.
+    // Keep pairs reachable. A newly merged friend rests in front of older forms.
+    const resting = row.forms.find(f => f.key === sleepers.get(row.sp));
     const caught = row.forms.find(f => f.count && f.key === p.catches?.[0]?.k);
-    row.target = row.pair || caught || row.forms.find(f => f.count) || row.forms[0];
+    row.target = row.pair || (incoming === row.sp && caught) || resting || caught || row.forms.find(f => f.count) || row.forms[0];
+    row.sleeping = !row.pair && row.target === resting;
   }
   return { formCount: keys.size, rows };
 }
@@ -64,18 +78,20 @@ function svgURL(art) {
 }
 function residentTile(f, row) {
   const stage = row?.target.stage || 1;
+  const sleeping = !!row?.sleeping;
   let portrait = portraits.get(f.id);
-  if (portrait?.stage !== stage || portrait.locked !== !row) {
+  if (portrait?.stage !== stage || portrait.locked !== !row || portrait.sleeping !== sleeping) {
     const form = fibbie(f.id, stage);
     // Hiding the face should not turn a legendary aura into a solid disc.
     if (!row) form.glow = 0;
-    portrait = { stage, url: svgURL(critterSVG(form)), locked: !row };
+    portrait = { stage, sleeping, url: svgURL(critterSVG(form, { sleeping })), locked: !row };
     portraits.set(f.id, portrait);
   }
   const image = `<img class="critter" alt="" draggable="false" src="${portrait.url}">`;
   if (!row) return `<div class="unknown" role="img" aria-label="${esc(t('unknownFibbie'))}">${image}<span>?</span></div>`;
-  const pair = row.pair ? `<i aria-hidden="true">×${row.pair.count}</i>` : '';
+  const pair = row.pair ? `<i aria-hidden="true">×${row.pair.awake}</i>` : '';
   const label = [f.name, t('stageN', { n: stage }), t('copyCount', { n: row.target.count })];
+  if (sleeping) label.push(t('friendSleeping'));
   if (pair) label.push(t('friendsPair'));
   return `<button class="local" data-fib="${esc(row.target.key)}" aria-haspopup="dialog" aria-label="${esc(label.join(', '))}">
     ${image}<span>${esc(f.name)}</span>${pair}</button>`;
@@ -98,8 +114,8 @@ function regions(rows, today) {
   return `<div class="friends-results regions">${cards.join('')}</div>`;
 }
 
-export function albumHTML(p, filter, today) {
-  const { formCount, rows } = familyIndex(p);
+export function albumHTML(p, filter, today, incoming) {
+  const { formCount, rows } = familyIndex(p, incoming);
   const families = [...rows.values()];
   const pairs = families.filter(row => row.pair).length;
   const filters = { all: 'focus.all', original: 'friendsOriginal', wild: 'friendsWild', pairs: 'friendsPairs' };
@@ -169,14 +185,18 @@ export function setupFriendPlay(actor, motion, canPlay) {
     // Let the preference change listeners cancel the grab. Reading a media
     // query on every paint can consume a pending change before it dispatches.
     const still = motion.matches || calmMode();
-    held = { id: e.pointerId, x0: e.clientX - x, y0: e.clientY - y, x, y, width: actor.parentElement.clientWidth, still };
+    const width = actor.parentElement.clientWidth;
+    const margin = width * .03;
+    const minX = Math.max(-.27 * width, -actor.offsetLeft - margin);
+    const maxX = Math.min(.27 * width, width - actor.offsetLeft - actor.offsetWidth + margin);
+    held = { id: e.pointerId, x0: e.clientX - x, y0: e.clientY - y, x, y, width, minX, maxX, still };
     actor.classList.add('held');
     paint();
   };
   function move(e) {
     if (held?.id !== e.pointerId) return;
     const { width } = held;
-    held.x = Math.max(-.27 * width, Math.min(.27 * width, e.clientX - held.x0));
+    held.x = Math.max(held.minX, Math.min(held.maxX, e.clientX - held.x0));
     held.y = Math.max(-.13 * width, Math.min(.051 * width, e.clientY - held.y0));
     if (!frame) frame = requestAnimationFrame(paint);
   }

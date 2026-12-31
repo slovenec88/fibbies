@@ -234,6 +234,7 @@ async function run(browser, width, height, seated, reduced) {
     history: JSON.parse(localStorage['limber.history']),
     pending: JSON.parse(localStorage['limber.profile']).pendingChests,
   }));
+  await page.waitForSelector('#breathe .open-saved');
   const earned = await saved();
   assert.deepEqual(earned.history.map(entry => [entry.id, entry.cat]), [['shake', 'breath']]);
   assert.deepEqual(earned.pending.map(chest => chest.tier), [earned.history[0].chestTier]);

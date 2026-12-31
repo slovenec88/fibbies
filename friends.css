@@ -34,19 +34,58 @@
 .fib-sheet[data-habitat=savanna] { --habitat:#ffb179; }
 .fib-sheet[data-habitat=cave] { --habitat:#d9b7ff; }
 .fib-sheet[data-habitat=cave] .fs-stage::after { top:87%; }
-.fib-sheet[data-habitat=cave] .fs-critter::before { content:""; position:absolute; inset:83% 19% 5%; border-radius:50%; background:radial-gradient(ellipse,#170c41a6,transparent 71%); z-index:-1; }
+.fib-sheet[data-habitat=cave] .fs-stage button::before { content:""; position:absolute; inset:83% 19% 5%; border-radius:50%; background:radial-gradient(ellipse,#170c41a6,transparent 71%); z-index:-1; }
 :where(html[data-theme=dark]) .fib-sheet { --ink:var(--habitat); }
 .fib-sheet .sheet-handle { position:absolute; top:4px; left:calc(50% - 16px); z-index:2; background:white; }
 #fib-info { display:contents; }
 .fs-stage { aspect-ratio:400/274; width:calc(100% + 2 * var(--inset)); position:relative; overflow:hidden; }
 .fs-landscape { display:block; width:100%; }
 .fs-stage::after { content:""; position:absolute; inset:78% 0 0; background:linear-gradient(transparent,var(--panel)); pointer-events:none; }
-.fs-critter { position:absolute; width:52%; bottom:5%; left:24%; filter:drop-shadow(0 5px 4px #25163433);
+.fs-stage button { position:absolute; width:52%; bottom:5%; left:24%; filter:drop-shadow(0 5px 4px #25163433);
   touch-action:none; cursor:grab; user-select:none; -webkit-touch-callout:none; }
-.fs-critter.held { cursor:grabbing; }
-.fs-critter:focus-visible { border-radius:50%; outline-offset:-4px; }
-.fs-critter .critter { pointer-events:none; display:block; width:100%; animation:bob 2s ease-in-out infinite; }
-.fs-critter.held .critter { animation-play-state:paused; }
+.fs-stage button.held { cursor:grabbing; }
+.fs-stage button:focus-visible { border-radius:50%; outline-offset:-4px; }
+.fs-stage button .critter { pointer-events:none; display:block; width:100%; animation:bob 2s ease-in-out infinite; }
+.fs-stage button.held .critter { animation-play-state:paused; }
+.fs-stage.paired button { width:41%; bottom:8%; left:51%; }
+.fs-stage.paired .fs-mate { left:8%; }
+.fs-stage.paired .fs-mate .critter { animation-delay:-.65s; }
+.fs-stage.paired .fs-napper { width:26%; left:37%; bottom:4%; }
+.fs-stage button.asleep { cursor:pointer; touch-action:pan-y; }
+.fs-stage button.held { z-index:1; }
+/* Reserve sky above a solo sleeper even on a narrow phone. */
+.fs-stage:not(.paired) button.asleep { width:min(52%, 65% - 74px); inset-inline:0; margin-inline:auto; }
+.fib-sheet:has(.fs-stage .asleep)::backdrop { backdrop-filter:blur(4px); }
+/* A sleeping friend's speech replaces its Zs, right inside the habitat. */
+.fs-wake-hint {
+  position:absolute; z-index:3; width:max-content; max-width:calc(100% - 24px);
+  pointer-events:none; white-space:pre-line; overflow-wrap:anywhere; text-wrap:balance;
+  font-size:clamp(14px,3.8vw,16px); line-height:1.2; font-weight:700; color:#2b203d;
+}
+.fs-wake-hint:not(:empty) {
+  --fill:color-mix(in srgb,var(--coat) 42%,white);
+  --rim:color-mix(in srgb,var(--coat) 92%,#372955);
+  padding:9px 18px 10px; border-radius:23px; cursor:pointer; pointer-events:auto;
+  background:var(--fill); filter:drop-shadow(0 3px var(--rim)) drop-shadow(0 3px 4px #2415332e);
+  transform-origin:var(--tail) 100%; animation:wake-hint-in .2s cubic-bezier(.2,.8,.25,1.3);
+}
+.fs-wake-hint:not(:empty)::before {
+  content:""; position:absolute; top:5px; left:6px; width:12px; height:10px;
+  border-radius:100% 0 0; border-top:3px solid #fffc; border-left:3px solid transparent;
+  transform:rotate(-25deg);
+}
+.fs-wake-hint:not(:empty)::after {
+  content:""; position:absolute; left:var(--tail); top:calc(100% - 1px); translate:-65% 0;
+  width:21px; height:12px; background:var(--fill);
+  clip-path:path("M0 0H21Q13 3 17 10Q18 12 15 12Q6 10 0 0");
+  pointer-events:none;
+}
+.fs-wake-hint[data-from=left]::after { scale:-1 1; }
+.fs-stage:has(.fs-wake-hint:not(:empty)) .nap-dreams { visibility:hidden; }
+@keyframes wake-hint-in { from { opacity:0; transform:translateY(4px) scale(.9); } }
+@media (max-height:635px), (max-width:355px) {
+  .fs-wake-hint:not(:empty) { font-size:14px; padding-block:6px 7px; }
+}
 .fib-sheet .fs-name { margin-top:-.6em; position:relative; font-size:29px; letter-spacing:-.7px; }
 .fib-sheet .fs-blurb { margin-top:7px; max-width:32ch; text-wrap:balance; }
 .fs-evo, .fs-progress, .fs-forms { width:100%; }
@@ -76,7 +115,7 @@
 .fib-sheet .fs-max { color:var(--ink); margin:14px 0; }
 .fib-sheet .btn.filled { margin-top:14px; border-radius:16px; height:auto; min-height:46px; color:#102320; background:var(--habitat); box-shadow:inset 0 -3px #0002,inset 0 2px #ffffff38; }
 @media (max-height:720px) {
-  .fs-stage { margin-top:-4%; }
+  .fs-stage:where(:not(:has(.asleep))) { margin-top:-4%; }
   .fs-evo { padding:8px; margin:9px 0; }
   .fib-sheet .fs-name { font-size:25px; }
   .fib-sheet .sheet-done { margin-top:8px; }
@@ -112,3 +151,24 @@
   #album .caught .critter { animation:friends-caught .48s ease-out; }
 }
 @keyframes friends-caught { from { transform:scale(.72); } 52% { transform:translateY(-9px) scale(1.09); } }
+
+.fs-blurb + .fs-progress { margin-top:12px; }
+/* The leaf stays grounded. Only the sleeping friend takes a slow breath. */
+.critter.sleeping { animation: none !important; }
+.nap-turn { transform-origin: 50% 61.43%; } /* (60, 72) in the critter viewBox */
+.nap-breathe { transform-origin: 50% 87%; }
+.nap-mouth { transform-box: fill-box; transform-origin: center; }
+.sleeping.nap-right .nap-turn { transform: rotate(46deg); }
+.nap-right .nap-z:first-child path { transform: translateX(-82px); }
+.nap-right .nap-z:last-child path { transform: translateX(-105px); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.calm) .nap-breathe { animation: nap-breathe 4.6s ease-in-out infinite; }
+  html:not(.calm) .nap-z { animation: nap-drift 4.6s ease-in-out infinite; }
+  html:not(.calm) .nap-z + .nap-z { animation-delay: -.6s; }
+  @keyframes nap-breathe { 45% { transform: scale(.991,1.035); } }
+  @keyframes nap-drift { 55% { transform: translateY(-5px); opacity: .7; } }
+  .fs-forms .sleeping *, .offscreen .sleeping *, .world.offscreen ~ * .sleeping *,
+  body:has(dialog[open]) .camp .sleeping *, .fs-critter.held .sleeping * {
+    animation-play-state: paused !important;
+  }
+}
