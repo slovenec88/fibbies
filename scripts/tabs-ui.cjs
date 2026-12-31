@@ -50,7 +50,20 @@ async function run(browser) {
   const tall = await scene.boundingBox();
   assert.equal(tall.y, 0);
   assert.ok(Math.abs(tall.height - original.height - 47) < 1);
-  assert.ok((await page.locator('#stats').boundingBox()).y >= 47);
+  const stats = page.locator('#stats');
+  const box = await stats.boundingBox();
+  assert.ok(box.y >= 47 && box.height >= 44);
+  const fade = await page.locator('#catalog').evaluate(el => parseFloat(getComputedStyle(el, '::before').height));
+  assert.ok(fade <= (await stats.locator('.lvtag').boundingBox()).y + 1, 'Keep the status bar fade above the level');
+  // The scenery should show through the entire streak and level control.
+  assert.ok(await stats.evaluate(button => {
+    const style = getComputedStyle(button);
+    return style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.backgroundImage === 'none'
+      && getComputedStyle(button, '::before').content === 'none';
+  }));
+  await stats.tap();
+  await page.waitForSelector('#sheet-home[open] .pc-bar');
+  await page.locator('#sheet-home .sheet-done').click();
   assert.ok((await page.locator('.camp .wild').boundingBox()).width > 140);
   await insets.evaluate(el => el.remove());
   await page.setViewportSize({ width: 667, height: 320 });
