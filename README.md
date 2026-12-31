@@ -8,7 +8,7 @@
 
 Warm up, build strength or take a quiet break with guided breathing, humming and full-body shaking. Collect Fibbies in eight habitats and wake sleepy friends with your next practice.
 
-**[Try Fibbies in your browser](https://fibbies.juringari.com/)** · [Android APK](https://github.com/slovenec88/fibbies/releases/latest) · [Project page](https://juringari.com/fibbies/)
+**[Try Fibbies in your browser](https://fibbies.juringari.com/)** · [Join the Google Play beta](https://play.google.com/apps/testing/io.github.slovenec88.fibbies) · [Android APK](https://github.com/slovenec88/fibbies/releases/latest) · [Project page](https://juringari.com/fibbies/)
 
 <img src="docs/screenshots/home-welcome.png" width="210" alt="Fibbies in their habitat above the six workout goals">
 <img src="docs/screenshots/stretch.png" width="210" alt="Top Strength session showing an animated bodyweight squat and a countdown">
@@ -28,7 +28,7 @@ Take a 2-Minute Reset at your desk, warm up before a run, try a strength routine
 [An animated figure](docs/screenshots/guided-session.png) shows each move and a timer keeps you on pace. Spoken cues tell you when to start, switch sides, or move on. Choose a length before you start. Each new workout starts on **Standard**. You can pause or skip ahead during the session.
 
 <div align="center">
-<img src="docs/screenshots/routine.png" width="200" alt="Top Strength routine with the exercise list and durations">
+<img src="docs/screenshots/routine.png" width="200" alt="Happy Feet exercise list with timings and duration choices">
 <img src="docs/screenshots/exercise-preview.png" width="200" alt="Arm Circles preview with an illustrated figure and a short guide">
 </div>
 
@@ -71,8 +71,8 @@ Your XP bar fills as the fibers land. When you reach a new level, the badge ligh
 Three active days in seven qualify for a consistency multiplier. It grows by 10% per qualifying active day up to 3×. Only the better of this and the consecutive-day bonus applies. Your daily streak still counts consecutive days.
 
 <div align="center">
-<img src="docs/screenshots/chest.webp" width="200" alt="A rare chest cracked open and glowing before the last pull">
-<img src="docs/screenshots/evolution.webp" width="200" alt="The evolution screen revealing Ultra Hippy with wings">
+<img src="docs/screenshots/chest.webp" width="200" alt="A legendary chest ready to open">
+<img src="docs/screenshots/evolution.webp" width="200" alt="Ultra Hippy sharing a sleepy thought after evolving">
 </div>
 
 ## Make it yours
