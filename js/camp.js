@@ -1,6 +1,15 @@
 import { calmMs, calmMode } from './calm-motion.js';
 
-// Slot zero is the friend in front. Keep the arrangement while this group is on screen.
+// Each spot is [horizontal center, distance from the bottom, size] in
+// hundredths of the camp width. The lead is first and the chest starts last.
+const spots = {
+  2: [[49, 2, 41], [81, 5, 24]],
+  3: [[48, 3, 34], [20, 6, 26], [78, 5, 26]],
+  4: [[39, 3, 30], [63, 7, 25], [16, 8, 24], [85, 5, 24]],
+  5: [[47.5, 1, 41], [25, 7, 23], [68.5, 13, 21], [10, 10, 19], [87.5, 4, 21]],
+};
+
+// Keep the arrangement while this group is on screen.
 let group, arrangement;
 const center = b => {
   const r = b.getBoundingClientRect();
@@ -11,8 +20,7 @@ const clamp = (x,lo,hi) => Math.min(hi,Math.max(lo,x));
 export function arrangeFriends(camp) {
   const friends = [...camp.querySelectorAll('button')];
   const signature = JSON.stringify(friends.map(b=>b.dataset.fib || b.id || 'guest'));
-  const slots = friends.length===5 ? [50,30,70,10,90] : friends.length===4 ? [39,63,15,86] :
-    friends.length===3 ? [48,21,76] : [43,74,16,90];
+  const slots = spots[friends.length];
   if (group !== signature) {
     group = signature;
     arrangement = friends.map((_,i)=>i);
@@ -20,7 +28,10 @@ export function arrangeFriends(camp) {
   function place(b,slot) {
     arrangement[friends.indexOf(b)] = slot;
     b.dataset.slot = slot;
-    b.style.left = slots[slot]+'%';
+    const [x, foot, size] = slots[slot];
+    b.style.left = x+'%';
+    b.style.setProperty('--foot', foot);
+    b.style.setProperty('--size', size);
   }
   friends.forEach((b,i)=>place(b,arrangement[i]));
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -65,9 +76,12 @@ export function arrangeFriends(camp) {
     const x=clamp(c.x+dx,r.left+c.size*.31,r.right-c.size*.31);
     const y=clamp(c.y+dy,r.top+c.size*.30,r.bottom-c.size*.30);
     b.style.translate=`${x-c.x}px ${y-c.y}px`;
-    const distance=i=>Math.abs(x-r.left-r.width*slots[i]/100);
-    drag.slot=slots.reduce((best,_,i)=>distance(i)<distance(best)?i:best,0);
-    camp.style.setProperty('--landing',slots[drag.slot]+'%');
+    const unit=r.width/100;
+    const distance=([cx,foot,size])=>Math.hypot(x-r.left-cx*unit,r.bottom-y-(foot+size/2)*unit);
+    drag.slot=slots.reduce((best,spot,i)=>distance(spot)<distance(slots[best])?i:best,0);
+    const [cx,foot]=slots[drag.slot];
+    camp.style.setProperty('--landing',cx+'%');
+    camp.style.setProperty('--rise',foot);
     camp.classList.add('moving-friend');
   }
   camp.addEventListener('pointermove',follow);

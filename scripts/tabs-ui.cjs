@@ -39,6 +39,25 @@ async function run(browser) {
   assert.deepEqual(await page.locator('.tabs [data-panel]').evaluateAll(tabs => tabs.map(b => b.dataset.panel)),
     ['today', 'album', 'settings']);
   assert.ok(await page.isVisible('#progress-card'));
+  // The scene extends behind the phone's cutout. Its controls stay clear of it.
+  const scene = page.locator('.meadow');
+  const original = await scene.boundingBox();
+  assert.equal(original.x, 0);
+  assert.equal(original.y, 0);
+  assert.equal(original.width, 360);
+  assert.ok(original.height >= 200);
+  const insets = await page.addStyleTag({ content: ':root { --safe-area-inset-top: 47px; }' });
+  const tall = await scene.boundingBox();
+  assert.equal(tall.y, 0);
+  assert.ok(Math.abs(tall.height - original.height - 47) < 1);
+  assert.ok((await page.locator('#stats').boundingBox()).y >= 47);
+  assert.ok((await page.locator('.camp .wild').boundingBox()).width > 140);
+  await insets.evaluate(el => el.remove());
+  await page.setViewportSize({ width: 667, height: 320 });
+  const heading = await page.locator('.finderTop').boundingBox();
+  assert.ok(heading.y + heading.height <= (await page.locator('.tabs').boundingBox()).y);
+  assert.equal((await scene.locator('.marker').evaluate(el => el.offsetLeft)), 0);
+  await page.setViewportSize({ width: 360, height: 720 });
   await page.click('[data-goal=strength]');
   await page.mouse.move(160, 360);
   await page.mouse.wheel(0, 410);

@@ -25,6 +25,8 @@ async function run(browser) {
   await click('#dlg-safety-ok');
   const seed = async (profile, lang = 'sl') => {
     await page.evaluate(({ profile, lang }) => {
+      // Older profiles infer their next chest from the same user's history.
+      localStorage.removeItem('limber.history');
       localStorage.setItem('limber.profile', JSON.stringify(profile));
       localStorage.setItem('limber.settings', JSON.stringify({ lang, voice: false, scale: 1.25 }));
     }, { profile, lang });
@@ -59,6 +61,19 @@ async function run(browser) {
     assert.deepEqual(running, [], selector);
   };
   const slots = page.locator('.camp [data-fib]');
+  const checkCamp = async () => {
+    const buttons = await page.locator('.camp button').evaluateAll(nodes => nodes.map(button => {
+      const {x, y, width, height} = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+      return { slot: button.dataset.slot, width, height, reachable: hit?.closest('button') === button };
+    }));
+    const lead = buttons.find(b => b.slot === '0');
+    for (const button of buttons) {
+      assert.ok(button.reachable, 'A neighboring friend intercepted slot ' + button.slot);
+      assert.ok(button.width >= 44 && button.height >= 44);
+      if (button !== lead) assert.ok(lead.width > button.width);
+    }
+  };
   const session = await context.newCDPSession(page);
   const point = async (item) => {
     const rect = await item.boundingBox();
@@ -79,6 +94,7 @@ async function run(browser) {
   const guest = page.locator('.camp .wild');
   assert.equal(await slots.count(), 0);
   const chest = page.locator('.camp #prize');
+  await checkCamp();
   await drag(await point(chest), await point(guest));
   assert.equal(await chest.getAttribute('data-slot'), '0');
   await chest.tap();
@@ -111,6 +127,7 @@ async function run(browser) {
     const expected = [...new Set(fibs.map(f => f.k).reverse())];
     await page.waitForFunction(count => document.querySelectorAll('.camp [data-fib]').length === count, expected.length);
     assert.deepEqual(await keys('.camp [data-fib]'), expected);
+    await checkCamp();
     for (const slot of await slots.all()) assert.ok(await slot.isVisible());
     await shot(fibs.length);
   }
@@ -201,8 +218,19 @@ async function run(browser) {
     await page.setViewportSize({ width, height: 720 });
     await page.emulateMedia({ reducedMotion: width === 320 ? 'reduce' : 'no-preference' });
     await seed({ fibs: [...merged.fibs, { k: 'lumi@1', at: 1 }, { k: 'octi@1', at: 2 }] });
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('practice-complete', {
+      detail: { id: 'slow', habitat: document.querySelector('.meadow').dataset.place, total: 300, active: 300, skips: 0 },
+    })));
     assert.deepEqual(await keys('.camp [data-fib]'), ['octi@1', 'lumi@1', 'hippy@2', 'g_8@1']);
     const [octi, lumi] = await slots.all();
+    await checkCamp();
+    // Both outer spots are behind the lead, at different heights.
+    const far = slots.nth(3);
+    await drag(await point(octi), await point(far));
+    assert.equal(await octi.getAttribute('data-slot'), '3');
+    await checkCamp();
+    await drag(await point(far), await point(octi));
+    assert.equal(await octi.getAttribute('data-slot'), '0');
     await lumi.hover();
     assert.equal(await lumi.evaluate(b => getComputedStyle(b, '::after').content), 'none');
     assert.equal(await lumi.getAttribute('aria-label'), 'Lumi');
@@ -216,16 +244,25 @@ async function run(browser) {
     assert.equal(await chest.getAttribute('data-slot'), '1');
     assert.equal(await octi.getAttribute('data-slot'), '4');
     await drag(await point(chest), await point(lumi), true);
-    assert.equal(await chest.getAttribute('data-slot'), '1');
-    await chest.tap();
-    await page.waitForSelector('#sheet-home .daily-chests');
-    await click('#sheet-home .sheet-done');
+    // The full count, including the part over a neighboring friend, opens Rewards.
+    for (const slot of ['1', '3']) {
+      if (slot === '3') {
+        await drag(await point(chest), await point(far));
+        await click('#btn-album');
+        await click('[data-panel=today]');
+      }
+      assert.equal(await chest.getAttribute('data-slot'), slot);
+      const badge = chest.locator('.bank-count');
+      const { width, height } = await badge.boundingBox();
+      await badge.tap({ position: { x: width - 3, y: height / 2 } });
+      await page.waitForSelector('#sheet-home .saved-chests');
+      assert.ok(await page.isVisible('#sheet-home .daily-chests'));
+      await click('#sheet-home .sheet-done');
+    }
     await lumi.tap();
     await page.waitForSelector('#sheet-fib[open]');
     await habitat('reef');
     await click('#fib-close');
-    await click('#btn-album');
-    await click('[data-panel=today]');
     assert.equal(await lumi.getAttribute('data-slot'), '0');
   }
 

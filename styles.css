@@ -110,7 +110,7 @@ h1, h2, h3, p { margin: 0; }
   .view.active { animation: view-in .2s cubic-bezier(.2,0,0,1); }
 }
 @keyframes view-in { from { opacity: 0; transform: translateY(6px); } }
-#home-scroll, #view-detail, #view-done {
+#view-detail, #view-done {
   padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
@@ -1960,34 +1960,74 @@ a.m3-item { text-decoration: none; }
   animation: none;
 }
 #home-scroll {
+  --home-top: max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px));
+  --home-left: max(env(safe-area-inset-left), var(--safe-area-inset-left, 0px));
+  --home-right: max(env(safe-area-inset-right), var(--safe-area-inset-right, 0px));
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  padding-block: 0 20px;
+  padding: 0 max(16px, var(--home-right)) 20px max(16px, var(--home-left));
 }
 html:has(dialog[open]) #home-scroll { overflow: hidden; }
-#progress-card{margin-top:calc(12px + env(safe-area-inset-top));--scene-height:clamp(154px,43vw,199px)}
-.meadow{isolation:isolate;position:relative;height:calc(var(--scene-height) - 5px);border-radius:24px;background:var(--bay);overflow:hidden}
-.meadow:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(205deg,#051d32b8,transparent 42%)}
-.meadow #stats{display:flex;align-items:center;gap:2px;position:absolute;right:12px;top:0;z-index:3;min-height:44px;color:white;font-size:12px;font-weight:550;text-shadow:0 1px 3px #0f182d85}
-#stats .ms{color:#ffddad;font-size:15px}
-.lvtag{margin-left:6px;border-left:1px solid #fff5;padding-left:8px}
-.meadow .world .rim{opacity:.26}
-.meadow .world .bits{opacity:.21}
-.meadow .world .mate{transform:translate(5%,1%) scale(.29)}
-.meadow .world .marker{transform:translate(-12%,1%) scale(.29)}
-.camp{position:absolute;left:50%;bottom:5%;width:min(97%,494px,calc(var(--scene-height)*2.5));height:70%;translate:-50% 0}
-.camp button{position:absolute;bottom:6%;width:24%;margin-left:-12%;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;z-index:1}
-.camp button[data-slot="0"]{width:28%;margin-left:-14%;bottom:0;z-index:2}
-.camp button[data-slot="1"] svg{rotate:-6deg}
-.camp button[data-slot="0"] svg{rotate:4deg}
-.camp button:is([data-slot="3"],[data-slot="4"]){width:22%;margin-left:-11%;bottom:12%}
-.camp button:first-child:nth-last-child(2){width:32%;margin-left:-16%}
-#prize{display:grid;place-items:end center;width:20%;margin-left:-10%;min-height:44px;aspect-ratio:1;bottom:4%}
-#prize[data-slot="0"]{bottom:1%}
-#prize:is([data-slot="3"],[data-slot="4"]){bottom:9%}
-#prize .treasure{display:block;width:93%;pointer-events:none;transform-origin:50% 88%}
-#prize svg{rotate:none;animation:none}
-#prize:before{inset:85% 13% 4%}
+
+/* Leave the status icons readable as the scenery scrolls underneath them.
+   The fade has zero height when the browser reserves its own status area. */
+#catalog[data-home=yes]::before {
+  content: ""; pointer-events: none; position: fixed; inset: 0 0 auto; z-index: 4;
+  height: calc(var(--home-top) * 1.5);
+  background: linear-gradient(color-mix(in srgb, var(--surface) 56%, transparent) 55%, transparent);
+}
+#progress-card {
+  margin: 0 min(-16px, -1 * var(--home-right)) 0 min(-16px, -1 * var(--home-left));
+  /* Keep the workout heading in view on short screens, and the smallest
+     friend at least 44px wide. Each unit in camp.js is 1% of this width. */
+  --camp-width: min(100vw - 2 * max(var(--home-left), var(--home-right)), 490px,
+    max(244px, 100dvh - var(--home-top) - env(safe-area-inset-bottom) - 36px));
+  --unit: calc(var(--camp-width) / 100);
+}
+.meadow {
+  isolation: isolate; position: relative; overflow: hidden;
+  height: calc(var(--home-top) + 58 * var(--unit));
+}
+.meadow::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(#061e3e35, #0d2b4312 32px, transparent 58%);
+}
+.meadow #stats {
+  position: absolute; top: calc(var(--home-top) + 5px); right: max(14px, var(--home-right)); z-index: 3;
+  display: flex; align-items: center; gap: 4px; padding: 0 14px; min-height: 44px;
+  color: white; font-size: 13px; font-weight: 650; border-radius: 24px;
+}
+.meadow #stats::before {
+  content: ""; position: absolute; inset: 4px 0; z-index: -1; border-radius: 22px;
+  background: #0b283eb3; backdrop-filter: blur(8px);
+}
+#stats .ms { color: #ffddad; font-size: 17px; }
+.lvtag { margin-left: 6px; border-left: 1px solid #fff6; padding-left: 10px; }
+.meadow .world .closeup { width: min(100%, 110 * var(--unit)); left: 50%; translate: -50% 0; }
+.meadow .world .perch { width: 100%; max-height: calc(68 * var(--unit)); }
+.meadow .world .bits { opacity: .9; }
+.meadow .world .marker { left: 0; translate: none; transform: translate(-5%, -3%) scale(.97); }
+.meadow .world .mate { left: auto; right: 0; translate: none; transform: translate(1%, -3%); }
+.camp {
+  position: absolute; left: 50%; bottom: 0; translate: -50% 0; z-index: 1;
+  width: var(--camp-width); height: calc(54 * var(--unit));
+}
+.camp button {
+  position: absolute; bottom: calc(var(--foot) * var(--unit));
+  width: calc(var(--size) * 1%); margin-left: calc(var(--size) * -.5%); aspect-ratio: 1;
+  z-index: calc(20 - var(--foot)); border-radius: 48%; cursor: grab; touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.camp button:focus-visible, .meadow #stats:focus-visible {
+  outline: 3px solid white; outline-offset: -3px; box-shadow: 0 0 0 2px #0e223c;
+}
+.camp button[data-slot="1"] svg { rotate: -6deg; }
+#prize { display: grid; place-items: end center; }
+/* The count must remain tappable even when the chest is in a back spot. */
+#prize:not(.carried) { z-index: 20; }
+#prize .treasure { display: block; width: 98%; pointer-events: none; transform-origin: 50% 88%; }
+#prize svg { rotate: none; animation: none; }
+#prize:not(.carried)::before { inset: 85% 12% 4%; opacity: .28; }
 @media(prefers-reduced-motion:no-preference){
 #progress-card #prize:not(.carried) .treasure{animation:chest-wiggle 5.3s ease-in-out -3s infinite}
 @keyframes chest-wiggle{
@@ -2003,10 +2043,10 @@ body:has(dialog[open]) #progress-card #prize .treasure,#progress-card .meadow:ha
 .camp button[data-slot="2"] svg{rotate:7deg}
 .camp button[data-slot="3"] svg{rotate:-9deg}
 .camp button svg{pointer-events:none}
-.camp button.carried{z-index:5;cursor:grabbing}
+.camp button.carried{z-index:22;cursor:grabbing}
 .camp button.carried:before{opacity:0}
-.camp.moving-friend:after{content:'';position:absolute;left:var(--landing);bottom:4%;translate:-50%;width:17%;height:6%;border-radius:50%;background:#fffc;box-shadow:0 0 8px #fff9;pointer-events:none;z-index:4}
-.camp button:before{content:'';position:absolute;opacity:.42;inset:85% 20% 5%;border-radius:100%;background:#061a25a8;filter:blur(3px);z-index:-1}
+.camp.moving-friend:after{content:'';position:absolute;left:var(--landing);bottom:calc((var(--rise) + 1) * var(--unit));translate:-50%;width:14%;height:6%;border-radius:50%;background:#fffc;box-shadow:0 0 8px #fff9;pointer-events:none;z-index:21}
+.camp button:before{content:'';position:absolute;opacity:.55;inset:85% 20% 5%;border-radius:100%;background:#061a25a8;filter:blur(3px);z-index:-1}
 .camp svg{display:block;width:100%;overflow:visible;filter:drop-shadow(0 3px 4px #07172555);transform-origin:50% 85%}
 @media(prefers-reduced-motion:no-preference){
  .camp .critter{animation:camp-breathe 3s var(--delay,0s) infinite ease-in-out}

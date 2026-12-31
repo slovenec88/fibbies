@@ -8,7 +8,7 @@
 #calm-friend .critter { width:42px; height:42px; animation:none }
 #calm-friend .critter * { animation:none !important }
 #prize .bank-count {
-  position:absolute; pointer-events:none; top:12%; right:0; min-width:21px; padding:0 4px;
+  position:absolute; top:14%; right:5%; min-width:21px; padding:0 4px;
   color:#18263c; background:#fff4d2; border-radius:20px; font-size:13px;
   font-variant-numeric:tabular-nums; line-height:21px; box-shadow:0 0 0 2px #302341;
 }

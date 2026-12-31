@@ -154,6 +154,9 @@ async function run(browser) {
     await page.goto('http://localhost/');
     const habitat = await page.getAttribute('.meadow', 'data-place');
     await landscape(page, '.meadow', habitat, false);
+    const scene = await page.locator('.meadow').boundingBox();
+    assert.deepEqual([scene.x, scene.y, scene.width], [0, 0, page.viewportSize().width], habitat);
+    assert.ok(scene.height > scene.width / 2, habitat + ' needs room for the close-up');
     if (habitat === 'jungle' || habitat === 'glade') {
       const water = page.locator('.meadow .life :is(.rings, .splash)');
       assert.ok(await water.count() > 0);
