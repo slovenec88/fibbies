@@ -1,6 +1,7 @@
 // Exercise browser history and the native Capacitor callback against the same screens.
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const finishWorkout = require('./finish-workout.cjs');
 const { chromium, firefox } = require('playwright-core');
 
 async function run(browser, native) {
@@ -118,32 +119,41 @@ async function run(browser, native) {
   await back('[data-goal=breath]');
   assert.equal(await page.evaluate(() => history.state.d || 0), 0);
   assert.equal(await page.evaluate(() => localStorage.getItem('limber.history')), null);
-  // Stop the practice clock exactly at half. Browser Back, the native Back
-  // callback and the on-screen Close must all save the same single chest.
-  for (const [id, seconds] of [['box', 32], ['shake', 190]]) {
-    await click('[data-goal=breath]');
-    await click('#hits [data-breath=' + id + ']');
-    await page.evaluate(seconds => {
-      const raf = window.requestAnimationFrame;
-      let tick;
-      window.requestAnimationFrame = fn => fn.name === 'tick' ? (tick = fn, 0) : raf(fn);
-      performance.now = () => 0;
-      try {
-        document.querySelector('.br-go').click();
-        tick(seconds * 1000);
-        if (seconds === 32) document.querySelector('.br-go').click();
-      } finally {
-        window.requestAnimationFrame = raf;
-        delete performance.now;
-      }
-    }, seconds);
-    if (id === 'box') await back('#hits');
-    else await click('.br-x');
-    await page.waitForFunction(() => !document.querySelector('#breathe').onclose && history.state.d === 1);
-    await back('#mine #past');
+  // Back or Close halfway must leave the practice uncredited. After a
+  // natural finish, closing the same dialog keeps exactly one saved chest.
+  for (const [id, seconds] of [['box', 64], ['shake', 380]]) {
+    for (const complete of [false, true]) {
+      await click('[data-goal=breath]');
+      await click('#hits [data-breath=' + id + ']');
+      await page.evaluate(({ seconds, complete }) => {
+        const raf = window.requestAnimationFrame;
+        let tick;
+        window.requestAnimationFrame = fn => fn.name === 'tick' ? (tick = fn, 0) : raf(fn);
+        let ms = 0;
+        performance.now = () => ms;
+        try {
+          document.querySelector('.br-go').click();
+          tick(ms = seconds * (complete ? 1000 : 500));
+          if (!complete) document.querySelector('.br-go').click();
+        } finally {
+          window.requestAnimationFrame = raf;
+          delete performance.now;
+        }
+      }, { seconds, complete });
+      if (complete) await page.waitForSelector('#breathe .open-saved');
+      if (id === 'box') await back('#hits');
+      else await click('.br-x');
+      await page.waitForFunction(() => !document.querySelector('#breathe').onclose && history.state.d === 1);
+      await back('[data-goal=breath]');
+      const expected = (id === 'box' ? 0 : 1) + Number(complete);
+      assert.deepEqual(await page.evaluate(() => [
+        JSON.parse(localStorage.getItem('limber.history'))?.length || 0,
+        JSON.parse(localStorage.getItem('limber.profile'))?.pendingChests.length || 0,
+      ]), [expected, expected]);
+    }
     await click('#past');
     const row = '#sheet-home .mine-link[data-breath=' + id + ']';
-    assert.ok((await page.innerText(row)).endsWith(id === 'box' ? '0:32' : '3:10'));
+    assert.ok((await page.innerText(row)).endsWith(id === 'box' ? '1:04' : '6:20'));
     await click(row);
     await page.waitForSelector('#breathe[data-state=setup][open]');
     await back('#mine #past');
@@ -195,10 +205,27 @@ async function run(browser, native) {
   await back('#dlg-end[open]');
   await back('#player');
   assert.ok(await page.isHidden('#dlg-end'));
-  await page.evaluate(() => {
-    const moves = document.querySelectorAll('#pl-segments .seg').length;
-    for (let i = 0; i <= moves; i++) document.querySelector('#pl-next').click();
-  });
+  if (native) {
+    // Let Back win the race with the reveal, then deliver its delayed credit
+    // notice after restarting the workout. No timer races on a slow runner.
+    await page.evaluate(() => {
+      const schedule = window.setTimeout;
+      window.setTimeout = (fn, delay, ...args) => {
+        if (delay === 900) return; // Hold the chest reveal until Back cancels it.
+        if (delay !== 400) return schedule(fn, delay, ...args);
+        window.showCredit = fn;
+        window.setTimeout = schedule;
+      };
+    });
+    await finishWorkout(page);
+    await back('#view-detail.active #dt-start');
+    await click('#dt-start');
+    await page.waitForSelector('#player:not([inert]) #pl-next');
+    await page.evaluate(() => window.showCredit());
+    assert.ok(await page.isHidden('#snackbar.show'), 'The previous chest must not interrupt a new workout');
+  }
+  await finishWorkout(page);
+  await click('#rw-skip');
   await page.waitForSelector('#rw-home');
   if (native) await click('#rw-home');
   else await page.goBack();

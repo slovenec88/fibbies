@@ -151,7 +151,7 @@ export function playReward(root, rw, options, fallback = false) {
         wrap.dataset.hits = String(++hits);
         if (hits === PULLS) reveal();
         else prepare();
-      }, { tapTarget: chest, silent: calm });
+      }, { silent: calm });
     }
     $('#rw-skip').onclick = () => reveal(true);
     wrap.classList.add('ready');
@@ -249,7 +249,7 @@ export function playReward(root, rw, options, fallback = false) {
 
   // Flash, shake and bump run as Web Animations on one element each: toggling classes on the
   // screen made the browser re-style everything under it on every hit.
-  // Legendary: the whole screen gets brighter and brighter from the first tap through the burst, the way
+  // Legendary: the whole screen gets brighter and brighter from the first pull through the burst, the way
   // the screen floods with light as a big chest opens in Vampire Survivors, and darkens back once
   // the chest has glided up for the payout. Going dark again always runs, even after Skip.
   let brightNow = 0;
@@ -369,7 +369,7 @@ export function playReward(root, rw, options, fallback = false) {
     while (alive && !wrap.getBoundingClientRect().height) await new Promise((r) => requestAnimationFrame(r));
     if (!alive) return;
     centerChest(false);
-    placeLight(); // the light sits behind the chest, also for the glow on each tap
+    placeLight(); // the light sits behind the chest, also for the glow on each pull
     // 1. drop in
     wrap.classList.add('dropping');
     await sleep(420);
@@ -383,7 +383,7 @@ export function playReward(root, rw, options, fallback = false) {
 
     // 2. the chest waits for a few pulls: it jolts, cracks and the lid lifts a little each time.
     // A legendary chest can hardly hold itself together: rubber bands keep bursting above it,
-    // quicker with every pull, until the last tap breaks it open.
+    // quicker with every pull, until the last pull breaks it open.
     let hits = 0;
     const snapLoop = () => {
       if (!alive || fast) return;
@@ -459,7 +459,7 @@ export function playReward(root, rw, options, fallback = false) {
           const from=lid.style.transform;
           prepare();
           if(!quiet())lid.animate([{transform:from},{transform:lid.style.transform}],{duration:230,easing:'cubic-bezier(.15,1.4,.4,1)'});
-        }, { tapTarget: chest });
+        });
       }
       prepare();
     });

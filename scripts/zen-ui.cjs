@@ -1,6 +1,7 @@
 // Run with Playwright Core and CHROMIUM_PATH. No real user data or network requests.
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const finishWorkout = require('./finish-workout.cjs');
 const { chromium } = require('playwright-core');
 
 // A correctly labelled habitat can still be blank if an SVG image failed to load.
@@ -317,16 +318,6 @@ async function run(browser) {
     await landscape(page, '#pl-stage', habitat, true);
     assert.equal(await page.locator('#breathe[open]').count(), 0);
     if (eligible) {
-      // Advance the session's active time without waiting through an entire routine.
-      const finish = () => page.evaluate(() => {
-        const now = performance.now();
-        performance.now = () => now + 420000;
-        try {
-          for (let i = 0; i < 30; i++) document.querySelector('#pl-next').click();
-        } finally {
-          delete performance.now;
-        }
-      });
       if (locale === 'sl') {
         // A failed save must finish retrying before the ending can start.
         await page.evaluate(() => {
@@ -342,7 +333,7 @@ async function run(browser) {
           };
         });
       }
-      await finish();
+      await finishWorkout(page);
       if (locale === 'sl') {
         await page.waitForSelector('#dlg-save[open]');
         assert.deepEqual(await progress(), before);
@@ -356,6 +347,8 @@ async function run(browser) {
       assert.equal(await page.getAttribute('.br-card', 'data-zen'), habitat);
       const saved = await progress();
       assert.equal(JSON.parse(saved[0]).length, practices + 1);
+      assert.equal(JSON.parse(saved[1]).pendingChests.length, practices + 1);
+      assert.equal(JSON.parse(saved[1]).pendingChests.at(-1).habitat, habitat);
       if (locale === 'sl') {
         assert.equal(await page.innerText('.br-go'), 'Nadaljuj');
         assert.equal(await page.innerText('#br-count'), '0:24');
@@ -383,11 +376,29 @@ async function run(browser) {
       await click('.br-skip');
       await page.waitForSelector('.rw-chest');
       assert.deepEqual(await progress(), saved);
+      // Neither retrying nor backing out of a failed claim may lose the chest.
+      await page.evaluate(() => {
+        const save = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          if (key === 'limber.profile') {
+            Storage.prototype.setItem = save;
+            throw new DOMException('Full', 'QuotaExceededError');
+          }
+          save.call(this, key, value);
+        };
+      });
+      await click('#rw-skip');
+      await page.waitForSelector('#dlg-save[open]');
+      assert.deepEqual(await progress(), saved);
       if (locale === 'sl') {
+        await click('#dlg-save [value=retry]');
         await click('#rw-skip');
         await click('#rw-again');
+        const claimed = JSON.parse((await progress())[1]);
+        assert.equal(claimed.xp, JSON.parse(saved[1]).xp);
+        assert.deepEqual(claimed.pendingChests, JSON.parse(before[1]).pendingChests);
         await page.waitForSelector('#pl-next');
-        await finish();
+        await finishWorkout(page);
         await page.waitForSelector('#breathe[open][data-end]');
         const replayHabitat = await page.getAttribute('#player', 'data-zen');
         assert.notEqual(replayHabitat, habitat);
@@ -412,7 +423,7 @@ async function run(browser) {
         assert.ok(page.url().endsWith('#/play/' + id));
         assert.equal(await page.evaluate(() => window.flights), 2);
         assert.equal(await page.innerText('#pl-routine'), 'Večerna sprostitev');
-        await finish();
+        await finishWorkout(page);
         await page.waitForSelector('#breathe[open][data-state=done]');
         assert.equal(await page.innerText('#br-heading'), 'Večerna sprostitev');
         await click('.br-go');
@@ -421,6 +432,12 @@ async function run(browser) {
         assert.equal(await page.locator('#snackbar.show, #view-done.active').count(), 0);
         assert.equal(JSON.parse((await progress())[0]).length, practices + 3);
         assert.equal(JSON.parse((await progress())[1]).chests, practices + 3);
+        assert.equal(JSON.parse((await progress())[1]).pendingChests.length, practices + 1);
+      } else {
+        await page.goBack();
+        await page.waitForSelector('#view-home.active #prize');
+        await page.waitForSelector('#dlg-save', { state: 'hidden' });
+        assert.deepEqual(await progress(), saved);
       }
     }
     assert.deepEqual(errors, []);

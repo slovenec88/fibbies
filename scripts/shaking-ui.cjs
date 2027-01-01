@@ -204,7 +204,7 @@ async function run(browser, width, height, seated, reduced) {
   assert.ok(await page.locator('#breathe').evaluate(el => el.scrollHeight <= el.clientHeight + 1));
   assert.ok(await page.locator('.shake-end').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
   await click('.br-go');
-  await advance(110); // Practise enough of the shake to qualify even after skipping ahead.
+  await advance(110); // More than half the practice will play, but over 30 s are skipped.
   await click('.shake-next');
   assert.equal(await page.innerText('#br-action'), 'Be still');
   const still = await pose();
@@ -231,19 +231,31 @@ async function run(browser, width, height, seated, reduced) {
   assert.equal(await page.evaluate(() => window.notes), notes);
   await shot('done');
   const saved = () => page.evaluate(() => ({
-    history: JSON.parse(localStorage['limber.history']),
-    pending: JSON.parse(localStorage['limber.profile']).pendingChests,
+    history: JSON.parse(localStorage['limber.history'] || '[]'),
+    pending: JSON.parse(localStorage['limber.profile'] || '{}').pendingChests || [],
   }));
-  await page.waitForSelector('#breathe .open-saved');
-  const earned = await saved();
-  assert.deepEqual(earned.history.map(entry => [entry.id, entry.cat]), [['shake', 'breath']]);
-  assert.deepEqual(earned.pending.map(chest => chest.tier), [earned.history[0].chestTier]);
-  assert.ok(await page.isVisible('#breathe .open-saved'));
-  assert.equal(await page.isVisible('#bank-player'), false);
-  // A short second attempt must neither replace nor duplicate the first reward.
+  assert.equal(await page.isVisible('#breathe .open-saved'), false);
+  assert.deepEqual(await saved(), {history:[], pending:[]});
+  // Restart, trim only the last few seconds of shaking, and let the remaining
+  // stages play. This attempt earns exactly one chest with the actual duration.
   await click('.shake-end');
   await checkSetup();
   await click('.br-go');
+  await advance(241);
+  await click('.shake-next');
+  await advance(133);
+  await page.waitForSelector('#breathe .open-saved');
+  const earned = await saved();
+  assert.deepEqual(earned.history.map(entry => [entry.id, entry.cat]), [['shake', 'breath']]);
+  assert.ok(earned.history[0].secs >= 373 && earned.history[0].secs < 380);
+  assert.deepEqual(earned.pending.map(chest => chest.tier), [earned.history[0].chestTier]);
+  assert.ok(await page.isVisible('#breathe .open-saved'));
+  assert.equal(await page.isVisible('#bank-player'), false);
+  // Rest now just before the finish cannot replace or duplicate the first reward.
+  await click('.shake-end');
+  await checkSetup();
+  await click('.br-go');
+  await advance(363);
   await click('.shake-end');
   assert.equal(await page.isVisible('#breathe .open-saved'), false);
   await click('.br-go');

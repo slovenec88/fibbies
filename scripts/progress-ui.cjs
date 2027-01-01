@@ -1,6 +1,7 @@
 // Run with Playwright Core and Chromium. Each run uses empty, isolated browser storage.
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const finishWorkout = require('./finish-workout.cjs');
 const { chromium } = require('playwright-core');
 
 async function run(browser) {
@@ -219,12 +220,7 @@ async function run(browser) {
   const finished = await page.evaluate(() => new Date(2026, 11, 26, 1, 59).getTime());
   await page.clock.setFixedTime(new Date(finished));
   await fail('limber.profile');
-  await page.evaluate(async () => {
-    const { Session } = await import('/js/session.js');
-    Session.prototype.activeSeconds = function () { return this.total; };
-    const moves = document.querySelectorAll('#pl-segments .seg').length;
-    for (let i = 0; i <= moves; i++) document.querySelector('#pl-next').click();
-  });
+  await finishWorkout(page);
   await page.waitForSelector('#dlg-save[open]');
   assert.equal(await stored('limber.history'), null);
   assert.equal(await stored('limber.profile'), null);
@@ -235,7 +231,11 @@ async function run(browser) {
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('limber.profile'))?.chests === 1);
   const history = await stored('limber.history');
   assert.equal(history.length, 1);
-  assert.equal(history[0].secs, 379);
+  // The workout started in real time. Only the unused part of the 8 s
+  // preparation was skipped. A late timer tick cannot put it back.
+  assert.ok(history[0].secs >= 371 && history[0].secs <= 379);
+  assert.equal(history[0].secs, Math.round(history[0].ratio * 379));
+  assert.equal(history[0].completed, true);
   assert.equal(history[0].day, '2026-12-25');
   assert.equal(history[0].at, finished);
   await page.waitForURL('**/#/done/top5-before');
@@ -277,7 +277,7 @@ async function run(browser) {
   await page.locator('#hits [data-breath=box]').first().click();
   await click('[data-length="1"]');
   const habitat = await page.getAttribute('.br-card', 'data-zen');
-  const endPractice = action => page.evaluate(async action => {
+  const endPractice = close => page.evaluate(async close => {
     let tick;
     const raf = window.requestAnimationFrame;
     const now = performance.now;
@@ -286,32 +286,31 @@ async function run(browser) {
     performance.now = () => ms;
     try {
       document.querySelector('.br-go').click();
-      // The tap crosses halfway between frames. Eligibility uses the tap time.
-      tick(ms = 63993);
-      ms = 64007;
-      document.querySelector(action).click();
+      tick(ms = 127993);
+      tick(ms = 128000);
+      if (close) document.querySelector('.br-x').click();
       await Promise.resolve();
     } finally {
       window.requestAnimationFrame = raf;
       performance.now = now;
     }
-  }, action);
+  }, close);
   await fail('limber.profile');
-  await endPractice('.br-skip');
+  await endPractice(false);
   await page.waitForSelector('#dlg-save[open]');
   await page.clock.setFixedTime(new Date(finished + 120000));
   await retry();
   await page.waitForSelector('.open-saved');
-  assert.equal(await page.innerText('#br-count'), '1:04');
+  assert.equal(await page.innerText('#br-count'), '2:08');
   const recorded = (await stored('limber.history')).at(-1);
-  assert.deepEqual([recorded.at, recorded.secs, recorded.day], [finished, 64, '2026-12-25']);
+  assert.deepEqual([recorded.at, recorded.secs, recorded.day], [finished, 128, '2026-12-25']);
   assert.equal((await stored('limber.profile')).pendingChests[0].habitat, habitat);
   await click('.br-skip');
   const replay = await page.getAttribute('.br-card', 'data-zen');
   assert.notEqual(replay, habitat);
   assert.equal(await page.innerText('#breathe .lengths [aria-pressed=true] b'), '2:08');
   await fail('limber.profile');
-  await endPractice('.br-x');
+  await endPractice(true);
   await retry();
   await page.waitForFunction(() => JSON.parse(localStorage['limber.profile']).pendingChests.length === 2);
   assert.deepEqual((await stored('limber.profile')).pendingChests.map(c => c.habitat), [habitat, replay]);

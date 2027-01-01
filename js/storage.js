@@ -300,6 +300,8 @@ function listSchema(validEntry, recoverable = validEntry) {
 }
 export const favoritesSchema = listSchema(id => typeof id === 'string' && id.length > 0);
 export const historySchema = listSchema(e => dated(e) && ('secs' in e || 'ratio' in e)
+  // Each new completion has exactly one recorded chest. Older formats omit the marker.
+  && (!('completed' in e) || e.completed === ('chestTier' in e))
   && (!('chestTier' in e) || tier(e.chestTier))
   && (!('ratio' in e) || (Number.isFinite(e.ratio) && e.ratio >= 0 && e.ratio <= 1))
   && (!('secs' in e) || count(e.secs)) && (!('cat' in e) || typeof e.cat === 'string'));

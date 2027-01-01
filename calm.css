@@ -12,19 +12,6 @@
   color:#18263c; background:#fff4d2; border-radius:20px; font-size:13px;
   font-variant-numeric:tabular-nums; line-height:21px; box-shadow:0 0 0 2px #302341;
 }
-#sheet-home .saved-chests { margin:18px 0 24px }
-#sheet-home .saved-chests h3 { font-size:16px; margin-bottom:8px }
-.vault-item {
-  display:flex; text-align:left; align-items:center; gap:12px; padding:8px 14px;
-  width:100%; min-height:64px; background:var(--surface-container-high);
-  color:var(--on-surface); border-radius:16px; margin:4px 0;
-}
-.vault-item:active { background:var(--primary-container) }
-.vault-item svg { width:54px; flex:none }
-.vault-item strong { flex:1; font-size:16px }
-.vault-item span { font-size:15px; color:var(--primary); font-weight:650 }
-.daily-chests .sealed { opacity:1 }
-.daily-chests .sealed .ms { color:var(--primary) }
 #breathe[data-gift] .br-controls { grid-template-columns:repeat(2, minmax(0,1fr)); gap:5px }
 #breathe[data-gift] .br-controls > :not(.shake-actions,.br-skip,.open-saved) { grid-column:1/-1 }
 #breathe .open-saved {
@@ -34,7 +21,7 @@
 #breathe .open-saved svg { flex:none; width:32px; filter:saturate(.75) }
 #breathe[data-dim] .open-saved svg { filter:grayscale(1) brightness(.8) }
 #breathe[data-dim] .open-saved { color:var(--on-surface-variant) }
-.vault-item svg *, .open-saved svg * { animation:none !important }
+.open-saved svg * { animation:none !important }
 
 /* Motion policy. Exercise demonstrations, breathing clocks, gesture tracking
    and other content that communicates timing keep their original pace. */

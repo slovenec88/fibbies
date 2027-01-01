@@ -9,10 +9,10 @@ export const center = (el) => {
 
 // A captured pointer can travel beyond the target. An interrupted gesture never
 // commits. Space works on the focused control, Enter is the single-key alternative.
-export function bindPull(el, direction, hint, label, draw, commit, { travel, threshold = 1, focus = true, onStart, tapTarget, silent = false } = {}) {
+export function bindPull(el, direction, hint, label, draw, commit, { travel, threshold = 1, focus = true, onStart, silent = false } = {}) {
   const ctrl = new AbortController();
   const on = (event, fn) => el.addEventListener(event, fn, { signal: ctrl.signal });
-  let pointer = null, tapOrigin = null,
+  let pointer = null,
     start,
     distance,
     sign,
@@ -48,12 +48,10 @@ export function bindPull(el, direction, hint, label, draw, commit, { travel, thr
   function release(cancel = false) {
     if (pointer === null && !held) return;
     releasePointer();
-    const tapped = !!tapOrigin || (held && !!tapTarget);
     held = false;
     cancelAnimationFrame(frame);
     el.classList.remove('dragging');
-    tapOrigin = null;
-    if (!cancel && (amount >= threshold || tapped)) {
+    if (!cancel && amount >= threshold) {
       stop();
       commit();
     } else move(0);
@@ -62,10 +60,6 @@ export function bindPull(el, direction, hint, label, draw, commit, { travel, thr
   on('pointerdown', (e) => {
     if (pointer !== null || held || e.button !== 0) return;
     e.preventDefault();
-    const box = tapTarget?.getBoundingClientRect();
-    if (box && e.clientX >= box.left && e.clientX <= box.right &&
-        e.clientY >= box.top - 5 && e.clientY <= box.bottom + 5)
-      tapOrigin = [e.clientX, e.clientY];
     onStart?.();
     pointer = e.pointerId;
     el.setPointerCapture(pointer);
@@ -75,7 +69,6 @@ export function bindPull(el, direction, hint, label, draw, commit, { travel, thr
     el.classList.add('dragging');
   });
   const drag = (e) => {
-    if (tapOrigin && Math.hypot(e.clientX - tapOrigin[0], e.clientY - tapOrigin[1]) > 8) tapOrigin = null;
     move(((position(e) - start) * sign) / distance);
   };
   on('pointermove', (e) => {
@@ -117,7 +110,9 @@ export function bindPull(el, direction, hint, label, draw, commit, { travel, thr
     }
   });
   on('click', (e) => {
-    if (e.detail === 0 && !held && pointer === null) {
+    // Touch can also produce a zero-detail click after pointerup. Only
+    // keyboard and assistive activation can stand in for the gesture.
+    if (e.detail === 0 && !e.pointerType && !e.sourceCapabilities?.firesTouchEvents && !held && pointer === null) {
       onStart?.();
       stop();
       commit();

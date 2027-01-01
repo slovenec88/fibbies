@@ -204,11 +204,11 @@ export function startShaking(currentHabitat, settings, save) {
     title.textContent = t('paused');
     caption.textContent = copy.warning;
   }
-  function record() {
+  function record(natural = false) {
     settle(dialog, { id: 'shake', habitat: header.habitat, total: shakeDuration,
-      active: elapsed - skipped, skips });
+      natural, active: elapsed - skipped, skips });
   }
-  function finish() {
+  function finish(natural = false) {
     stop();
     controls('done');
     message('');
@@ -218,7 +218,7 @@ export function startShaking(currentHabitat, settings, save) {
     draw(4, 0, 1);
     count.textContent = clock(Math.round(elapsed - skipped));
     primary.focus({ preventScroll: true });
-    record();
+    record(natural);
   }
   function soundtrack(index, age, seconds, speaking) {
     const shake = index === 1;
@@ -246,7 +246,7 @@ export function startShaking(currentHabitat, settings, save) {
     if (!dialog.open || state !== 'play') return;
     sampleTime(now);
     const part = stageAt(elapsed);
-    if (!part) return finish();
+    if (!part) return finish(true);
     const { index, age, duration: seconds } = part;
     const changed = index !== lastStage;
     if (changed) {

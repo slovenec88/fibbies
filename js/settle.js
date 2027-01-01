@@ -28,8 +28,8 @@ export function clearScene(dialog) {
 // The original practice scene, Done and Again stay in place. A chest is
 // already safe on Home before the optional shortcut is shown.
 export async function settle(dialog, detail) {
-  // Back and Close can save a qualifying practice after its player has gone.
-  // Retry that exact practice without attaching a shortcut to a different one.
+  // The dialog may close or start another practice before saving completes.
+  // Retry the same result without adding a shortcut to a different practice.
   const controls = dialog?.querySelector('.br-controls');
   if (dialog) results.set(dialog, detail);
   const current = () => controls?.isConnected && dialog.open && results.get(dialog) === detail;

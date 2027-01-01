@@ -40,7 +40,7 @@ function chestLight(art, tier, start) {
   if (!ctx) return null;
   ctx.scale(2, 2);
   art.prepend(canvas);
-  const earned = art.parentElement.classList.contains('earned');
+  const earned = !!art.closest('.earned');
   return { ctx, stamp: stamper(ctx), tier, earned, start };
 }
 export function lightChests(sheet) {

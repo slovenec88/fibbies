@@ -9,6 +9,12 @@ const now = () => performance.now();
 // In HIIT, about one interval in three gets encouragement or thanks at halfway instead of a form cue.
 const CHEER_CHANCE = 0.35;
 
+// Apply the same allowance to movement and standalone practice time. Compare
+// raw seconds before rounding for display, and only on a natural timer finish.
+export function qualifies(finished, planned, covered) {
+  return finished === true && planned > 0 && covered >= planned - Math.min(30, planned / 10);
+}
+
 export class Session {
   constructor(routine, { scale = 1, calmMode = () => false, onStep, onTick, onDone } = {}) {
     this.routine = routine;
@@ -28,6 +34,8 @@ export class Session {
     this.lastWhole = null;
     this.halfDone = false;
     this.finished = false;
+    this.qualified = false;
+    this.coverageMs = new Float64Array(moves.length);
     this.timer = null;
     this.activeMs = 0; // real time spent un-paused
     this.skips = 0;
@@ -36,8 +44,8 @@ export class Session {
 
   get step() { return this.steps[this.i]; }
 
-  stepElapsed() {
-    return this.elapsedBefore + (this.paused ? 0 : now() - this.resumedAt);
+  stepElapsed(at = now()) {
+    return this.elapsedBefore + (this.paused ? 0 : at - this.resumedAt);
   }
 
   remaining() {
@@ -47,6 +55,19 @@ export class Session {
   /** real seconds spent in the session (excluding pauses) */
   activeSeconds() {
     return (this.activeMs + (this.paused || this.finished ? 0 : now() - this.resumedWall)) / 1000;
+  }
+
+  // Every side and repeat has its own index. Replaying a move can finish it,
+  // but cannot make up time skipped on a different move.
+  rememberStep(at) {
+    const step = this.step;
+    if (step.kind !== 'hold') return;
+    const ms = Math.min(step.secs * 1000, this.stepElapsed(at));
+    this.coverageMs[step.index] = Math.max(this.coverageMs[step.index], ms);
+  }
+
+  coveredSeconds() {
+    return this.coverageMs.reduce((sum, ms) => sum + ms, 0) / 1000;
   }
 
   // Lay out the first pose for the camera without spending any preparation time.
@@ -65,17 +86,17 @@ export class Session {
     if (!this.paused || this.finished) return;
     if (this.awaitingStart) return this.start();
     this.paused = false;
-    this.resumedAt = now();
-    this.resumedWall = now();
+    this.resumedAt = this.resumedWall = now();
     clearInterval(this.timer);
     this.timer = setInterval(() => this.tick(), 100);
     this.tick();
   }
 
   pause() {
-    if (this.paused) return;
-    this.elapsedBefore += now() - this.resumedAt;
-    this.activeMs += now() - this.resumedWall;
+    if (this.paused || this.finished) return;
+    const at = now();
+    this.elapsedBefore += at - this.resumedAt;
+    this.activeMs += at - this.resumedWall;
     this.paused = true;
     clearInterval(this.timer);
     voiceGuide.stop();
@@ -95,6 +116,7 @@ export class Session {
 
   /** Jump to step index, resetting its clock. */
   enter(i, { silent = false, startedAt = now() } = {}) {
+    this.rememberStep(startedAt);
     this.awaitingStart = false;
     this.i = i;
     this.elapsedBefore = 0;
@@ -139,12 +161,14 @@ export class Session {
       // Announcing and painting a new pose must not extend every interval.
       const boundary = this.resumedAt + this.step.secs * 1000 - this.elapsedBefore;
       if (this.i >= this.steps.length - 1) {
-        this.complete();
+        // A late timer callback must not add time past the last move,
+        // especially when the session ends exactly at the 18-minute mark.
+        this.complete(true, boundary);
         return;
       }
       const big = now() - boundary > 1500;
       if (big) {
-        this.skips++; // time passed unseen (throttled page): not a perfect run
+        if (this.step.kind === 'hold') this.skips++; // time passed unseen (throttled page)
         voiceGuide.stop();
       }
       if (this.step.kind === 'hold' && !big) sfx.holdEnd();
@@ -213,12 +237,15 @@ export class Session {
     this.onTick?.(this);
   }
 
-  complete() {
+  complete(natural = false, at = now()) {
     if (this.finished) return;
-    if (!this.paused) this.activeMs += now() - this.resumedWall;
+    if (!this.paused) this.activeMs += at - this.resumedWall;
+    this.rememberStep(at);
+    const planned = this.moves.reduce((sum, m) => sum + m.secs, 0);
+    this.qualified = qualifies(natural, planned, this.coveredSeconds());
     this.finished = true;
     clearInterval(this.timer);
-    if (this.quietFinish || this.calmMode()) haptics.stop();
+    if (!this.qualified || this.quietFinish || this.calmMode()) haptics.stop();
     else {
       sfx.complete();
       haptics.buzz([80, 80, 80, 80, 200]);

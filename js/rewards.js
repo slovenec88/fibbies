@@ -91,8 +91,9 @@ export const QUESTS = [
 export const DAILY_STEP = 0.25;
 export const dailyBonus = (cats) => 1 + DAILY_STEP * QUESTS.filter((q) => cats.has(q.cat)).length;
 
-/** Only sessions at least half completed count toward streaks, quests and bonuses. */
-export const counts = (h) => (h.ratio ?? 1) >= 0.5;
+// New entries keep the player's decision. Elapsed time alone cannot tell us
+// which moves were skipped. Keep the original rule for unmarked history.
+export const counts = (h) => h.completed ?? (h.ratio ?? 1) >= 0.5;
 /** Categories completed today, from the session log. */
 export function todaysCats(log, day) {
   return new Set(log.filter((h) => h.day === day && h.cat && counts(h)).map((h) => h.cat));
@@ -101,9 +102,12 @@ export function todaysCats(log, day) {
 // ---------- Reward computation ----------
 // Only wooden and rare chests allow escapes.
 const RUN_AWAY = [0.35, 0.25];
-/** More than this many seconds of real work opens a legendary chest. */
+/** A completed session beyond this duration upgrades its chest to legendary. */
 export const LONG_SECS = 18 * 60;
-const recordedChest = h => Number.isInteger(h.chestTier) && !!TIERS[h.chestTier];
+const recordedChest = h => h.completed !== false && Number.isInteger(h.chestTier) && !!TIERS[h.chestTier];
+// Only pre-trail saves can imply a chest from duration or a daily group.
+const legacyChest = h => h.completed === undefined &&
+  (h.secs > LONG_SECS || (counts(h) && QUESTS.some(q => q.cat === h.cat)));
 
 // Before tiers were logged, only the last active day's chests carried over.
 // A history-only backup may also contain newer, explicitly awarded chests.
@@ -113,7 +117,7 @@ function legacyTrail(history) {
   let tiers = [];
   for (let i = old.length - 1; i >= 0; i--) {
     const h = old[i];
-    if (h.secs > LONG_SECS || (counts(h) && QUESTS.some(q => q.cat === h.cat))) {
+    if (legacyChest(h)) {
       tiers = dayTiers(old, h.day);
       break;
     }
@@ -135,14 +139,13 @@ function dayTiers(history, day) {
   const prior = new Set(), tiers = [];
   for (const h of history) {
     if (h.day !== day) continue;
-    const complete = counts(h);
     // Recorded awards used the unrounded clock. Only infer eligibility for older entries.
     if (recordedChest(h)) tiers.push(h.chestTier);
-    else if (h.secs > LONG_SECS) tiers.push(3);
-    else if (complete && !prior.has(h.cat) && QUESTS.some(q => q.cat === h.cat)) {
-      tiers.push(QUESTS.filter(q => prior.has(q.cat)).length);
+    else if (legacyChest(h)) {
+      if (h.secs > LONG_SECS) tiers.push(3);
+      else if (!prior.has(h.cat)) tiers.push(QUESTS.filter(q => prior.has(q.cat)).length);
     }
-    if (complete) prior.add(h.cat);
+    if (counts(h)) prior.add(h.cat);
   }
   return tiers;
 }

@@ -4,6 +4,7 @@ const { chromium } = require('playwright-core');
 
 async function run(browser, mode) {
   const page = await browser.newPage({
+    hasTouch: true,
     viewport: mode === 'chest' ? { width: 375, height: 812 } : { width: 320, height: 620 },
     locale: mode === 'merge' ? 'de' : 'sl',
     colorScheme: mode === 'chest' ? 'dark' : 'light',
@@ -94,13 +95,14 @@ async function run(browser, mode) {
         return { premature, chimes, announcements, fill: host.querySelector('i').style.transform };
       };
     }
-    if (['chest', 'skip', 'reduced'].includes(mode)) {
+    if (['chest', 'skip', 'reduced', 'calm'].includes(mode)) {
+      document.documentElement.classList.toggle('calm', mode === 'calm');
       const { playReward } = await import('/js/reward-screen.js');
       playReward(
         view,
         {
           ...rw,
-          tier: 2,
+          tier: mode === 'calm' ? 3 : 2,
           base: 80220,
           mults: [{ x: 2, label: 'Bonus', hot: true, icon: 'star' }],
           steps: [80220, rw.total],
@@ -112,6 +114,27 @@ async function run(browser, mode) {
       );
     }
   }, mode);
+  if (['chest', 'calm', 'reduced'].includes(mode)) {
+    await page.waitForSelector(mode === 'chest' ? '.lifting' : '.reward.ready');
+    const chest = page.locator('.rw-chest');
+    await chest.tap();
+    assert.equal(await page.getAttribute('.reward', 'data-hits'), null, 'A finger tap counted as a pull');
+    await chest.click();
+    assert.equal(await page.getAttribute('.reward', 'data-hits'), null, 'A mouse click counted as a pull');
+    await pull('.rw-chest', 0, -4);
+    await pull('.rw-chest', 0, -36);
+    await pull('.rw-chest', 0, 100);
+    assert.equal(await page.getAttribute('.reward', 'data-hits'), null,
+      'Taps, partial pulls and downward drags must leave the lid sealed');
+  }
+  if (mode === 'calm') {
+    for (let i = 1; i <= 4; i++) {
+      await pull('.rw-chest', 0, -110);
+      assert.equal(await page.getAttribute('.reward', 'data-hits'), String(i));
+      if (i < 4) assert.equal(await page.locator('.reward.opened').count(), 0);
+    }
+    await page.waitForSelector('.reward.done #rw-home:focus');
+  }
   if (mode === 'reduced') {
     assert.equal(await page.locator('.rw-flash, .rw-bright, .reward canvas').count(), 0);
     for (let i = 0; i < 3; i++) await page.press('.rw-chest', 'Enter');
@@ -128,9 +151,9 @@ async function run(browser, mode) {
     await snap('skipped');
   }
   if (mode === 'chest') {
-    await page.waitForSelector('.lifting');
     for (let i = 0; i < 3; i++) {
       await pull('.rw-chest', 0, -110);
+      assert.equal(await page.getAttribute('.reward', 'data-hits'), String(i + 1));
       await page.waitForTimeout(360);
     }
     await page.waitForSelector('.reward.show-count .rw-level.celebrate');
@@ -215,7 +238,7 @@ async function run(browser, mode) {
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
-    await Promise.all(['merge', 'knot', 'level', 'chest', 'skip', 'reduced'].map((mode) => run(browser, mode)));
+    await Promise.all(['merge', 'knot', 'level', 'chest', 'skip', 'reduced', 'calm'].map((mode) => run(browser, mode)));
   } finally {
     await browser.close();
   }

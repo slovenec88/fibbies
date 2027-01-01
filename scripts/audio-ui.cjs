@@ -1,6 +1,7 @@
 // Run with Playwright Core and CHROMIUM_PATH. All requests use local files.
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const finishWorkout = require('./finish-workout.cjs');
 const { chromium } = require('playwright-core');
 
 async function run(browser) {
@@ -179,13 +180,8 @@ async function breathing(browser, locale, mode) {
     await page.check('#zen-check');
     await page.press('#dt-start', 'Enter');
     await page.waitForSelector('#player:not([inert]) #pl-next');
-    await page.evaluate(() => {
-      const now = performance.now();
-      performance.now = () => now + 420000;
-      for (let i = 0; i < 30; i++) document.querySelector('#pl-next').click();
-      delete performance.now;
-      window.finished = true;
-    });
+    await finishWorkout(page);
+    await page.evaluate(() => { window.finished = true; });
     await page.waitForSelector('#breathe[open][data-end]');
   } else {
     await page.click('[data-goal=breath]');

@@ -284,9 +284,9 @@ export function openBreathing({ id, zone, currentHabitat = () => zone, settings:
   function activeSeconds() {
     return Math.min(exercise.duration, (repeated + elapsed) / 1000);
   }
-  function record() {
+  function record(natural = false) {
     if (!closing) settle(dialog, { id, habitat: header.habitat, total: exercise.duration, skips: 0,
-      active: activeSeconds() });
+      natural, active: activeSeconds() });
   }
   function complete(natural = false) {
     rest();
@@ -300,7 +300,7 @@ export function openBreathing({ id, zone, currentHabitat = () => zone, settings:
     primary.textContent = t('done');
     secondary.hidden = closing && !reward;
     secondary.textContent = t(closing ? 'brReward' : 'again');
-    record();
+    record(natural);
   }
   function tick(now) {
     if (!dialog.open || mode !== 'play') return;

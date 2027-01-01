@@ -1,5 +1,5 @@
 import { arrangeFriends } from './camp.js';
-import { habitatNote } from './trail.js';
+import { rewardsHTML } from './trail.js';
 import { drawChests, lightChests } from './challenge.js';
 import { STRETCHES, CATEGORIES, ROUTINES, routineSeconds, routineLengths, buildTimeline, sideLabel, routinePlan } from './data.js';
 import { setLandscape } from './landscape.js';
@@ -11,8 +11,8 @@ import { guidancePicker, openBreathing, breathCues, canWindDown, windDownSeconds
 import { Figure } from './figure.js';
 import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
 import { wakeLock } from './wakelock.js';
-import { Session } from './session.js';
-import { bankChest, peekBankedChest, openBankedChest, loadProfile, saveProfile, computeReward, regularDays, applyReward, dailyHabitat, todaysCats, counts, levelProgress, fmtBig, xpLabel, QUESTS, dailyBonus, LONG_SECS, TIERS } from './rewards.js';
+import { Session, qualifies } from './session.js';
+import { bankChest, peekBankedChest, openBankedChest, loadProfile, saveProfile, computeReward, regularDays, applyReward, dailyHabitat, todaysCats, counts, levelProgress, fmtBig, xpLabel, QUESTS, dailyBonus, TIERS } from './rewards.js';
 import { formsHTML, albumHTML } from './friends-ui.js';
 import { fibbie, parseKey, countOf, awakeCount, mergeFibbies, MAX_STAGE } from './fibbies.js';
 import { friendScene } from './friend-scene.js';
@@ -385,17 +385,17 @@ homeSheet.addEventListener('close', () => {
     homeSheet.replaceChildren();
   }
 });
-function showHomeSheet(title, content, opener = '') {
+function showHomeSheet(title, content, opener = '', subtitle = '') {
   homeSheet.dataset.opener = opener;
-  homeSheet.innerHTML = `<div class="sheet-handle"></div><h2 id="home-sheet-title" class="sheet-title">${esc(title)}</h2>
-    ${content}<button class="btn tonal sheet-done">${t('close')}</button>`;
+  const heading = `<h2 id="home-sheet-title" class="sheet-title">${esc(title)}${subtitle ? `<span>${esc(subtitle)}</span>` : ''}</h2>`;
+  const body = opener === '#prize'
+    ? `<button class="sheet-done icon-btn" aria-label="${esc(t('close'))}"><span class="ms" aria-hidden="true">close</span></button>${content}`
+    : `${content}<button class="btn tonal sheet-done">${t('close')}</button>`;
+  homeSheet.innerHTML = `<div class="sheet-handle"></div>${heading}${body}`;
   $('.sheet-done', homeSheet).onclick = () => homeSheet.close();
   homeSheet.showModal();
   homeSheet.scrollTop = 0;
 }
-
-const groupName = cat => cat === 'before' ? t('warmupLabel') : catOf(cat).label;
-
 
 const catalog = $('#catalog');
 const workouts = createWorkouts({
@@ -562,51 +562,40 @@ function renderProgress(p) {
   $('#prize').onclick = () => {
     refreshIfNewDay();
     const day = dayKey();
-    const done = new Set(todayOrder(day));
-    const now = loadProfile(log);
-    const trail = now.chestTrail;
-    const queue = now.pendingChests || [];
-    // Keep at most four rows, even after months of saving chests.
-    // Open the oldest roll in the selected tier, in the order it was earned.
-    const stacks = new Map();
-    queue.forEach(({tier}, i) => {
-      if (!stacks.has(tier)) stacks.set(tier, {tier, i, count:0});
-      stacks.get(tier).count++;
-    });
-    const saved = queue.length ? `<section class="saved-chests">
-      <h3>${t('waitingChests')} · ${queue.length}</h3>
-      ${Array.from(stacks.values(), ({tier, i, count}) => `<button class="vault-item" data-saved="${i}">
-        ${chestSVG(tier).replaceAll('chest-glow-g', 'bankGlow'+i)}
-        <strong>${esc(TIERS[tier].label)}${count > 1 ? ' × ' + count : ''}</strong>
-        <span>${t('openNow')}</span>
-      </button>`).join('')}
-    </section>` : '';
-    const chests = TIERS.map((_, i) => {
-      const earned = i < trail.length;
-      const tier = earned ? trail[i] : i;
-      const sealed = earned && queue.some(item => item.earnedNumber === now.chests - trail.length + i + 1);
-      return `<li class="${sealed ? 'sealed' : earned ? 'earned' : ''}" ${i === trail.length ? 'aria-current="step"' : ''}>
-        <div class="daily-art" data-tier="${tier}">${chestSVG(tier).replaceAll('chest-glow-g', 'trailGlow' + i)}</div>
-        <span>${esc(TIERS[tier].label)}</span>
-        ${sealed ? `<span class="ms filled" role="img" aria-label="${esc(t('savedForLater'))}">schedule</span>` : earned ? `<span class="ms filled" role="img" aria-label="${t('openedChest')}">check_circle</span>` : i===trail.length?`<strong>${t('nextChestLabel')}</strong>`:''}
-      </li>`;
-    }).join('');
-    const groups = QUESTS.map(({cat}) => {
-      const count = log.filter(h => h.day === day && h.cat === cat && counts(h)).length;
-      return `<li class="${count ? 'done' : ''}"><span>${esc(groupName(cat))}</span><b>${count ? count + '×' : '–'}</b></li>`;
-    }).join('');
-    showHomeSheet(t('todayChests'), `
-      ${saved}
-      <p class="chest-rule">${t('repeatFibers')}</p>
-      <ol class="daily-chests">${chests}</ol>
-      <p>${t('trailTip')} ${t('longChest', {n: LONG_SECS / 60})}</p>
-      <div class="daily-bonus"><strong>${t('todayBonus')}</strong><b>×${fmtX(dailyBonus(done))}</b></div>
-      <p>${t(done.size === 4 ? 'fullBonus' : 'rewardRules')}</p>
-      <ul class="bonus-groups">${groups}</ul>
-      ${habitatNote(dailyHabitat(day), now)}`);
-    for (const b of homeSheet.querySelectorAll('[data-saved]')) {
-      b.onclick = () => openSaved(queue[Number(b.dataset.saved)].id);
+    const profile = loadProfile(log);
+    const queue = profile.pendingChests;
+    const bonus = fmtX(dailyBonus(todaysCats(log, day)));
+    showHomeSheet(t('todayChests'), rewardsHTML(profile, log, day, bonus), '#prize', t('savedChests', { n: queue.length }));
+    for (const button of homeSheet.querySelectorAll('[data-saved]')) {
+      button.onclick = () => openSaved(queue[Number(button.dataset.saved)].id);
     }
+    $('.trail-note', homeSheet).onclick = (event) => {
+      const place = event.currentTarget.dataset.place;
+      homeSheet.close();
+      refreshIfNewDay();
+      // A habitat visit opens today's Originals even if the latest catch was wild.
+      pendingCatch = null;
+      albumFilter = 'original';
+      position.album = 0;
+      showTab('album');
+      // If the day rolled over while the sheet was open, visit the habitat
+      // the player actually tapped, even though it no longer comes first.
+      const region = $('#album-body [data-region="' + place + '"]');
+      if (place !== currentHabitat()) region.scrollIntoView({ block: 'start' });
+      const heading = $('h3', region);
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    };
+    const tips = $('.reward-tips details', homeSheet);
+    tips.ontoggle = () => {
+      if (!tips.open || !tips.isConnected) return;
+      const { top, bottom } = tips.getBoundingClientRect();
+      const bounds = homeSheet.getBoundingClientRect();
+      if (bottom > bounds.bottom - 16) homeSheet.scrollBy({
+        top: Math.min(bottom - bounds.bottom + 18, top - bounds.top - 8),
+        behavior: calmMode() || reducedMotion.matches ? 'instant' : 'smooth',
+      });
+    };
     if (!calmMode()) lightChests(homeSheet);
     wakeFigures();
   };
@@ -1051,7 +1040,7 @@ function detailLandscape(hero, habitat) {
     if (source === detailWorld && !document.hidden) prepareStage(habitat);
   });
 }
-function renderDetail(r, scale = 1, windDown = false) {
+function renderDetail(r, scale = 1, windDown = false, incompleteSecs = null) {
   stopLaunch?.();
   const v = $('#view-detail');
   const { moves } = buildTimeline(r, scale);
@@ -1065,6 +1054,11 @@ function renderDetail(r, scale = 1, windDown = false) {
       ${favoriteButton(r, readPins(), true)}
       <button class="icon-btn ripple" id="dt-settings" aria-label="${t('settings')}"><span aria-hidden="true" class="ms">tune</span></button>
     </div>
+    ${incompleteSecs == null ? '' : `<div class="detail-tip rs-result" role="status">
+      <span class="ms" aria-hidden="true">schedule</span>
+      <span><strong>${t('workoutIncomplete')}</strong>${t('noNewChest')}</span>
+      <time datetime="PT${incompleteSecs}S">${fmtTime(incompleteSecs)}</time>
+    </div>`}
     <div class="detail-hero">
       <div class="kicker"><span aria-hidden="true" class="ms filled">${r.icon}</span>${catOf(r.cat).label}</div>
       <h1>${esc(r.title)}</h1>
@@ -1144,7 +1138,7 @@ function renderDetail(r, scale = 1, windDown = false) {
   if (!r.blocks) r.items.forEach(addRow);
   $('#dt-back').onclick = () => back();
   $('#dt-settings').onclick = openSettings;
-  refreshDetail = () => renderDetail(r, scale, windDown);
+  refreshDetail = () => renderDetail(r, scale, windDown, incompleteSecs);
   function setLength(value, animateChange = false) {
     scale = value;
     const plan = routinePlan(r, scale);
@@ -1222,6 +1216,7 @@ function prepareStage(habitat) {
 
 function openPlayer(r, scale, windDown) {
   session?.destroy();
+  lastResult = null;
   $('#pl-sound').disabled = false;
   const pl = $('#player');
   const habitat = currentHabitat();
@@ -1401,7 +1396,10 @@ function announceBanked() {
   const rw = lastResult.reward;
   const msg = !rw.chest ? t('fibersStretched', { x: `+${fmtBig(rw.total)}` })
     : rw.ranAway ? t('chestBankedRan', { f: fmtBig(rw.total) }) : t('chestBanked', { f: fmtBig(rw.total), name: rw.fibbie.name });
-  setTimeout(() => snackbar(msg), 400);
+  setTimeout(() => {
+    // A quick restart may already have replaced this workout.
+    if (lastResult?.reward === rw && !quietReturn && !$('#breathe').open) snackbar(msg);
+  }, 400);
   return true;
 }
 /** Ends the current session. Returns true when a "chest banked" message was queued. */
@@ -1443,52 +1441,51 @@ document.addEventListener('keydown', (e) => {
 let lastResult = null;
 let doneTimer = null;
 let rewardPlayer = null;
-function bankSession(s, at) {
-  log = readLog(); // re-read, so another open copy of the app (tab, installed app) can't be overwritten
-  const active = Math.max(0, Math.min(s.activeSeconds(), s.total)); // going back over moves doesn't add time
+// Both players check completion before taking the save lock. An incomplete
+// attempt never enters the log, affects a bonus or consumes a reward roll.
+function bankSession({ routine, total, active, holdSecs, habitat, skips, deferred }, at) {
+  log = readLog(); // Another tab may have saved while we waited for the lock.
   const secs = Math.round(active);
   const day = dayKey(new Date(at));
-  const ratio = active / Math.max(1, s.total);
   const priorToday = todaysCats(log, day);
-  const firstToday = !log.some((h) => h.day === day && counts(h));
-  const entry = { day, id: s.routine.id, cat: s.routine.cat, secs, ratio, at };
+  const firstToday = !log.some(h => h.day === day && counts(h));
   const profile = loadProfile(log);
+  const entry = { day, id: routine.id, cat: routine.cat, secs, ratio: active / total, at, completed: true };
   log.push(entry);
   log = log.slice(-HISTORY_MAX);
-  const reward = !counts(entry) && active <= LONG_SECS ? null : computeReward({
-    routine: s.routine,
-    holdSecs: s.moves.reduce((acc, m) => acc + m.secs, 0),
-    // Keep the existing fiber payout tolerance out of the half-completion check and history.
-    ratio: Math.min(1, ratio / 0.9), secs: active, skips: s.skips, priorToday, firstToday,
-    streak: streak(at), regular: regularDays(log, day), profile, habitat: s.habitat,
+  // A qualifying session has covered the full base payout allowance. Skipping
+  // a wait only changes the elapsed clock, never the value of the moves.
+  const reward = computeReward({
+    routine, holdSecs, ratio: 1, secs: active, skips, priorToday, firstToday,
+    streak: streak(at), regular: regularDays(log, day), profile, habitat,
   });
-  if (reward?.chest) entry.chestTier = reward.tier;
-  const sleepers = reward?.chest ? profile.fibs.filter(f => f.sleeping) : [];
-  const deferred = reward?.chest && s.routine.cat === 'breath';
+  entry.chestTier = reward.tier;
+  const sleepers = profile.fibs.filter(f => f.sleeping);
   if (deferred) {
-    const saved = bankChest(profile, reward, s.habitat);
-    reward.id = saved.id;
-  } else if (reward) applyReward(profile, reward);
-  if (!saveSession(log, reward ? profile : null)) {
+    reward.id = bankChest(profile, reward, habitat).id;
+  } else applyReward(profile, reward);
+  if (!saveSession(log, profile)) {
     log = readLog();
     return false;
   }
-  if (reward?.chest) justWoke.clear();
+  justWoke.clear();
   for (const f of sleepers) justWoke.set(f.k, (justWoke.get(f.k) || 0) + 1);
   visitMerges.clear();
-  if (!deferred && reward?.chest && !reward.ranAway) pendingCatch = reward.fibbie;
+  if (!deferred && !reward.ranAway) pendingCatch = reward.fibbie;
   return { reward, secs };
 }
 
 document.addEventListener('practice-complete', ({ detail }) => {
   const { id, total, active, habitat, skips } = detail;
-  if (active < total / 2 && active <= LONG_SECS) return;
+  if (detail.saving || detail.reward || !qualifies(detail.natural, total, active)) return;
   detail.at ??= Date.now();
   detail.saving = withProfileLock(() => bankSession({
-    routine: { id, cat: 'breath' }, total, activeSeconds: () => active,
-    moves: [{ secs: total }], habitat, skips,
+    routine: { id, cat: 'breath' }, total, active: Math.min(total, active), holdSecs: total, habitat, skips, deferred: true,
   }, detail.at)).then(result => {
-    if (!result) return retrySave(detail.retry);
+    if (!result) {
+      detail.saving = null;
+      return retrySave(detail.retry);
+    }
     detail.reward = result.reward;
     renderProgress(loadProfile(log));
     renderMine();
@@ -1497,6 +1494,17 @@ document.addEventListener('practice-complete', ({ detail }) => {
 
 const bankPlayer = $('#bank-player');
 document.addEventListener('open-saved', e => openSaved(e.detail));
+// playReward holds the profile lock while claiming. A missing chest was
+// already opened elsewhere. Only a failed write needs a retry.
+function claimSaved(id) {
+  const profile = loadProfile(readLog());
+  const fresh = openBankedChest(profile, id);
+  if (!fresh) return null;
+  if (!saveProfile(profile)) return false;
+  if (!fresh.ranAway) pendingCatch = fresh.fibbie;
+  return fresh;
+}
+
 function openSaved(id) {
   // close() hides the dialog before the old player's cleanup event arrives.
   if (bankPlayer.open || bankPlayer.onclose) return;
@@ -1522,11 +1530,9 @@ function openSaved(id) {
     onHome: () => bankPlayer.close(),
     onOpen() {
       if (!bankPlayer.open) return null;
-      const profile = loadProfile(readLog());
-      const fresh = openBankedChest(profile, id);
-      if (fresh && !saveProfile(profile)) { failed = true; return null; }
-      opened = true;
-      if (fresh && !fresh.ranAway) pendingCatch = fresh.fibbie;
+      const fresh = claimSaved(id);
+      failed = fresh === false;
+      opened = !failed;
       return fresh;
     },
   });
@@ -1543,7 +1549,16 @@ function openSaved(id) {
 
 async function finish(s, at = Date.now()) {
   if (session === s) $('#pl-sound').disabled = true;
-  const result = await withProfileLock(() => bankSession(s, at));
+  if (!s.qualified) {
+    // Reuse the existing overview in history, including on an Again session.
+    if (session === s) back();
+    return;
+  }
+  const result = await withProfileLock(() => bankSession({
+    routine: s.routine, total: s.total, active: Math.min(s.activeSeconds(), s.total),
+    holdSecs: s.moves.reduce((sum, move) => sum + move.secs, 0), habitat: s.habitat, skips: s.skips,
+    deferred: s.quietFinish,
+  }, at));
   // Back can start another workout before this save or its retry completes.
   if (session !== s) return result ? refreshDashboard() : retrySave(() => finish(s, at));
   if (!result) {
@@ -1551,7 +1566,7 @@ async function finish(s, at = Date.now()) {
     return retrySave(() => finish(s, at), () => { if (session === s) leavePlayer(); });
   }
   const { reward, secs } = result;
-  const cues = s.windDown && reward ? breathCues(settings) : undefined;
+  const cues = s.windDown ? breathCues(settings) : undefined;
   if (s.quietFinish) {
     beginQuietReturn();
   } else if (!calmMode()) voiceGuide.say(t('say.done'));
@@ -1589,26 +1604,28 @@ function renderDone() {
   const r = res.routine;
   const again = () => startRoutine(r.id, res.scale, true, res.windDown);
   rewardPlayer?.stop();
-  if (!res.reward) {
-    v.innerHTML = `
-      <div class="reward" data-tier="0"><div class="rw-inner rw-nochest">
-        <div class="rw-chest">${chestSVG(0)}</div>
-        <h1>${t('soClose')}</h1>
-        <p>${t('soCloseBody')}</p>
-        <div class="rw-actions">
-          <button class="rw-btn primary ripple" id="rw-again"><span aria-hidden="true" class="ms filled">replay</span>${t('tryAgain')}</button>
-          <button class="rw-btn ripple" id="rw-home" aria-label="${t('home')}"><span aria-hidden="true" class="ms">home</span></button>
-        </div>
-      </div></div>`;
-    $('#rw-again').onclick = again;
-    $('#rw-home').onclick = returnHome;
-    return;
-  }
   const st = streak();
+  // View rewards after closing breaths uses the same sealed chest as Home.
+  // Keep the workout stats and Again button when opening from this screen.
+  let failed = false;
+  const onOpen = res.reward.id ? () => {
+    const fresh = claimSaved(res.reward.id);
+    failed = fresh === false;
+    return fresh;
+  } : undefined;
   rewardPlayer = playReward(v, res.reward, {
     stats: [[fmtTime(res.secs), t('statActive')], [String(res.moves), t(r.cat === 'strength' ? 'exercisesWord' : 'stretchesWord', { n: res.moves })], [String(st), t('statStreak', { n: st })]],
     onHome: returnHome,
     onAgain: again,
+    onOpen,
+    onLater() {
+      if (!failed) return returnHome();
+      retrySave(() => {
+        if (currentView !== 'done' || lastResult !== res) return;
+        res.shown = false;
+        renderDone();
+      }, returnHome);
+    },
   });
 }
 
@@ -1897,6 +1914,13 @@ window.addEventListener('popstate', event => {
     unwinding = false;
     if (sameScreen) return syncHomeHistory();
   }
+  // Cancelling a failed claim keeps the chest sealed. Let the dialog's
+  // close handler finish navigation, just like Escape or Android Back.
+  if (currentView === 'done' && !sameScreen && saveDialog.open) {
+    pushRoute(shownHash);
+    dismissTop(saveDialog);
+    return;
+  }
   if (currentView === 'done' && !sameScreen && (depth() || (location.hash || '#/') !== '#/')) {
     return returnHome();
   }
@@ -1976,8 +2000,11 @@ function route() {
   if (view !== 'done' && rewardPlayer) { rewardPlayer.stop(); rewardPlayer = null; voiceGuide.stop(); haptics.stop(); }
 
   if (view === 'r' && routineById(id)) {
+    const missed = session?.finished && !session.qualified && session.routine.id === id ? session : null;
+    const elapsed = missed ? Math.round(Math.min(missed.activeSeconds(), missed.total)) : null;
     endSession();
-    renderDetail(routineById(id));
+    if (missed) scrollMemory.delete(hash);
+    renderDetail(routineById(id), missed?.scale, missed?.windDown, elapsed);
     show('detail');
   } else if (view === 'play' && routineById(id)) {
     if (pendingStart?.id === id || (session && session.routine.id === id && !session.finished)) {

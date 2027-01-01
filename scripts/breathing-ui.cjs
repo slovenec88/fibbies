@@ -247,6 +247,20 @@ async function run(browser) {
   }
   await page.uncheck('.br-switch input');
   await page.evaluate(() => { tones.length = 0; });
+  // Each pause replays the current cycle. Time spent can reach the cap
+  // without finishing the practice, and End must never convert that to a win.
+  const progress = () => page.evaluate(() => [localStorage['limber.history'], localStorage['limber.profile']]);
+  const before = await progress();
+  for (let i = 0; i < 5; i++) {
+    await click('.br-go');
+    await advance(15999);
+    await click('.br-go');
+  }
+  await click('.br-skip');
+  assert.equal(await page.innerText('#br-count'), '1:04');
+  assert.equal(await page.isVisible('#breathe .open-saved'), false);
+  assert.deepEqual(await progress(), before);
+  await click('.br-skip'); // Again
   await click('.br-go');
   await advance(4000);
   await advance(60000);

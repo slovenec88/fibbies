@@ -50,10 +50,9 @@ These are the build and deploy commands for the `fibbies` Worker. Pushing to `ma
 npm test
 ```
 
-This runs `scripts/selftest.mjs`. The test needs no dependencies. It covers the code that could lose someone's progress:
-- saving;
-- backup codes;
-- restore.
+This runs `scripts/selftest.mjs` and `scripts/completion.mjs` without extra dependencies. They check saves, backup codes, restores, and completion across all workout lengths.
+
+Run `node scripts/rewards-ui.cjs` in Chromium and with `BROWSER=firefox`. It checks the chest list, saved rewards, localized text, the Album link and Back. In player tests use `scripts/finish-workout.cjs` to run a session through its final timer tick. Jumping straight to the end should leave progress unchanged.
 
 Run `node scripts/back-ui.cjs` in Chromium and again with `BROWSER=firefox`. It checks actual browser history and simulates the Capacitor Back callback. Check the edge gesture on a physical Android device separately.
 

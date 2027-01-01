@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
+const finishWorkout = require('./finish-workout.cjs');
 
 async function run(browser) {
   const context = await browser.newContext({
@@ -240,7 +241,7 @@ async function run(browser) {
     await page.emulateMedia({ reducedMotion: width === 320 ? 'reduce' : 'no-preference' });
     await seed({ fibs: [...merged.fibs, { k: 'lumi@1', at: 1 }, { k: 'octi@1', at: 2 }] });
     await page.evaluate(() => {
-      const detail = { id: 'slow', habitat: document.querySelector('.meadow').dataset.place, total: 300, active: 300, skips: 0 };
+      const detail = { id: 'slow', habitat: document.querySelector('.meadow').dataset.place, total: 300, active: 300, skips: 0, natural: true };
       document.dispatchEvent(new CustomEvent('practice-complete', { detail }));
       return detail.saving;
     });
@@ -278,8 +279,8 @@ async function run(browser) {
       const badge = chest.locator('.bank-count');
       const { width, height } = await badge.boundingBox();
       await badge.tap({ position: { x: width - 3, y: height / 2 } });
-      await page.waitForSelector('#sheet-home .saved-chests');
-      assert.ok(await page.isVisible('#sheet-home .daily-chests'));
+      await page.waitForSelector('#sheet-home .daily-chests [data-saved="0"]');
+      assert.equal(await page.locator('#sheet-home .daily-chests [data-saved]').count(), 1);
       await click('#sheet-home .sheet-done');
     }
     await lumi.tap();
@@ -350,13 +351,7 @@ async function run(browser) {
     await click('#hits [data-open="runner-warmup"]:not(.widePick)');
     await page.waitForSelector('#view-detail.active #dt-start');
     await page.press('#dt-start', 'Enter');
-    await page.waitForSelector('#player:not([inert]) #pl-play');
-    await page.evaluate(async () => {
-      const { Session } = await import('/js/session.js');
-      Session.prototype.activeSeconds = function () { return this.total; };
-      const moves = document.querySelectorAll('#pl-segments .seg').length;
-      for (let i = 0; i <= moves; i++) document.querySelector('#pl-next').click();
-    });
+    await finishWorkout(page);
     await click('#rw-skip');
     await page.waitForSelector('.reward.done');
     await click('#rw-home');

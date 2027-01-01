@@ -1,7 +1,8 @@
-// Run with Playwright Core and Chromium. Each run uses empty, isolated browser storage.
+// Run with Playwright Core in Chromium and Firefox. Each run uses empty, isolated browser storage.
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { chromium } = require('playwright-core');
+const { chromium, firefox } = require('playwright-core');
+const finishWorkout = require('./finish-workout.cjs');
 
 async function run(browser) {
   const context = await browser.newContext({
@@ -9,7 +10,7 @@ async function run(browser) {
     locale: 'sl',
     serviceWorkers: 'block',
   });
-  context.setDefaultTimeout(5000);
+  context.setDefaultTimeout(9000);
   const errors = [];
   context.on('weberror', (e) => errors.push(e.error()));
   const origin = 'http://localhost';
@@ -28,7 +29,7 @@ async function run(browser) {
   const cards = page.locator('.place');
   const poses = () => cards.locator('.fig').evaluateAll(nodes => nodes.map(node => node.innerHTML));
   const ids = ['before', 'strength', 'after', 'evening'].map(cat => ({cat, id: 'top5-' + cat}));
-  const nextChest = () => page.innerText('.daily-chests li[aria-current=step] span:first-of-type');
+  const nextChest = () => page.innerText('.daily-chests li[aria-current=step] .chest-name strong');
   assert.match(await page.getAttribute('#stats', 'aria-label'), /^0 dni zapored.*Stopnja /);
   const movingLids = () => page.locator('.daily-art .chest-lid').evaluateAll(lids =>
     lids.filter(lid => lid.getAnimations().some(a => a.animationName === 'lid-hop')).length);
@@ -38,6 +39,8 @@ async function run(browser) {
     assert.ok(await page.isVisible('.meadow .camp'));
     assert.equal(await cards.count(), 6);
     await click('#prize');
+    assert.ok(await page.isHidden('.reward-rules'));
+    await click('.reward-tips summary');
     assert.match(await page.innerText('#sheet-home'), /18/);
     assert.match(await page.innerText('.trail-note'), /Izvirniki · 0\/[57]/);
     assert.equal(await page.locator('.daily-chests li').count(), 4);
@@ -107,7 +110,7 @@ async function run(browser) {
     assert.equal(await page.locator('.daily-chests li.earned').count(), opened);
     assert.equal(await page.locator('.daily-chests li').nth(opened).getAttribute('aria-current'), 'step');
     assert.equal(await page.locator('.bonus-groups li.done').count(), n);
-    assert.equal(await page.locator('.bonus-groups li b').nth(order[0]).innerText(), '2×');
+    assert.equal(await page.locator('.bonus-groups li').nth(order[0]).locator('b').innerText(), '(2)');
     if (n === 4) assert.equal(await page.innerText('.daily-bonus b'), '×2');
     await click('#sheet-home .sheet-done');
     if (process.env.SHOTS) await page.screenshot({ path: '/tmp/home-' + n + '.png' });
@@ -115,7 +118,7 @@ async function run(browser) {
   await click('#prize');
   const lights = page.locator('.daily-art canvas');
   const frames = () => lights.evaluateAll(canvases => canvases.map(c => c.toDataURL()));
-  assert.equal(await lights.count(), 4);
+  assert.equal(await lights.count(), 2); // One opened chest and the next reward.
   assert.equal(await movingLids(), 1);
   const initial = await frames();
   const behind = await poses();
@@ -233,6 +236,8 @@ async function run(browser) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), lang);
     assert.equal(await page.innerText('[data-panel=today]'), await page.evaluate(async () => (await import('/js/i18n.js')).t('navWorkouts')));
     await click('#prize');
+    assert.ok(await page.isHidden('.reward-rules'));
+    await click('.reward-tips summary');
     assert.match(await page.innerText('#sheet-home'), /18/, lang);
     await click('#sheet-home .sheet-done');
     if (process.env.SHOTS) await page.screenshot({ path: '/tmp/home-' + lang + '.png' });
@@ -260,7 +265,9 @@ async function run(browser) {
   await click('#prize');
   assert.equal(await nextChest(), 'Epic chest');
   assert.match(await page.innerText('.trail-note'), /Octi/);
-  assert.equal(await page.getAttribute('.daily-chests li:first-child .daily-art', 'data-tier'), '3');
+  // A Legendary upgrade lights that tier without displacing other rows.
+  assert.deepEqual(await page.locator('.daily-chests .chest-art').evaluateAll(nodes => nodes.map(n => n.dataset.tier)), ['0','1','2','3']);
+  assert.equal(await page.getAttribute('.daily-chests li.earned:last-child .daily-art', 'data-tier'), '3');
   assert.equal(await page.locator('.daily-chests .earned').count(), 2);
   await click('#sheet-home .sheet-done');
   await click('[data-goal=before]');
@@ -270,12 +277,7 @@ async function run(browser) {
   await page.press('#dt-start','Enter');
   await page.waitForSelector('#player:not([inert]) #pl-play');
   assert.ok(page.url().endsWith('#/play/' + picked));
-  await page.evaluate(async () => {
-    const { Session } = await import('/js/session.js');
-    Session.prototype.activeSeconds = function () { return this.total; };
-    const moves = document.querySelectorAll('#pl-segments .seg').length;
-    for (let i = 0; i <= moves; i++) document.querySelector('#pl-next').click();
-  });
+  await finishWorkout(page);
   await page.waitForSelector('#rw-skip');
   await click('#rw-skip');
   await page.waitForSelector('.reward.done');
@@ -289,12 +291,14 @@ async function run(browser) {
   await page.waitForSelector('#view-home.active .camp [data-fib="octi@1"]');
   await click('#prize');
   assert.equal(await nextChest(), 'Legendary chest');
-  assert.equal(await page.locator('.daily-chests li.earned').count(), 3);
+  // A repeated Legendary is next. Never show both an opened lid and a next marker.
+  assert.equal(await page.locator('.daily-chests [aria-current=step].earned').count(), 0);
+  assert.equal(await page.locator('.daily-chests li.earned').count(), 2);
   assert.match(await page.locator('.daily-chests li.earned').last().innerText(), /Epic chest/);
   await click('#sheet-home .sheet-done');
   await page.clock.setFixedTime(new Date(beforeReset + 86400000 + 120000));
   await click('#prize');
-  assert.equal(await page.locator('.daily-chests .earned').count(), 3);
+  assert.equal(await page.locator('.daily-chests .earned').count(), 2);
   assert.equal(await nextChest(), 'Legendary chest');
   assert.equal(await page.innerText('.daily-bonus b'), '×1');
   await page.evaluate(() => localStorage.setItem('limber.profile', JSON.stringify({
@@ -310,7 +314,7 @@ async function run(browser) {
   );
 }
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const browser = process.env.BROWSER === 'firefox' ? await firefox.launch() : await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
     await run(browser);
   } finally {

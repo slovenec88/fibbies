@@ -39,16 +39,17 @@ async function run(browser) {
     await page.waitForSelector('#player:not(.paused):visible');
     await click('#pl-next');
   };
-  const finishAt = async seconds => {
-    const count = await page.evaluate(ms => {
-      const n = JSON.parse(localStorage.getItem('limber.history') || '[]').length;
-      window.elapsed += ms;
-      const moves = document.querySelectorAll('#pl-segments .seg').length;
-      for (let i = 0; i <= moves; i++) document.querySelector('#pl-next').click();
-      document.querySelector('#pl-sound').click();
-      return n;
-    }, seconds * 1000);
-    await page.waitForFunction(n => JSON.parse(localStorage.getItem('limber.history') || '[]').length === n + 1, count);
+  // Launch has already skipped preparation. Trim only the first hold, then
+  // let the actual timer run out on all remaining holds and rests.
+  const finishAfterTrim = async (firstMs, restMs) => {
+    await page.evaluate(([first, rest]) => {
+      window.elapsed += first;
+      document.querySelector('#pl-next').click();
+      window.elapsed += rest;
+    }, [firstMs, restMs]);
+  };
+  const lastEntry = async () => {
+    await page.waitForSelector('#view-done.active .reward');
     return (await stored('limber.history')).at(-1);
   };
 
@@ -161,38 +162,57 @@ async function run(browser) {
   await page.waitForTimeout(150);
   assert.ok(await page.isVisible('#player.paused'), 'Keep must respect a background pause');
 
-  // The actual fraction goes into history. Rounding displayed seconds cannot unlock a chest.
+  // Reaching the final step by skipping at halfway leaves history and the
+  // profile unchanged. The message belongs to this visit to the overview.
   await click('#pl-play');
-  for (const seconds of [132, 145.99, 146]) {
-    const entry = await finishAt(seconds);
-    assert.equal(await page.isVisible('#sheet-settings'), false);
-    assert.equal(entry.ratio, seconds / 292);
-    if (seconds < 146) {
-      assert.equal(entry.chestTier, undefined);
-      assert.equal((await stored('limber.profile')).xp, 456);
-      await click('#rw-home');
-      await page.waitForSelector('#prize');
-      if (seconds === 132) {
-        await page.waitForSelector('#snackbar.show');
-        assert.equal(await stored('limber.levels-v2'), 1);
-      }
-      await click('#prize');
-      assert.equal(await page.locator('.bonus-groups li.done').count(), 0);
-      await click('#sheet-home .sheet-done');
-      await page.evaluate(() => { location.hash = '#/r/runner-warmup'; });
-      await launch();
-      assert.equal(await page.isVisible('#snackbar.show'), false);
-    } else {
-      assert.equal(entry.chestTier, 0);
-      assert.equal((await stored('limber.profile')).chests, 1);
-    }
-  }
-  for (const seconds of [1080, 1080.01]) {
-    await page.goto(origin + '/?time=' + seconds + '#/r/hiit-classic');
+  const before = await stored('limber.profile');
+  await page.evaluate(() => {
+    window.elapsed += 146000;
+    const moves = document.querySelectorAll('#pl-segments .seg').length;
+    for (let i = 0; i <= moves; i++) document.querySelector('#pl-next').click();
+    document.querySelector('#pl-sound').click();
+  });
+  const result = '#view-detail.active .rs-result';
+  await page.waitForSelector(result);
+  assert.equal(await page.innerText(result + ' time'), '2:26');
+  assert.equal(await page.isVisible('#sheet-settings'), false);
+  assert.equal(await stored('limber.history'), null);
+  assert.deepEqual(await stored('limber.profile'), before);
+  await click('#dt-back');
+  await page.waitForSelector('#prize');
+  await page.waitForSelector('#snackbar.show');
+  assert.equal(await stored('limber.levels-v2'), 1);
+  await page.evaluate(() => { location.hash = '#/r/runner-warmup'; });
+  await page.waitForSelector('#view-detail.active #dt-start');
+  assert.equal(await page.isVisible(result), false);
+
+  // The runner warm-up has 240 s of holds. Missing 24.001 s and 24 s
+  // displays the same 4:14, but only the second finish qualifies.
+  await launch();
+  await finishAfterTrim(5999, 248000);
+  await page.waitForSelector(result);
+  assert.equal(await page.innerText(result + ' time'), '4:14');
+  assert.equal(await stored('limber.history'), null);
+  assert.deepEqual(await stored('limber.profile'), before);
+  await launch();
+  await finishAfterTrim(6000, 248000);
+  const entry = await lastEntry();
+  assert.equal(entry.ratio, 254 / 292);
+  assert.equal(entry.completed, true);
+  assert.equal(entry.chestTier, 0);
+  assert.equal((await stored('limber.profile')).chests, 1);
+
+  // Long Full Warm-up lasts 1099 s. Skip prep, trim the opening 56 s hold
+  // by ~5 s and skip its 6 s transition. Only >18 min upgrades the chest.
+  for (const extra of [0, 10]) {
+    await page.goto(origin + '/?time=' + extra + '#/r/full-warmup');
+    await click('#view-detail .lengths [data-v="1.25"]');
     await launch();
-    const entry = await finishAt(seconds);
+    // Let the last tick run late. Time beyond the deadline cannot earn the upgrade.
+    await finishAfterTrim(51000 + extra, 1029075);
+    const entry = await lastEntry();
     assert.equal(entry.secs, 1080);
-    assert.equal(entry.chestTier, seconds === 1080 ? 1 : 3);
+    assert.equal(entry.chestTier, extra ? 3 : 1);
   }
 
   // Open Settings before the first cue and change language. Back dismisses
@@ -261,7 +281,7 @@ async function run(browser) {
       rect('#pl-preview').bottom <= innerHeight && rect('#pl-fig').height > 90;
   }));
   assert.deepEqual(errors, []);
-  console.log('Passed: level notice, Settings, Back, voice, background, half-completion and legendary threshold');
+  console.log('Passed: level notice, Settings, Back, voice, background, skipped returns, completion and legendary thresholds');
 }
 
 (async () => {

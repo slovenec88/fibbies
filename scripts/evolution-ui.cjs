@@ -102,10 +102,23 @@ async function run(browser) {
   // Restore normal browser APIs. Practice credit and deferred chests share
   // the merge lock, so neither can silently overwrite another tab's inventory.
   await Promise.all([boot(p),boot(q)]);
+  const asleep = await p.evaluate(() => localStorage['limber.profile']);
+  await q.evaluate(async () => {
+    // End, Back, a skipped phase and a long early exit cannot wake friends.
+    for (const [id, total, active, natural] of [['box',64,32,false], ['slow',300,300,false],
+      ['shake',380,342,true], ['slow',1200,1140,false]]) {
+      const detail = { id, habitat:'glade', total, active, natural, skips:0 };
+      document.dispatchEvent(new CustomEvent('practice-complete', { detail }));
+      await detail.saving;
+    }
+  });
+  assert.equal(await p.evaluate(() => localStorage['limber.profile']), asleep);
+  assert.equal(await p.evaluate(() => localStorage.getItem('limber.history')), null);
   await holdProfile();
   await q.evaluate(() => {
-    const detail = { id:'slow', habitat:'glade', total:300, active:300, skips:0 };
-    document.dispatchEvent(new CustomEvent('practice-complete', { detail }));
+    const detail = { id:'slow', habitat:'glade', total:300, active:300, skips:0, natural:true };
+    // The same result can arrive twice while a save is queued.
+    for (let n = 0; n < 2; n++) document.dispatchEvent(new CustomEvent('practice-complete', { detail }));
     window.doneSaving = detail.saving;
   });
   assert.equal((await inventory()).filter(k => k.endsWith('asleep')).length, 3);
@@ -114,6 +127,8 @@ async function run(browser) {
   assert.deepEqual(await inventory(), ['hippy@2','quaddy@2','zenny@2']);
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('limber.profile')));
   assert.equal(saved.pendingChests.length, 1);
+  const history = await p.evaluate(() => JSON.parse(localStorage.getItem('limber.history')));
+  assert.deepEqual(history.map(e => [e.completed, e.chestTier]), [[true, saved.pendingChests[0].tier]]);
   await holdProfile();
   await q.evaluate(id => {
     document.dispatchEvent(new CustomEvent('open-saved', {detail:id}));
@@ -146,7 +161,7 @@ async function run(browser) {
       return write.call(this, key, value);
     };
     try {
-      const save = () => settle(dialog, {id:'slow', habitat:'glade', total:300, active:300, skips:0});
+      const save = () => settle(dialog, {id:'slow', habitat:'glade', total:300, active:300, skips:0, natural:true});
       const first = save();
       clearScene(dialog);
       await Promise.all([first, save()]);

@@ -77,8 +77,8 @@ Open **Album → Ready to merge**, pick a pair and tap **Merge two copies**. Pul
 <details>
 <summary>Chests, streaks and levels</summary>
 
-- Finish at least half a session to earn a chest. Repeats count. The trail from wooden to rare, epic and legendary carries over to tomorrow. More than 18 minutes of active time earns a legendary chest.
-- Tap the chest at home to see your progress across the four daily workout groups. Each new group adds 25% to your daily fiber bonus.
+- Finish a workout or mindfulness practice to earn a chest. Repeats count. The trail from wooden to rare, epic and legendary carries over to tomorrow. More than 18 minutes of active time earns a legendary chest.
+- Tap the chest at home to see saved chests and your next reward. Tap the habitat to open the Album or scroll down for your daily fiber bonus. Each new group adds 25% to your daily fiber bonus.
 - Your streak tracks consecutive days. Practicing on three of the last seven days also earns a consistency bonus. Fibbies uses whichever bonus is higher.
 - Earn a star every fifth level and a crown every tenth. The Album remembers the forms you’ve found across all four stages of evolution.
 
