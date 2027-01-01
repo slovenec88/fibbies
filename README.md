@@ -64,7 +64,7 @@ For a short wind-down after a cool-down or relaxation routine, turn on **Three c
 
 ## “Mindfulness counts too! You hum, I snore.”
 
-That’s one of the things a sleepy Fibbie might tell you. Find **42 Originals across eight habitats**, from Coral Reef to Amethyst Cave. Wild visitors can turn up anywhere. Drag friends around your home screen or tap one to visit its habitat.
+That’s one of the things a sleepy Fibbie might tell you. Find **56 Originals, seven in each of eight habitats**, from Coral Reef to Amethyst Cave. Wild visitors can turn up anywhere. Drag friends around your home screen or tap one to visit its habitat.
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.jpg" width="30%" alt="A legendary chest waiting for you to lift the lid">

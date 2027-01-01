@@ -106,7 +106,7 @@ async function run(browser, mode) {
           base: 80220,
           mults: [{ x: 2, label: 'Bonus', hot: true, icon: 'star' }],
           steps: [80220, rw.total],
-          fibbie: fibbie('hippy'),
+          fibbie: fibbie(mode === 'skip' ? 'postko' : 'hippy'),
           copies: 1,
           isNew: true,
         },
@@ -148,6 +148,11 @@ async function run(browser, mode) {
     await page.click('#rw-skip');
     await page.waitForSelector('.reward.done');
     assert.equal(await page.locator('.rw-level.celebrate').count(), 0);
+    // Short phones must still reveal the first-catch story in Normal mode.
+    const story = page.locator('.rw-card-text small');
+    assert.ok(await story.isVisible());
+    assert.equal(await story.textContent(), await page.evaluate(async () =>
+      (await import('/js/fibbies.js')).fibbie('postko').blurb));
     await snap('skipped');
   }
   if (mode === 'chest') {

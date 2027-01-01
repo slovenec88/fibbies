@@ -39,7 +39,7 @@ Use the shared scenery in [garden.js](../js/garden.js). A droplet, leaf vein, pe
 | Reward and optional closing breaths | Habitat captured when the workout began | Keep the session consistent across the day boundary |
 | Friend details from the album or the home scene | The species’ `f.habitat`, including generated and legacy friends | Close-up in their own home for all four forms, including after a merge |
 
-The album opens on Originals grouped by home, with the current habitat first. Show discoveries, silhouettes and the next visit. Keep larger families of residents intact. Every new draw, including a duplicate, can only give an Original from the session habitat or a wild visitor from anywhere. An escaped friend returns as promised even after the scenery changes.
+The album opens on Originals grouped by home, with the current habitat first. Show discoveries, silhouettes and the next visit. Each of the eight habitats has seven Originals. Keep all seven residents together, with four discoverable forms per family. Every new draw, including a duplicate, can only give an Original from the session habitat or a wild visitor from anywhere. An escaped friend returns as promised even after the scenery changes.
 
 In the album detail, tapping a Fibbie makes it hop. Drag it within its scene and let go to see it spring back. Keep the occasional idle flip, pausing it during play and merging. A pull on the Fibbie never dismisses the sheet. Play works on every discovered form, even with no copies left, and never changes the collection. With reduced motion, allow direct dragging and return immediately.
 

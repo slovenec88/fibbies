@@ -84,6 +84,55 @@ export const FIBBIES = [
     blurb: 'Someone yawned in the dark. She knows exactly who.' },
   { id: 'puhek', habitat: 'snow', name: 'Puff', rarity: 2, hue: 235, body: '#edfaff', dark: '#87b7e9', shape: 'bean', eyes: 'wink', arms: 'out', mouth: 'cat', pattern: 'none', ornament: true,
     blurb: 'He dove headfirst into a snowdrift. You can still see both ears.' },
+  // Forest Clearing
+  { id: 'postko', habitat: 'glade', name: 'Zip', rarity: 1, hue: 172, body: '#8de8c3', dark: '#27a888', shape: 'bean', eyes: 'big', arms: 'wave', mouth: 'smile', ornament: true,
+    poses: { 2: { eyes: 'wink' }, 3: { arms: 'out', mouth: 'w' }, 4: { arms: 'out', mouth: 'open' } },
+    blurb: 'He’s halfway to the mailbox. You can still see his tail in the doorway.' },
+  { id: 'bodica', habitat: 'glade', name: 'Pip', feminine: true, rarity: 2, hue: 45, body: '#ffcb99', dark: '#c87a50', shape: 'round', arms: 'out', mouth: 'cat', pattern: 'freckles', ornament: true,
+    poses: { 2: { eyes: 'big' }, 4: { eyes: 'wink', arms: 'up' } },
+    blurb: 'She rolled through the leaves. One rolled home with her.' },
+  // Alps
+  { id: 'zvizg', habitat: 'alps', name: 'Yodel', rarity: 1, hue: 51, body: '#efac77', dark: '#a65b42', shape: 'pear', eyes: 'round', arms: 'out', mouth: 'open', ornament: true,
+    poses: { 3: { eyes: 'big' }, 4: { eyes: 'sleepy', arms: 'up' } },
+    blurb: 'The gap between his teeth whistles when he says “soup.”' },
+  { id: 'sapica', habitat: 'alps', name: 'Bree', feminine: true, rarity: 2, hue: 12, body: '#ff9e92', dark: '#d55060', shape: 'bean', eyes: 'wink', arms: 'wave', mouth: 'smile', ornament: true,
+    poses: { 2: { eyes: 'sparkle' }, 3: { arms: 'out', eyes: 'round' }, 4: { arms: 'out', eyes: 'big', mouth: 'open' } },
+    blurb: 'She folded the trail map into a hat. The summit’s just above her left ear.' },
+  // Savanna
+  { id: 'pljusk', habitat: 'savanna', name: 'Spritz', rarity: 0, hue: 285, body: '#b8b2ff', dark: '#7772ce', shape: 'round', eyes: 'big', arms: 'out', mouth: 'smile', ornament: true,
+    poses: { 2: { eyes: 'sleepy' }, 4: { eyes: 'wink' } },
+    blurb: 'He can play one note on his trunk. It’s the one that scares the zebras.' },
+  { id: 'senca', habitat: 'savanna', name: 'Dapple', feminine: true, rarity: 2, hue: 98, body: '#f3e890', dark: '#d39e3b', shape: 'bean', eyes: 'sleepy', arms: 'out', mouth: 'smile', pattern: 'freckles', ornament: true,
+    poses: { 2: { arms: 'up' }, 3: { eyes: 'wink' }, 4: { eyes: 'big', mouth: 'w' } },
+    blurb: 'She planted a little shade. For now it covers one eyebrow.' },
+  // Moonlit Forest
+  { id: 'klobka', habitat: 'moon', name: 'Purl', feminine: true, rarity: 2, hue: 265, body: '#939df4', dark: '#5156aa', shape: 'bean', eyes: 'sparkle', arms: 'wave', mouth: 'cat', ornament: true,
+    poses: { 2: { eyes: 'big', arms: 'out' }, 4: { eyes: 'wink', mouth: 'tongue' } },
+    blurb: 'She batted at a star and it came loose. Quick, look innocent.' },
+  { id: 'mrak', habitat: 'moon', name: 'Topsy', rarity: 0, hue: 307, body: '#daafff', dark: '#9759c5', shape: 'bean', eyes: 'big', arms: 'out', mouth: 'fang', ornament: true,
+    poses: { 2: { eyes: 'sleepy' }, 4: { eyes: 'wink' } },
+    blurb: 'He hung upside down for six whole seconds. Then his ears got cold.' },
+  // Snow Valley
+  { id: 'drsalka', habitat: 'snow', name: 'Twizzle', feminine: true, rarity: 1, hue: 219, body: '#d6f8ff', dark: '#5092bb', shape: 'round', arms: 'out', mouth: 'open', ornament: true,
+    poses: { 2: { arms: 'up' }, 3: { eyes: 'sleepy' }, 4: { arms: 'up', eyes: 'sparkle' } },
+    blurb: 'She took a running start. Her feet stayed where they were.' },
+  { id: 'kakav', habitat: 'snow', name: 'Cocoa', rarity: 0, hue: 38, body: '#f4b888', dark: '#b46b52', shape: 'wide', eyes: 'sleepy', arms: 'wave', mouth: 'w', ornament: true,
+    poses: { 2: { eyes: 'round', arms: 'out' }, 3: { eyes: 'wink' }, 4: { eyes: 'big', arms: 'up', mouth: 'open' } },
+    blurb: 'He does his squats very slowly. That’s a full cup.' },
+  // Coral Reef
+  { id: 'skarja', habitat: 'reef', name: 'Snips', feminine: true, rarity: 1, hue: 20, body: '#ff9281', dark: '#d94059', shape: 'wide', eyes: 'wink', arms: 'up', mouth: 'w', ornament: true,
+    poses: { 2: { eyes: 'big' }, 4: { eyes: 'sparkle', mouth: 'smile' } },
+    blurb: 'She tried to cut her own bangs. Sideways, of course.' },
+  { id: 'val', habitat: 'reef', name: 'Skipper', rarity: 2, hue: 238, body: '#84d4ff', dark: '#367ccb', shape: 'round', eyes: 'big', arms: 'wave', mouth: 'open', ornament: true,
+    poses: { 2: { eyes: 'sleepy' }, 3: { mouth: 'w', arms: 'out' }, 4: { eyes: 'wink', arms: 'out' } },
+    blurb: 'He waves with his tail. The beach waves back.' },
+  // Amethyst Cave
+  { id: 'zmajcek', habitat: 'cave', name: 'Cinder', rarity: 2, hue: 155, crystal: 'emerald', body: '#8de8a1', dark: '#29a369', shape: 'bean', eyes: 'round', arms: 'wave', mouth: 'fang',
+    poses: { 2: { eyes: 'big' }, 3: { eyes: 'wink', arms: 'out' }, 4: { eyes: 'sparkle', arms: 'out' } },
+    blurb: 'His first attempt at breathing fire fogged up a pebble.' },
+  { id: 'ritma', habitat: 'cave', name: 'Riff', feminine: true, rarity: 0, hue: 353, crystal: 'ruby', body: '#ff9fb6', dark: '#cd4671', shape: 'round', eyes: 'wink', arms: 'out', mouth: 'open',
+    poses: { 2: { eyes: 'round' }, 3: { eyes: 'sleepy' }, 4: { eyes: 'big', mouth: 'smile' } },
+    blurb: 'She taps a ruby. Somewhere in the dark, somebody taps back.' },
 ];
 const classics = new Map(FIBBIES.map(f => [f.id, f]));
 export const isClassic = id => classics.has(id);
@@ -191,7 +240,8 @@ export function parseKey(key) {
 /** A displayable Fibbie: species + evolution stage, with the genome evolved for that stage. */
 export function fibbie(sp, stage = 1) {
   const s = speciesOf(sp);
-  const g = { ...s.genome };
+  const c = classicById(sp);
+  const g = { ...s.genome, ...c?.poses?.[stage] };
   if (stage >= 2 && !g.crystal && !g.ornament) {
     g.hue = (g.hue + 14 * (stage - 1)) % 360;
     if (g.pattern === 'none') g.pattern = 'spots';
@@ -199,7 +249,6 @@ export function fibbie(sp, stage = 1) {
     if (stage >= 3) g.wing = g.acc === 'wings' ? 'fairy' : g.wings;
     if (stage >= 4) g.aura = true;
   }
-  const c = classicById(sp);
   const base = c ? c.name : g.name;
   const name = `${t(c?.feminine ? 'stagePrefixFemale' : 'stagePrefix')[stage - 1] || ''}${base}`;
   const evolved = stage > 1 ? t('evoBlurbs')[c ? sp : g.quirk][stage - 2] : null;

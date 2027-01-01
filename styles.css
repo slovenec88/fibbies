@@ -885,7 +885,6 @@ button.chest-row:active .chest-action { opacity:.85 }
   .rw-mults { gap: 4px; margin-top: 6px; }
   .rw-card { grid-template-columns: 68px 1fr; }
   .rw-critter .critter { width: 68px; height: 68px; }
-  .rw-card-text small { display: none; }
   .rw-stats { display: none; }
 }
 /* Well done: a knot of muscle fibers with a face. Three taps loosen it and cheer it up; then it beams. */

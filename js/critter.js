@@ -335,7 +335,7 @@ export function critterSVG(f, { locked = false, className = '', sleeping = false
 
   const wingKind = g.wing || (g.acc === 'wings' ? 'wings' : null);
   // Illustrated forms need space for their own headwear, wings and glints.
-  const art = g.crystal ? growth(g.crystal, f.stage) : g.ornament && ornament(g.ornament, f.stage);
+  const art = g.crystal ? growth(g.crystal, f.stage, sleeping) : g.ornament && ornament(g.ornament, f.stage, sleeping);
   const aura = g.aura || (!art && f.glow >= 3)
     ? `<defs><radialGradient id="${id}g"><stop offset="0" stop-color="${g.aura ? `oklch(0.95 0.08 ${g.hue2})` : '#fff3b0'}" stop-opacity=".95"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></radialGradient></defs>
        <circle cx="60" cy="66" r="60" fill="url(#${id}g)"/>` : '';

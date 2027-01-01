@@ -8,7 +8,7 @@ Fibbies is a free app for guided stretches, bodyweight workouts and mindfulness 
 
 ## Short introduction
 
-Five standing stretches fit into two minutes. That’s enough time to earn your first chest in Fibbies. Choose from 49 workouts and six mindfulness practices, with animated guides and spoken cues in seven languages. Collect 42 Originals across eight habitats and watch for wild visitors. Merge a matching pair and your new Fibbie takes a nap. Your next practice can wake it up.
+Five standing stretches fit into two minutes. That’s enough time to earn your first chest in Fibbies. Choose from 49 workouts and six mindfulness practices, with animated guides and spoken cues in seven languages. Collect 56 Originals across eight habitats and watch for wild visitors. Merge a matching pair and your new Fibbie takes a nap. Your next practice can wake it up.
 
 ## What’s new in 1.6
 

@@ -105,8 +105,8 @@ async function run(browser) {
   await guest.tap();
   await page.waitForSelector('#album');
   assert.equal(await page.locator('.region').count(), 8);
-  assert.equal(await page.locator('.locals .unknown').count(), 42);
-  assert.equal(await page.locator('.region[data-region=jungle] .unknown').count(), 7);
+  assert.deepEqual(await page.locator('.region').evaluateAll(rows =>
+    rows.map(row => row.querySelectorAll('.locals .unknown').length)), Array(8).fill(7));
   assert.equal(await page.getAttribute('.region', 'data-region'), await page.getAttribute('.meadow .world', 'data-region'));
   assert.deepEqual((await page.locator('.region header span').allInnerTexts()).slice(0, 2), ['Danes', 'Jutri']);
   assert.equal(await page.locator('#album .world, #album .local').count(), 0);
@@ -138,7 +138,7 @@ async function run(browser) {
   await click('#btn-album');
   assert.deepEqual(await keys('.locals .local'), ['quaddy@1', 'hippy@1']);
   assert.equal(await page.innerText('.local i'), '×2');
-  assert.equal(await page.innerText('.region[data-region=glade] header b'), '2 / 5');
+  assert.equal(await page.innerText('.region[data-region=glade] header b'), '2 / 7');
   await filter('all');
   assert.deepEqual(await keys('button.friends-tile'), ['hippy@1', 'g_8@1', 'quaddy@1']);
   assert.equal(await page.locator('.region').count(), 0);
@@ -192,6 +192,8 @@ async function run(browser) {
   const wakeHint = page.locator('.fs-wake-hint');
   assert.equal(await wakeHint.textContent(), '');
   await actor.tap();
+  assert.equal(await actor.locator('.nap-right').evaluate(el => getComputedStyle(el).overflow), 'visible',
+    'Turning on the leaf must leave room for wide wings and tails');
   assert.match(await wakeHint.innerText(), /Ti vadiš, jaz smrčim…/);
   await actor.tap();
   assert.match(await wakeHint.innerText(), /Tudi umirjanje šteje!/);
@@ -374,7 +376,8 @@ async function run(browser) {
     await still('.camp');
     await click('#btn-album');
     await fits('#album');
-    assert.equal(await page.locator('.local').count(), 42);
+    assert.deepEqual(await page.locator('.region').evaluateAll(rows =>
+      rows.map(row => row.querySelectorAll('.local').length)), Array(8).fill(7));
     assert.equal(new Set(await page.locator('.region header span').allTextContents()).size, 8);
     await page.locator('.region img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
     assert.ok(await page.locator('.region').evaluateAll(rows => rows.every(el => el.scrollWidth <= el.clientWidth)));

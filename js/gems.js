@@ -1,4 +1,6 @@
 const tones = {
+  emerald: ['#f3ffdb', '#bcffad', '#6effae', '#12d38d', '#069f71', '#035761'],
+  ruby: ['#fff0dd', '#ffc6d1', '#ff727d', '#fe275c', '#ce0055', '#910346'],
   violet: ['#fff0ff', '#edc4ff', '#c18aff', '#9453ef', '#6730bd', '#492399'],
   rose: ['#fff7e8', '#ffd5e4', '#ff9fc6', '#f66ca5', '#d54182', '#b63178'],
   blue: ['#f5fff7', '#abfffa', '#51ede7', '#10cacc', '#008ec9', '#3767bb'],
@@ -33,10 +35,10 @@ export function cluster(x, y, s, angle = 0, key = 'violet') {
   );
 }
 // The same forms recur in the album, merge sheet and home scene. These SVG
-// fragments contain no IDs, so each of the 20 forms can reuse its markup.
+// fragments contain no IDs, so each form can reuse its markup.
 const forms = new Map();
-export function growth(tone, n) {
-  const key = tone + n;
+export function growth(tone, n, sleeping = false) {
+  const key = tone + n + (sleeping ? 'z' : '');
   if (forms.has(key)) return forms.get(key);
   const pair = (f) => f(-1) + f(1);
   const crystal = (dx, y, w, h, a, k, lit = false) => gem(60 + dx, y, w, h, a, k, lit);
@@ -85,8 +87,60 @@ export function growth(tone, n) {
       );
       front += pair((t) => crystal(t * 9, 37, 9, 18, t * 32, 'clear'));
     }
+  } else if (tone === 'emerald') {
+    // One horn splits into two. Scales down the tail foreshadow the wing facets.
+    front = n === 1 ? crystal(0, 40, 16, 20, 0, tone, true)
+      : pair(t => crystal(t * 15, 41, 15, n * 6 + 6, t * 21, tone, t === -1));
+    back = pair(t => `<g transform="translate(60 0) scale(${t} 1)">
+      <path d="M22 51Q40 50 42 23Q17 28 14 42Z" fill="#24875d"/>
+      <path d="M23 45L36 31L24 36Z" fill="#aff7ac"/></g>`);
+    if (n >= 2) {
+      back += `<path d="M75 85Q111 114 116 74Q135 117 74 105Z" fill="#168969"/>
+        <path d="M87 94Q110 111 116 84Q117 105 85 102Z" fill="#9adf49"/>` +
+        gem(97, 99, 10, 13, -19, tone) + gem(107, 96, 9, 12, -6, tone) + gem(115, 86, 11, 18, 19, tone);
+      front += `<path d="M40 95Q60 82 80 95Q62 114 40 95" fill="#f3fa9a"/>
+        <path d="M49 96H71M54 101H66" stroke="#bfdc52" stroke-width="2" stroke-linecap="round"/>`;
+    }
+    if (n >= 3) {
+      back = pair(t => `<g transform="translate(60 70) scale(${t} 1) translate(26 0) scale(${n === 3 ? .68 : sleeping ? .86 : 1})">
+        <path d="M-5 18L9 -28L39 -53L35 -24L43 -9L32 -5L39 10L18 9L12 20Z" fill="#076361"/>
+        <path d="M0 11L13 -26L36 -48L30 -21L38 -11L24 -6L31 5L15 1L11 14Z" fill="#02c980"/>
+        <path d="M1 7L13 -26L36 -48L20 -19L33 -12L16 -11L26 3L12 -4Z" fill="#53efa7"/>
+        <path d="M12 -19L36 -48L15 -13L2 9Z" fill="#eaff9b"/>
+        ${gem(7, 9, 10, 28, 27, tone, t === 1)}</g>`) + back;
+      front += crystal(0, 44, 13, n === 3 ? 17 : 30, 0, tone, true);
+    }
+    if (n === 4 && !sleeping) front += `<path d="M66 77Q79 67 93 71L89 75Q98 76 105 67Q108 84 94 87L96 90Q84 92 75 79" fill="#ff6327"/>
+      <path d="M67 77Q84 74 90 80L99 77Q94 86 83 84Z" fill="#ffdc3c"/>
+      <path d="M67 77L90 81L83 83Z" fill="#ffffbf"/>${glint(102, 61, 4)}`;
+  } else if (tone === 'ruby') {
+    const drum = (x, y, s, a) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})">
+      <path d="M-19 -9H19V9Q0 17 -19 9Z" fill="#95124e"/>
+      <path d="M-19 -9H15V8Q0 13 -19 8Z" fill="#ef235e"/>
+      <path d="M-18 7L-11 -5L-5 9L2 -4L10 9L17 -6" fill="none" stroke="#ffe477" stroke-width="3" stroke-linejoin="round"/>
+      <ellipse cy="-8" rx="20" ry="6" fill="#fff3cd" stroke="#ffb02b" stroke-width="2.5"/></g>`;
+    front = crystal(0, 40, 15, n === 4 ? 35 : 9 + n * 5, 0, tone, true);
+    // Let her tuck the mallets behind her ears while she hugs the pillow.
+    if (n >= 2 && sleeping) back += pair(t => `<g transform="translate(60 0) scale(${t} 1)">
+      <path d="M24 61L39 35" stroke="#8d3856" stroke-width="5" stroke-linecap="round"/>
+      <path d="M24 61L39 35" stroke="#ffd04a" stroke-width="3"/>
+      ${gem(34, 41, 13, 19, 27, tone)}</g>`);
+    if (n >= 2 && !sleeping) front += pair(t => `<g transform="translate(60 0) scale(${t} 1)">
+      <path d="M55 65L40 40" stroke="#8d3856" stroke-width="5" stroke-linecap="round"/>
+      <path d="M55 63L41 40" stroke="#ffd04a" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="57" cy="59" r="6.5" fill="#ff9fb6"/>${gem(44, 46, 13, 19, -31, tone)}</g>`);
+    if (n >= 3) front += drum(60, 98, 1.15, 0);
+    if (n === 4) {
+      front += pair(t => crystal(t * 11, 41, 12, 26, t * 31, tone)) +
+        pair(t => drum(60 + t * 34, 96, .84, t * -13));
+      back += pair(t => `<g transform="translate(60 0) scale(${t} 1)">
+        <path d="M47 64V96" stroke="#6b4d83" stroke-width="4"/>
+        <ellipse cx="47" cy="72" rx="19" ry="6" fill="#eb852b"/>
+        <ellipse cx="47" cy="70" rx="19" ry="5" fill="#ffcf4e"/>
+        <ellipse cx="46" cy="68" rx="8" ry="4" fill="#fff787"/>${glint(59, 70, 5)}</g>`);
+    }
   }
-  if (n >= 3) front += crystal(0, 99, 10, 13, 0, tone, n === 4);
+  if (n >= 3 && tone !== 'ruby' && tone !== 'emerald') front += crystal(0, 99, 10, 13, 0, tone, n === 4);
   const form = { front, back };
   forms.set(key, form);
   return form;

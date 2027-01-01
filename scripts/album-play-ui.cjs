@@ -150,6 +150,36 @@ async function run(browser) {
     return count;
   }, species);
   assert.equal(played, species.length * 4);
+  // Still Album tiles crop at the SVG viewport. Paint with an extra margin
+  // so we can detect a lost wing tip, even on a rotated sleeping portrait.
+  const cropped = await page.evaluate(async () => {
+    const { FIBBIES, fibbie, MAX_STAGE } = await import('./js/fibbies.js');
+    const { critterSVG } = await import('./js/critter.js');
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const outside = [];
+    for (const { id } of FIBBIES.filter(f => f.poses)) {
+      for (let n = 1; n <= MAX_STAGE; n++) for (const sleeping of [false, true]) {
+        const f = fibbie(id, n);
+        const svg = new DOMParser().parseFromString(critterSVG(f, { sleeping }), 'text/html').querySelector('svg');
+        const { x, y, width, height } = svg.viewBox.baseVal;
+        const pad = 12;
+        canvas.width = width + pad * 2;
+        canvas.height = height + pad * 2;
+        svg.setAttribute('viewBox', [x - pad, y - pad, canvas.width, canvas.height].join(' '));
+        const img = new Image();
+        img.src = 'data:image/svg+xml;base64,' + btoa(new XMLSerializer().serializeToString(svg));
+        await img.decode();
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        ctx.clearRect(pad, pad, width, height);
+        if (ctx.getImageData(0, 0, canvas.width, canvas.height).data.some((v, i) => i % 4 === 3 && v > 50)) {
+          outside.push([f.key, sleeping]);
+        }
+      }
+    }
+    return outside;
+  });
+  assert.deepEqual(cropped, []);
   assert.equal(await profile(), before);
   assert.deepEqual(errors, []);
   console.log(browser.browserType().name(), 'passed', played, 'forms, drag, idle flips, cancellation and keyboard');

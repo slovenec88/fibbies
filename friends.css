@@ -155,7 +155,9 @@
 .fs-blurb + .fs-progress { margin-top:12px; }
 /* The leaf stays grounded. Only the sleeping friend takes a slow breath. */
 .critter.sleeping { animation: none !important; }
-.nap-turn { transform-origin: 50% 61.43%; } /* (60, 72) in the critter viewBox */
+/* Clip turned wings and tails to the habitat, not the small portrait box. */
+.fs-stage .critter.sleeping { overflow: visible; }
+.nap-turn { transform-origin: 60px 72px; } /* Same SVG pivot as the sleeping pose. */
 .nap-breathe { transform-origin: 50% 87%; }
 .nap-mouth { transform-box: fill-box; transform-origin: center; }
 .sleeping.nap-right .nap-turn { transform: rotate(46deg); }
