@@ -177,6 +177,37 @@ async function run(browser, locale) {
   await checkList(55);
   await fits('all');
   await shot('all');
+  if (locale === 'en') {
+    const last = page.locator('#hits [data-open] .rc-thumb').last();
+    assert.equal(await last.locator('.fig').count(), 0, 'distant poses wait until scrolling');
+    const slot = await last.boundingBox();
+    await last.scrollIntoViewIfNeeded();
+    await last.locator('.fig').waitFor();
+    assert.equal((await last.boundingBox()).height, slot.height);
+    await page.locator('#home-scroll').evaluate(el => el.scrollTop = 0);
+    await page.setViewportSize({ width: 820, height: 1180 });
+    const firstFrame = selector => page.evaluate(async selector => {
+      document.querySelector(selector).click();
+      await new Promise(requestAnimationFrame);
+      const scroller = document.querySelector('#home-scroll');
+      const { top, bottom } = scroller.getBoundingClientRect();
+      const visible = [...document.querySelectorAll('#hits [data-open] .rc-thumb')]
+        .filter(el => el.getBoundingClientRect().top < bottom && el.getBoundingClientRect().bottom > top);
+      return { scroll: scroller.scrollTop, slots: visible.length, poses: visible.filter(el => el.querySelector('.fig')).length };
+    }, selector);
+    const tablet = await firstFrame('[data-sub=power]');
+    assert.ok(tablet.slots > 6);
+    assert.equal(tablet.poses, tablet.slots, 'the first frame fills a tall tablet too');
+    await page.setViewportSize(size);
+    await page.evaluate(() => {
+      document.querySelector('#home-scroll').scrollTop = 1200;
+      document.querySelector('#finder [data-act=search]').click();
+    });
+    const restored = await firstFrame('#finder [data-act=back]');
+    assert.ok(restored.scroll > 1000 && restored.slots > 0, JSON.stringify(restored));
+    assert.equal(restored.poses, restored.slots, 'Back fills the restored rows before paint');
+    await page.locator('#home-scroll').evaluate(el => el.scrollTop = 0);
+  }
   await click('[data-sub=stretch]');
   await checkList(26);
   await click('[data-sub=power]');

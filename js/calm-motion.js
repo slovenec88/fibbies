@@ -3,8 +3,9 @@ export function calmMode() {
 }
 
 export function calmMs() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return 0;
-  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ease-ms')) || 0;
+  // Match --ease-ms in calm.css without forcing a style flush when the
+  // switch has just changed the motion rules for the entire document.
+  return calmMode() && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 160 : 0;
 }
 
 // A tap should register immediately, even when animations are unavailable.

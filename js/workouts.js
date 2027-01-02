@@ -79,6 +79,32 @@ export function createWorkouts({
   const root = catalog.querySelector('#finder');
   const find = (selector) => root.querySelector(selector);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  // Drawing every static pose in All workouts can block a filter's first
+  // frame. The thumbnail slots have fixed dimensions, so fill lower rows
+  // just ahead of scrolling, without changing the list or keyboard order.
+  const pendingPoses = new WeakMap();
+  function drawPose(thumb) {
+    const pose = pendingPoses.get(thumb);
+    if (!pose || !thumb.isConnected) return;
+    thumbnails.unobserve(thumb);
+    pendingPoses.delete(thumb);
+    thumb.append(staticFig(pose, 0.6));
+  }
+  const thumbnails = new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) if (isIntersecting) drawPose(target);
+  }, { root: homeScroll, rootMargin: '200px 0px' });
+  let poseFrame;
+  // Back can restore a different scroll offset after renderList returns.
+  // Fill that viewport before paint, ahead of the observer's first callback.
+  function drawVisiblePoses() {
+    if (catalog.hidden || homeScroll.hidden) return;
+    const { top, bottom } = homeScroll.getBoundingClientRect();
+    const visible = [...root.querySelectorAll('#hits .rc-thumb:empty')].filter(thumb => {
+      const rect = thumb.getBoundingClientRect();
+      return rect.bottom > top && rect.top < bottom;
+    });
+    visible.forEach(drawPose);
+  }
   const watch = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       entry.target.inView = entry.isIntersecting;
@@ -180,6 +206,9 @@ export function createWorkouts({
           offset: 1.6,
           paused: () => !thumb.inView || catalog.hidden || paused() || reduced.matches || document.hidden,
         });
+      } else if (mode === 'list' || mode === 'search') {
+        pendingPoses.set(thumb, heroStretch(r));
+        thumbnails.observe(thumb);
       } else thumb.append(staticFig(heroStretch(r), 0.6));
     }
     if (wide) {
@@ -210,6 +239,8 @@ export function createWorkouts({
 
   function renderList() {
     watch.disconnect();
+    thumbnails.disconnect();
+    cancelAnimationFrame(poseFrame);
     const box = find('#hits');
     const rows = results();
     catalog.dataset.safety = rows.some(({ r }) => category(r) === 'stretch') ? 'yes' : 'no';
@@ -217,8 +248,9 @@ export function createWorkouts({
       box.innerHTML = `<p class="none" role="status">${search ? esc(label('noMatch')) : esc(label('noTime')) + '<button class="home-link" data-act="clear">' + esc(label('clear')) + '</button>'}</p>`;
       return;
     }
+    poseFrame = requestAnimationFrame(drawVisiblePoses);
     if (search) {
-      box.replaceChildren(...rows.map((row) => card(row, 'search')));
+      box.replaceChildren(...rows.map(row => card(row, 'search')));
       return;
     }
     if (group === 'all') {
@@ -242,7 +274,7 @@ export function createWorkouts({
       const h = document.createElement('h3');
       h.textContent = name;
       box.append(h);
-      list.sort((a, b) => a.seconds - b.seconds).forEach((row) => box.append(card(row)));
+      list.sort((a, b) => a.seconds - b.seconds).forEach(row => box.append(card(row, 'list')));
     }
   }
 
@@ -253,7 +285,7 @@ export function createWorkouts({
     if (choices.length) {
       const chips = choices.map(
         (key) =>
-          `<button data-sub="${key}" aria-pressed="${key === (sub || 'all')}">${esc(key === 'all' ? t('focus.all') : label(key))}</button>`,
+          `<button class="ripple" data-sub="${key}" aria-pressed="${key === (sub || 'all')}">${esc(key === 'all' ? t('focus.all') : label(key))}</button>`,
       );
       html += '<div class="subjects" data-hue>' + chips.join('') + '</div>';
     }
@@ -304,6 +336,8 @@ export function createWorkouts({
 
   function render() {
     watch.disconnect();
+    thumbnails.disconnect();
+    cancelAnimationFrame(poseFrame);
     settleGoals = null;
     // Keep the search field mounted across midnight and cross-tab refreshes.
     // Replacing a focused input dismisses the phone keyboard and loses the caret.
@@ -405,7 +439,12 @@ export function createWorkouts({
     } else if (choice) {
       sub = choice === 'all' ? '' : choice;
       offset = 0;
-      change('[data-sub="' + choice + '"]');
+      for (const chip of root.querySelectorAll('[data-sub]')) chip.setAttribute('aria-pressed', chip === button);
+      renderList();
+      homeScroll.scrollTop = 0;
+      revealChange(find('#hits'));
+      navigationChanged();
+      button.focus({ preventScroll: true });
     } else if (act === 'next') {
       offset++;
       showPick(results());

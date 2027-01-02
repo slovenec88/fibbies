@@ -56,7 +56,7 @@ export function setupPal() {
   const every = (min, max, fn) => {
     later(() => {
       const svg = current();
-      if (svg && !document.hidden && !svg.closest('.quiet-return')) fn(svg);
+      if (svg && onStart() && !document.hidden && !svg.closest('.quiet-return')) fn(svg);
       every(min, max, fn);
     }, min + Math.random() * (max - min));
   };

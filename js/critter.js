@@ -494,7 +494,7 @@ export function bodyColor(f) {
  * opts.locked draws a "?" placeholder; opts.className adds classes (e.g. 'sil' for a silhouette).
  * opts.sleeping tucks the same form into a leaf, including on static portraits.
  */
-export function critterSVG(f, { locked = false, className = '', sleeping = false } = {}) {
+export function critterSVG(f, { locked = false, className = '', sleeping = false, isolated = false } = {}) {
   if (locked || !f) {
     return `<svg viewBox="-10 -14 140 140" class="critter ${className}" aria-hidden="true">
       <ellipse cx="60" cy="112" rx="30" ry="5" fill="#000" opacity=".1"/>
@@ -509,7 +509,9 @@ export function critterSVG(f, { locked = false, className = '', sleeping = false
   const dark = f.sp === 'goldie' && f.stage > 1 ? '#e28b29' : g.dark || `oklch(0.66 0.15 ${g.hue})`;
   const pupil = f.glow >= 2 && !f.classic ? `oklch(0.42 0.16 ${g.hue2})` : INK;
   const fy = yT + s.H * (g.shape === 'drop' || g.shape === 'pear' ? 0.5 : 0.42);
-  const id = `fb${uidN++}`;
+  // An <img> has its own SVG document. Give the same portrait the same
+  // data URL across filters so the browser can reuse the decoded image.
+  const id = isolated ? 'portrait' : `fb${uidN++}`;
   const shapeEl = (attrs) => (rect ? `<rect ${rect} ${attrs}/>` : `<path d="${d}" ${attrs}/>`);
 
   const curled = f.sp === 'moki' || f.sp === 'chroma';

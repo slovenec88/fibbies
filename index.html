@@ -44,6 +44,13 @@
       </section>
       <section id="album" hidden aria-labelledby="album-title">
         <h2 class="catalog-title" id="album-title" data-i18n="friendsAlbum">Album</h2>
+        <div class="friends-stats"></div>
+        <div class="friends-filters">
+          <button class="ripple" data-friends-filter="all" data-i18n="focus.all">All</button>
+          <button class="ripple" data-friends-filter="original" data-i18n="friendsOriginal">Originals</button>
+          <button class="ripple" data-friends-filter="wild" data-i18n="friendsWild">Wild</button>
+          <button class="ripple" data-friends-filter="pairs"><span data-i18n="friendsPairs">Ready to merge</span><span id="pair-count"></span></button>
+        </div>
         <div id="album-body"></div>
       </section>
       <p class="footnote"><span data-i18n="footnote">Stretch gently. Mild tension is good, pain is not.</span><br><button class="footnote-btn" id="btn-safety" data-i18n="safetyLink">How to stretch safely</button></p>

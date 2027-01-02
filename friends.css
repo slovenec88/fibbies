@@ -5,9 +5,9 @@
 @media (max-width:380px) { .friends-filters button { padding-inline:6px; min-width:44px; } }
 .friends-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
 .friends-grid p { grid-column:1/-1; }
+#album-body img:not([src]) { visibility:hidden; }
 .friends-tile { position:relative; display:grid; justify-items:center; align-content:start; padding:4px 3px 9px;
   border-radius:19px; background:color-mix(in oklch, var(--surface-container-lowest) 82%, oklch(.76 .16 var(--tone))); }
-.friends-tile.latest { box-shadow:inset 0 0 0 2px #e99053; }
 .friends-tile em { position:absolute; top:2px; right:6px; max-width:90%; font-size:11px; }
 .friends-tile .critter { width:85%; aspect-ratio:1; max-height:87px; object-fit:contain; }
 .friends-tile b { font-size:14px; font-weight:650; overflow-wrap:anywhere; }

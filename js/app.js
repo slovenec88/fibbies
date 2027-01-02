@@ -13,7 +13,7 @@ import { unlockAudio, sfx, fx, voiceGuide, haptics } from './audio.js';
 import { wakeLock } from './wakelock.js';
 import { Session, qualifies } from './session.js';
 import { bankChest, peekBankedChest, openBankedChest, loadProfile, saveProfile, computeReward, regularDays, applyReward, dailyHabitat, todaysCats, counts, levelProgress, fmtBig, xpLabel, QUESTS, dailyBonus, TIERS } from './rewards.js';
-import { formsHTML, albumHTML } from './friends-ui.js';
+import { formsHTML, albumHTML, loadAlbumImage } from './friends-ui.js';
 import { fibbie, parseKey, countOf, awakeCount, mergeFibbies, MAX_STAGE } from './fibbies.js';
 import { friendScene } from './friend-scene.js';
 import { FLEX_TESTS, WEEK_DAYS, loadFlex, saveFlex, scoreOf, levelOf, cleanAnswer, imbalances, daysSinceLast, fmtDay, flexChartSVG, chartPoints } from './flex.js';
@@ -73,6 +73,10 @@ let log = readLog();
 
 function applySettings() {
   voiceGuide.enabled = settings.voice;
+  applyTheme();
+  applyCalm();
+}
+function applyCalm() {
   const changed = document.documentElement.classList.contains('calm') !== settings.calm;
   document.documentElement.classList.toggle('calm', settings.calm);
   $('#set-calm').checked = settings.calm;
@@ -83,7 +87,6 @@ function applySettings() {
     $('#calm-friend').innerHTML = critterSVG(zenny);
     document.dispatchEvent(new Event('calm-change'));
   }
-  applyTheme();
 }
 
 const darkScheme = matchMedia('(prefers-color-scheme: dark)');
@@ -232,18 +235,43 @@ function revealChange(el) {
 }
 
 // ---------- Ripple ----------
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let ripple;
+function stopRipple() {
+  if (!ripple) return;
+  ripple.effect.cancel();
+  ripple.wave.remove();
+  ripple = null;
+}
 document.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary || e.button !== 0 || reducedMotion.matches || calmMode()) return;
   const host = e.target.closest('.ripple');
-  if (!host || calmMode()) return;
+  if (!host || host.matches(':disabled, [aria-disabled=true]')) return;
   const r = host.getBoundingClientRect();
-  const size = Math.max(r.width, r.height) * 2.2;
-  const w = document.createElement('span');
-  w.className = 'ripple-wave';
-  w.style.width = w.style.height = `${size}px`;
-  w.style.left = `${e.clientX - r.left - size / 2}px`;
-  w.style.top = `${e.clientY - r.top - size / 2}px`;
-  host.appendChild(w);
-  setTimeout(() => w.remove(), 600);
+  stopRipple();
+  // Travel from the finger to the centre as the wave expands. One diagonal
+  // covers every corner, even for an edge tap on a wide settings row.
+  const size = Math.ceil(Math.hypot(r.width, r.height));
+  const x = e.clientX - r.left - r.width / 2;
+  const y = e.clientY - r.top - r.height / 2;
+  const wave = document.createElement('span');
+  wave.className = 'ripple-wave';
+  wave.style.width = wave.style.height = size + 'px';
+  host.appendChild(wave);
+  const effect = playEffect(wave, [
+    { transform: `translate(${x}px, ${y}px) scale(${Math.min(.25, 20 / size)})`, opacity: .14, easing: 'cubic-bezier(.25,0,.2,1)' },
+    { opacity: .14, offset: .3, easing: 'ease-out' },
+    { transform: 'translate(0, 0) scale(1)', opacity: 0 },
+  ], { duration: 360 });
+  if (!effect) return wave.remove();
+  ripple = { effect, wave, pointer: e.pointerId };
+  effect.onfinish = effect.oncancel = () => {
+    wave.remove();
+    if (ripple?.effect === effect) ripple = null;
+  };
+}, { passive: true });
+document.addEventListener('pointercancel', e => {
+  if (ripple?.pointer === e.pointerId) stopRipple();
 });
 
 // ---------- Views ----------
@@ -331,6 +359,7 @@ function show(name) {
 
 // ---------- Home ----------
 let homeDay = null; // the day the home screen was drawn for
+let homeStale = false;
 let dayTimer;
 // Refresh the daily habitat and bonus after 2 AM. Chest progress carries forward.
 function refreshIfNewDay() {
@@ -359,6 +388,7 @@ function scheduleDayRefresh() {
   dayTimer = setTimeout(refreshIfNewDay, next.getTime() - Date.now() + 100);
 }
 function renderHome({ keepFinder = false } = {}) {
+  homeStale = false;
   homeDay = dayKey();
   scheduleDayRefresh();
   const profile = loadProfile(log);
@@ -458,6 +488,7 @@ function stopTabGestures() {
   settingsButton.classList.remove('nudging');
 }
 function stopTabMotion() {
+  stopRipple();
   setTabMotion(null);
   stopTabGestures();
 }
@@ -488,6 +519,7 @@ function animateTab(tab) {
   }
 }
 function showTab(next) {
+  stopRipple();
   hidePalNote();
   if (next !== 'album') visitMerges.clear();
   const active=$('[data-panel][aria-current]');
@@ -500,7 +532,9 @@ function showTab(next) {
     settingsView.hidden = true;
     document.body.append(settingsView);
     homeScroll.hidden = false;
-    renderHome();
+    // Keep an unchanged catalog mounted. Rebuilding every figure on a
+    // Settings exit stalls the first frame, even when going to Album.
+    if (homeStale || homeDay !== dayKey()) renderHome();
     wakeFigures();
   }
   if (toSettings) {
@@ -513,16 +547,20 @@ function showTab(next) {
   }
   catalog.hidden = $('.footnote').hidden = next !== 'today';
   albumPage.hidden = next !== 'album';
+  const scroll = active.dataset.panel === next ? 0 : position[next] || 0;
   if (!albumPage.hidden) {
     if (pendingCatch) albumFilter = pendingCatch.classic ? 'original' : 'wild';
-    renderAlbum();
-  } else $('#album-body').replaceChildren();
+    renderAlbum(undefined, pendingCatch ? 0 : scroll);
+  } else {
+    albumImages.disconnect();
+    albumBody.replaceChildren();
+  }
   for(const tab of tabs){
     if(tab.dataset.panel===next)tab.setAttribute('aria-current','page');
     else tab.removeAttribute('aria-current');
     if(tab.dataset.panel===next)animateTab(tab);
   }
-  if (!toSettings) homeScroll.scrollTop = active.dataset.panel === next || (next === 'album' && pendingCatch) ? 0 : position[next] || 0;
+  if (next === 'today') homeScroll.scrollTop = scroll;
   if (active.dataset.panel !== next) fadeTab(toSettings ? settingsView : homeScroll);
   syncHomeHistory();
   if (next === 'album' && pendingCatch) {
@@ -532,6 +570,7 @@ function showTab(next) {
     if (tile) {
       tile.classList.add('caught');
       tile.scrollIntoView({ block: 'nearest' });
+      fillVisibleAlbumImages();
     }
   }
 }
@@ -618,7 +657,10 @@ function renderProgress(p) {
       // If the day rolled over while the sheet was open, visit the habitat
       // the player actually tapped, even though it no longer comes first.
       const region = $('#album-body [data-region="' + place + '"]');
-      if (place !== currentHabitat()) region.scrollIntoView({ block: 'start' });
+      if (place !== currentHabitat()) {
+        region.scrollIntoView({ block: 'start' });
+        fillVisibleAlbumImages();
+      }
       const heading = $('h3', region);
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
@@ -724,7 +766,6 @@ function resumeInteraction() {
 document.addEventListener('pointerdown', resumeInteraction, true);
 document.addEventListener('keydown', resumeInteraction, true);
 // ---------- Fibbie sheet: details + merging ----------
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const fibSheet = $('#sheet-fib');
 let fibKey = null;
 let merging = false;
@@ -850,17 +891,52 @@ document.addEventListener('click', (e) => {
 
 let albumFilter = 'original';
 let pendingCatch = null;
-function renderAlbum(profile = loadProfile()) {
-  $('#album-body').innerHTML = albumHTML(profile, albumFilter, currentHabitat(), pendingCatch?.sp);
+const albumBody = $('#album-body');
+// Native lazy loading still decodes inline SVG URLs far below the fold.
+// Only start those images when they approach the scroll viewport.
+const albumImages = new IntersectionObserver(entries => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting || !target.isConnected || target.hasAttribute('src')) continue;
+    albumImages.unobserve(target);
+    loadAlbumImage(target);
+  }
+}, { root: homeScroll, rootMargin: '120px 0px' });
+// The number of visible rows varies with screen size, language and scroll.
+// Batch the reads before assigning sources so we only lay out the grid once.
+function fillVisibleAlbumImages() {
+  const viewport = homeScroll.getBoundingClientRect();
+  const visible = [];
+  for (const img of albumBody.querySelectorAll('img:not([src])')) {
+    const rect = img.getBoundingClientRect();
+    if (rect.top >= viewport.bottom) break;
+    if (rect.bottom > viewport.top) visible.push(img);
+  }
+  for (const img of visible) {
+    albumImages.unobserve(img);
+    loadAlbumImage(img);
+  }
 }
-$('#album-body').onclick = (e) => {
+function renderAlbum(profile = loadProfile(), scroll) {
+  albumImages.disconnect();
+  const { summary, pairs, results } = albumHTML(profile, albumFilter, currentHabitat(), pendingCatch?.sp);
+  // Keep the filter buttons mounted so their focus and press feedback survive.
+  $('.friends-stats').textContent = summary;
+  $('#pair-count').textContent = pairs ? ' · ' + pairs : '';
+  for (const button of albumPage.querySelectorAll('[data-friends-filter]')) {
+    button.setAttribute('aria-pressed', button.dataset.friendsFilter === albumFilter);
+  }
+  albumBody.innerHTML = results;
+  if (scroll != null) homeScroll.scrollTop = scroll;
+  fillVisibleAlbumImages();
+  albumBody.querySelectorAll('img:not([src])').forEach(img => albumImages.observe(img));
+}
+$('.friends-filters').onclick = (e) => {
   const control = e.target.closest('[data-friends-filter]');
   if (!control || control.getAttribute('aria-pressed') === 'true') return;
   albumFilter = control.dataset.friendsFilter;
-  renderAlbum();
+  renderAlbum(undefined, 0);
   revealTabList($('#album-body .friends-results'));
-  $('[data-friends-filter][aria-pressed=true]').focus({ preventScroll: true });
-  homeScroll.scrollTop = 0;
+  control.focus({ preventScroll: true });
 };
 
 // ---------- Weekly flexibility check ----------
@@ -1110,7 +1186,7 @@ function renderDetail(r, scale = 1, windDown = false, incompleteSecs = null) {
     <div class="lengths" role="group" aria-labelledby="dt-length">
       ${lengths.map(({ scale, seconds }) => `<button class="ripple" data-v="${scale}">${esc(labels[scale])}<b>${fmtTime(seconds)}</b></button>`).join('')}
     </div>
-    ${canWindDown(r) ? `<label class="zen-choice">
+    ${canWindDown(r) ? `<label class="zen-choice ripple">
       <span class="ms" aria-hidden="true">spa</span>
       <span><b>${t('threeBreaths')}</b><small>${t('afterLast')} · +${windDownSeconds}${t('sec')}</small></span>
       <input type="checkbox" class="switch" id="zen-check" ${windDown ? 'checked' : ''}>
@@ -1781,6 +1857,7 @@ $('#set-lang').onclick = (e) => {
   revealChange($('#lang-current'));
 };
 onLangChange(() => {
+  homeStale = true;
   localizeContent();
   translateDom();
   if (flexSheet.open) renderFlex();
@@ -1838,12 +1915,12 @@ $('#set-theme').onchange = e => {
 };
 $('#set-calm').onchange = e => {
   if (!saveSetting('calm',e.target.checked)) return;
-  applySettings();
+  applyCalm();
   calmReveal($('#calm-friend'));
 };
 $('#set-voice').onchange = (e) => {
   if (!saveSetting('voice', e.target.checked)) return;
-  applySettings();
+  voiceGuide.enabled = settings.voice;
   if (settings.voice) { unlockAudio({ speech: true }); voiceGuide.say(t('say.voiceOn')); } else voiceGuide.stop();
 };
 // ---------- Router ----------
@@ -2216,7 +2293,11 @@ document.querySelectorAll('dialog').forEach((d) => {
 // ---------- Keeping data safe ----------
 const refreshProgress = () => refreshDashboard({ keepFinder: true });
 function refreshDashboard({ keepFinder = false } = {}) {
-  if (session || currentView !== 'home' || !settingsView.hidden) return;
+  if (session || currentView !== 'home') return;
+  if (!settingsView.hidden) {
+    homeStale = true;
+    return;
+  }
   const dialog = document.querySelector('dialog[open]');
   if (dialog) dialog.addEventListener('close', keepFinder ? refreshProgress : refreshDashboard, { once: true });
   // Progress doesn't change the catalog. Keep the current row, scroll and

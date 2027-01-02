@@ -3,6 +3,105 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium, firefox } = require('playwright-core');
 
+async function checkTouchFeedback(page) {
+  await page.goto('http://localhost/?feedback');
+  await page.waitForSelector('#prize');
+  const firstGoal = await page.locator('.place').first().elementHandle();
+  await page.tap('#btn-settings');
+  // Freeze just the wave on contact, so assertions don't race a short animation.
+  await page.evaluate(() => {
+    document.addEventListener('pointerdown', e => {
+      const wave = e.target.closest('.ripple')?.querySelector('.ripple-wave');
+      if (!wave) return;
+      const [effect] = wave.getAnimations();
+      effect.pause();
+      effect.currentTime = 0;
+    });
+  });
+  await page.tap('#set-voice');
+  const wave = page.locator('.ripple-wave');
+  assert.ok(await page.isChecked('#set-voice'));
+  assert.ok(await wave.evaluate(el => {
+    const host = el.parentElement.getBoundingClientRect();
+    const start = el.getBoundingClientRect();
+    const button = el.parentElement.querySelector('input').getBoundingClientRect();
+    return el.offsetWidth <= Math.ceil(Math.hypot(host.width, host.height)) &&
+      Math.abs(start.x + start.width / 2 - button.x - button.width / 2) < 3;
+  }), 'the wave starts under the finger and fits one diagonal');
+  await page.tap('#set-voice');
+  assert.equal(await wave.count(), 1, 'a repeated press replaces the earlier ripple');
+  assert.equal(await page.isChecked('#set-voice'), false);
+  await wave.evaluate(el => el.getAnimations()[0].finish());
+  await wave.waitFor({ state: 'detached' });
+  const positions = await page.locator('#set-voice').evaluate(async input => {
+    // Let the rapid reversal settle before measuring a complete trip.
+    await Promise.all(input.getAnimations({ subtree: true }).map(a => a.finished));
+    input.click();
+    const moves = input.getAnimations({ subtree: true }).filter(a => a.transitionProperty === 'transform');
+    for (const move of moves) move.pause();
+    return Array.from({ length: 11 }, (_, i) => {
+      for (const move of moves) move.currentTime = i * move.effect.getTiming().duration / 10;
+      return new DOMMatrixReadOnly(getComputedStyle(input, '::after').transform).m41;
+    });
+  });
+  assert.ok(positions[1] > 0 && positions[1] < 5 && positions[5] > 10 && positions[5] < 19, positions.join(', '));
+  assert.ok(positions.every((x, i) => !i || x > positions[i - 1]), 'the thumb travels without overshooting');
+  await page.tap('#btn-album');
+  await page.tap('[data-friends-filter=all]');
+  assert.equal(await page.locator('.friends-filters [aria-pressed=true] .ripple-wave').count(), 1);
+  await page.tap('[data-panel=today]');
+  assert.equal(await wave.count(), 0);
+  assert.ok(await firstGoal.evaluate(el => el.isConnected), 'plain tab changes preserve the catalog');
+  await page.tap('[data-goal=all]');
+  await page.tap('[data-sub=stretch]');
+  assert.equal(await page.locator('.subjects [aria-pressed=true] .ripple-wave').count(), 1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await wave.waitFor({ state: 'detached' });
+  await page.tap('#btn-settings');
+  await page.tap('#set-voice');
+  assert.equal(await wave.count(), 0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.tap('#set-calm');
+  await page.tap('#set-voice');
+  assert.equal(await wave.count(), 0);
+}
+
+async function checkAlbumReturn(page) {
+  await page.goto('http://localhost/?album-return');
+  await page.waitForSelector('#prize');
+  await page.evaluate(() => {
+    const dex = Object.fromEntries(Array.from({ length: 99 }, (_, i) => ['g_' + (i + 1) + '@1', i + 1]));
+    localStorage.setItem('limber.profile', JSON.stringify({ dex, fibs: [] }));
+  });
+  const previous = page.viewportSize();
+  await page.setViewportSize({ width: 411, height: 915 });
+  await page.tap('#btn-album');
+  for (const filter of ['original', 'all']) {
+    await page.tap('[data-friends-filter=' + filter + ']');
+    const restore = bottom => page.evaluate(bottom => {
+      const scroller = document.querySelector('#home-scroll');
+      scroller.scrollTop = bottom ? scroller.scrollHeight : 0;
+      const saved = scroller.scrollTop;
+      document.querySelector('#btn-settings').click();
+      document.querySelector('#btn-album').click();
+      const bounds = scroller.getBoundingClientRect();
+      const visible = [...document.querySelectorAll('#album-body img')].filter(img => {
+        const r = img.getBoundingClientRect();
+        return r.bottom > bounds.top && r.top < bounds.bottom;
+      });
+      return { saved, restored: scroller.scrollTop, total: visible.length, ready: visible.filter(img => img.src).length };
+    }, bottom);
+    for (const bottom of [false, true]) {
+      const state = await restore(bottom);
+      assert.ok(bottom ? state.saved > 1000 : state.saved === 0);
+      assert.equal(state.restored, state.saved);
+      assert.ok(state.total > 0);
+      assert.equal(state.ready, state.total, filter + ' restores visible images before the first frame');
+    }
+  }
+  await page.setViewportSize(previous);
+}
+
 async function checkTabMotion(page) {
   // Sample the effects in the same task as the tap, even on a slow runner.
   await page.goto('http://localhost/?motion');
@@ -296,6 +395,8 @@ async function run(browser) {
   await page.waitForSelector('.tabs .pal:focus');
   await tab('settings');
   assert.ok(await page.isHidden('#set-error'));
+  await checkTouchFeedback(page);
+  await checkAlbumReturn(page);
   await checkTabMotion(page);
   assert.deepEqual(errors, []);
   console.log(browser.browserType().name(), 'passed scroll, resizing, tab fades, interruptions and Back');

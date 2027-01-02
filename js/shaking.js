@@ -69,7 +69,7 @@ export function startShaking(currentHabitat, settings, save) {
         <button data-posture="stand">${copy.standing}</button><button data-posture="sit">${copy.seated}</button>
       </div>
       <div class="br-tools shake-tools">
-        <label class="br-switch shake-voice">${t('brVoice')}<input type="checkbox" class="switch" role="switch"></label>
+        <label class="br-switch shake-voice ripple">${t('brVoice')}<input type="checkbox" class="switch" role="switch"></label>
         <button class="shake-dim" aria-pressed="false">${t('brDim')}</button>
       </div>
       <button class="br-go"></button>

@@ -29,10 +29,10 @@ export function formsHTML(p, sp, active) {
   return `<div class="fs-forms">${forms.join('')}</div>`;
 }
 
-function familyTile(row, latest) {
+function familyTile(row) {
   const f = character(row.target.key);
-  return `<button class="friends-tile ripple${latest ? ' latest' : ''}" style="--tone:${f.genome.hue}" data-fib="${esc(row.target.key)}" aria-haspopup="dialog">
-    <img class="critter" alt="" loading="lazy" decoding="async" draggable="false" src="${svgURL(critterSVG(f, { sleeping: row.sleeping }))}"><b>${esc(fibbie(row.sp).name)}</b><small>${row.forms.length} / ${MAX_STAGE} · ${t('copyCount', { n: row.count })}</small>
+  return `<button class="friends-tile ripple" style="--tone:${f.genome.hue}" data-fib="${esc(row.target.key)}" aria-haspopup="dialog">
+    ${portraitHTML(row.target.key, row.sleeping)}<b>${esc(fibbie(row.sp).name)}</b><small>${row.forms.length} / ${MAX_STAGE} · ${t('copyCount', { n: row.count })}</small>
     ${row.sleeping ? `<span class="visually-hidden">${t('friendSleeping')}</span>` : ''}
     ${row.pair ? `<em>${t('friendsPair')}</em>` : ''}</button>`;
 }
@@ -76,22 +76,39 @@ const portraits = new Map();
 function svgURL(art) {
   return 'data:image/svg+xml;base64,' + btoa(art.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
 }
-function residentTile(f, row) {
-  const stage = row?.target.stage || 1;
-  const sleeping = !!row?.sleeping;
-  let portrait = portraits.get(f.id);
-  if (portrait?.stage !== stage || portrait.locked !== !row || portrait.sleeping !== sleeping) {
-    const form = fibbie(f.id, stage);
-    // Hiding the face should not turn a legendary aura into a solid disc.
-    if (!row) form.glow = 0;
-    portrait = { stage, sleeping, url: svgURL(critterSVG(form, { sleeping })), locked: !row };
-    portraits.set(f.id, portrait);
+function portraitHTML(key, sleeping) {
+  return `<img class="critter" alt="" draggable="false" decoding="async" data-portrait="${esc(key)}"${sleeping ? ' data-sleeping' : ''}>`;
+}
+
+// Generate SVG only near the viewport. Wild collections can grow without limit.
+export function loadAlbumImage(img) {
+  const { portrait } = img.dataset;
+  if (!portrait) {
+    const id = img.parentElement.dataset.region;
+    if (!backgrounds.has(id)) backgrounds.set(id, svgURL(habitatSVG(id, 'album')));
+    img.src = backgrounds.get(id);
+    return;
   }
-  const image = `<img class="critter" alt="" draggable="false" src="${portrait.url}">`;
+  const { sp, stage } = parseKey(portrait);
+  const sleeping = img.hasAttribute('data-sleeping');
+  const locked = img.parentElement.classList.contains('unknown');
+  let cached = portraits.get(sp);
+  if (cached?.stage !== stage || cached.locked !== locked || cached.sleeping !== sleeping) {
+    const form = fibbie(sp, stage);
+    // Hiding the face should not turn a legendary aura into a solid disc.
+    if (locked) form.glow = 0;
+    cached = { stage, sleeping, locked, url: svgURL(critterSVG(form, { sleeping, isolated: true })) };
+    if (originals.has(sp)) portraits.set(sp, cached);
+  }
+  img.src = cached.url;
+}
+
+function residentTile(f, row) {
+  const image = portraitHTML(row?.target.key ?? keyOf(f.id, 1), row?.sleeping);
   if (!row) return `<div class="unknown" role="img" aria-label="${esc(t('unknownFibbie'))}">${image}<span>?</span></div>`;
   const pair = row.pair ? `<i aria-hidden="true">×${row.pair.awake}</i>` : '';
-  const label = [f.name, t('stageN', { n: stage }), t('copyCount', { n: row.target.count })];
-  if (sleeping) label.push(t('friendSleeping'));
+  const label = [f.name, t('stageN', { n: row.target.stage }), t('copyCount', { n: row.target.count })];
+  if (row.sleeping) label.push(t('friendSleeping'));
   if (pair) label.push(t('friendsPair'));
   return `<button class="local" data-fib="${esc(row.target.key)}" aria-haspopup="dialog" aria-label="${esc(label.join(', '))}">
     ${image}<span>${esc(f.name)}</span>${pair}</button>`;
@@ -103,10 +120,9 @@ function regions(rows, today) {
     const id = habitats[(offset + n) % habitats.length];
     const list = residents.get(id);
     const found = list.filter(f => rows.has(f.id)).length;
-    if (!backgrounds.has(id)) backgrounds.set(id, svgURL(habitatSVG(id, 'album')));
     const tiles = list.map(f => residentTile(f, rows.get(f.id))).join('');
     return `<section class="region" data-region="${id}">
-      <img class="panorama" alt="" draggable="false" src="${backgrounds.get(id)}">
+      <img class="panorama" alt="" draggable="false" decoding="async">
       <header><div><span>${t('habitatDay', { n })}</span><h3>${t('habitats')[id]}</h3></div><b>${found} / ${list.length}</b></header>
       <div class="locals${list.length > 5 ? ' many' : ''}">${tiles}</div>
     </section>`;
@@ -118,22 +134,18 @@ export function albumHTML(p, filter, today, incoming) {
   const { formCount, rows } = familyIndex(p, incoming);
   const families = [...rows.values()];
   const pairs = families.filter(row => row.pair).length;
-  const filters = { all: 'focus.all', original: 'friendsOriginal', wild: 'friendsWild', pairs: 'friendsPairs' };
   const found = families.filter(row => row.original).length;
   const summary = filter === 'original' ? t('albumOriginals', { n: found, of: originals.size })
     : filter === 'wild' ? t('albumWild', { n: families.length - found })
     : `${t('friendsCount', { n: rows.size })} · ${t('formsCount', { n: formCount })}`;
-  const nav = `<div class="friends-stats">${summary}</div>
-    <div class="friends-filters">${Object.entries(filters).map(([id, label]) =>
-      `<button data-friends-filter="${id}" aria-pressed="${filter === id}">${t(label)}${id === 'pairs' && pairs ? ' · ' + pairs : ''}</button>`).join('')}</div>`;
-  if (filter === 'original') return nav + regions(rows, today);
+  if (filter === 'original') return { summary, pairs, results: regions(rows, today) };
   const latest = recentCatches(p)[0];
   const latestSpecies = latest && parseKey(latest.k).sp;
   const tiles = families.filter(f => filter === 'all' || (filter === 'wild' ? !f.original : f.pair))
     .sort((a, b) => Number(b.sp === latestSpecies) - Number(a.sp === latestSpecies) || b.at - a.at)
-    .map(row => familyTile(row, row.sp === latestSpecies)).join('');
+    .map(familyTile).join('');
   const empty = filter === 'wild' ? t('albumWildEmpty') : formCount ? t('friendsEmpty') : t('moreToFind');
-  return nav + `<div class="friends-results friends-grid">${tiles || `<p>${empty}</p>`}</div>`;
+  return { summary, pairs, results: `<div class="friends-results friends-grid">${tiles || `<p>${empty}</p>`}</div>` };
 }
 
 // The button persists across forms. Only its SVG changes. The outer button
@@ -238,7 +250,7 @@ export function setupFriendPlay(actor, motion, canPlay) {
   actor.oncontextmenu = e => e.preventDefault();
   window.addEventListener('blur', () => { if (held) reset(); });
   document.addEventListener('visibilitychange', reset);
-  document.addEventListener('calm-change', reset);
+  document.addEventListener('calm-change', () => { if (held || canPlay()) reset(); });
   motion.addEventListener('change', () => { if (!held || motion.matches) reset(); });
   return { idle, reset };
 }

@@ -773,25 +773,25 @@ await test('regularity counts active days once and never stacks with a daily str
     const p = prof();
     p.fibs.push({ k:'hippy@2' }, { k:'hippy@2' }, { k:'hippy@2', sleeping:true });
     for (const filter of ['original','all','pairs']) {
-      const tiles = albumHTML(p, filter, 'glade');
+      const tiles = albumHTML(p, filter, 'glade').results;
       assert.ok(tiles.includes('data-fib="hippy@2"'));
       assert.ok(!tiles.includes(t('friendSleeping')));
       if (filter === 'original') assert.match(tiles, /×2</);
     }
     assert.ok(!formsHTML(p, 'hippy', 2).includes(t('friendSleeping')));
     p.fibs.shift();
-    assert.ok(albumHTML(p, 'original', 'glade').includes(t('friendSleeping')));
-    assert.doesNotMatch(albumHTML(p, 'pairs', 'glade'), /data-fib=/);
+    assert.ok(albumHTML(p, 'original', 'glade').results.includes(t('friendSleeping')));
+    assert.doesNotMatch(albumHTML(p, 'pairs', 'glade').results, /data-fib=/);
   });
   await test('album: a fresh catch gets the highlight while its evolved form sleeps', async () => {
     const { albumHTML } = await import(new URL('friends-ui.js', root));
     const p = { ...prof(), catches: [{ k: 'hippy@1', at: 5 }] };
     p.fibs.push({ k:'hippy@2', sleeping:true }, { k:'hippy@2' }, { k:'hippy@1' });
-    assert.match(albumHTML(p, 'all', 'glade', 'hippy'), /data-fib="hippy@1"/);
-    assert.match(albumHTML(p, 'all', 'glade'), /data-fib="hippy@2"/);
-    assert.doesNotMatch(albumHTML(p, 'pairs', 'glade'), /data-fib=/);
+    assert.match(albumHTML(p, 'all', 'glade', 'hippy').results, /data-fib="hippy@1"/);
+    assert.match(albumHTML(p, 'all', 'glade').results, /data-fib="hippy@2"/);
+    assert.doesNotMatch(albumHTML(p, 'pairs', 'glade').results, /data-fib=/);
     p.fibs.push({ k:'hippy@1' });
-    assert.match(albumHTML(p, 'pairs', 'glade'), /data-fib="hippy@1"/);
+    assert.match(albumHTML(p, 'pairs', 'glade').results, /data-fib="hippy@1"/);
   });
   await test('evolutions: reject invalid sleep in backups and rescue owned copies on device', () => {
     const p = { ...prof(), fibs: [{ k: 'hippy@1', sleeping: true }, { k: 'hippy@2', sleeping: 'no' }] };

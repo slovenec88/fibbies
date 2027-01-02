@@ -36,6 +36,17 @@ async function run(browser) {
   };
   const keys = (selector) => page.locator(selector).evaluateAll((buttons) => buttons.map((b) => b.dataset.fib));
   const filter = (name) => click('[data-friends-filter="' + name + '"]');
+  const checkRegions = async () => {
+    // Visit each habitat, including those outside the initial decode window.
+    const regions = page.locator('.region');
+    assert.ok(await regions.last().locator('img:not([src])').count());
+    for (const region of await regions.all()) {
+      await region.evaluate(el => el.scrollIntoView({ block: 'center' }));
+      await region.locator('img:not([src])').first().waitFor({ state: 'detached' });
+      await region.locator('img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
+    }
+    await page.locator('#home-scroll').evaluate(el => el.scrollTop = 0);
+  };
   const habitat = async expected => {
     const scene = page.locator('#sheet-fib[open] .fs-stage .world');
     assert.equal(await scene.count(), 1);
@@ -110,7 +121,7 @@ async function run(browser) {
   assert.equal(await page.getAttribute('.region', 'data-region'), await page.getAttribute('.meadow .world', 'data-region'));
   assert.deepEqual((await page.locator('.region header span').allInnerTexts()).slice(0, 2), ['Danes', 'Jutri']);
   assert.equal(await page.locator('#album .world, #album .local').count(), 0);
-  await page.locator('.region img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
+  await checkRegions();
   await click('[data-panel=today]');
 
   // Copies can be merged in the album, but share one spot in the meadow.
@@ -141,9 +152,17 @@ async function run(browser) {
   assert.equal(await page.innerText('.region[data-region=glade] header b'), '2 / 7');
   await filter('all');
   assert.deepEqual(await keys('button.friends-tile'), ['hippy@1', 'g_8@1', 'quaddy@1']);
+  const latest = page.locator('.friends-tile').first();
+  assert.equal(await latest.evaluate(el => getComputedStyle(el).boxShadow), 'none');
+  await page.locator('[data-friends-filter=pairs]').focus();
+  await page.keyboard.press('Tab');
+  assert.ok(await latest.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'));
+  const portrait = await page.locator('[data-fib="g_8@1"].friends-tile img[src]').getAttribute('src');
   assert.equal(await page.locator('.region').count(), 0);
   await filter('wild');
-  await page.locator('.friends-tile img.critter').evaluate(img => img.decode());
+  const wild = page.locator('.friends-tile img.critter[src]');
+  await wild.evaluate(img => img.decode());
+  assert.equal(await wild.getAttribute('src'), portrait, 'filtering reuses the same portrait');
   assert.deepEqual(await keys('button.friends-tile'), ['g_8@1']);
   await filter('pairs');
   assert.deepEqual(await keys('button.friends-tile'), ['hippy@1']);
@@ -379,7 +398,7 @@ async function run(browser) {
     assert.deepEqual(await page.locator('.region').evaluateAll(rows =>
       rows.map(row => row.querySelectorAll('.local').length)), Array(8).fill(7));
     assert.equal(new Set(await page.locator('.region header span').allTextContents()).size, 8);
-    await page.locator('.region img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
+    await checkRegions();
     assert.ok(await page.locator('.region').evaluateAll(rows => rows.every(el => el.scrollWidth <= el.clientWidth)));
     await still('#album');
     await shot(lang + '-album');

@@ -60,7 +60,7 @@ function guidance(settings, focus, hum) {
 }
 
 export function guidancePicker(host, settings, save, focus = false, change = () => {}, hum = false) {
-  host.innerHTML = `<label class="br-switch">${t(focus ? 'brMinuteBell' : 'brGuideSound')}<input class="switch" type="checkbox" role="switch"></label>
+  host.innerHTML = `<label class="br-switch ripple">${t(focus ? 'brMinuteBell' : 'brGuideSound')}<input class="switch" type="checkbox" role="switch"></label>
     <small role="alert" hidden>${t('settingsFailed')}</small>`;
   const input = host.querySelector('input');
   input.checked = guidance(settings, focus, hum) !== 'silent';
