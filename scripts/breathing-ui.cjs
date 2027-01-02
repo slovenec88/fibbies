@@ -30,6 +30,7 @@ async function run(browser) {
       return stop.apply(this, args);
     };
   });
+  await page.clock.setFixedTime(new Date(2027, 0, 2, 12));
   await page.goto('http://localhost/');
   const click = selector => page.click(selector);
   const shot = async name => {
@@ -128,9 +129,17 @@ async function run(browser) {
     assert.deepEqual(history.map(entry => entry.id), completed);
     assert.ok(history.every(entry => entry.cat === 'breath'));
     assert.deepEqual(pending.map(chest => chest.tier), history.map(entry => entry.chestTier));
+    assert.deepEqual(pending.map(chest => chest.bonuses.daily), completed.map((_, i) => i ? 1.25 : 1));
     await click('.br-go');
     await page.waitForFunction(() => !document.querySelector('#breathe').onclose);
     assert.equal(await page.innerText('#prize .bank-count'), String(completed.length));
+    await click('#prize');
+    assert.equal(await page.innerText('.daily-bonus b'), '×1.25');
+    const done = page.locator('.bonus-groups li.done');
+    assert.equal(await done.count(), 1);
+    assert.equal(await done.locator(':scope > span:nth-child(2)').innerText(), 'Mindfulness');
+    assert.deepEqual(await done.locator('b').allTextContents(), completed.length > 1 ? ['(' + completed.length + ')'] : []);
+    await click('#sheet-home .sheet-done');
     await click('[data-goal=breath]');
   }
   for (const id of ['slow', 'long', 'box', 'hum', 'focus']) {

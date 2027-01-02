@@ -111,7 +111,11 @@ async function run(browser) {
     assert.equal(await page.locator('.daily-chests li').nth(opened).getAttribute('aria-current'), 'step');
     assert.equal(await page.locator('.bonus-groups li.done').count(), n);
     assert.equal(await page.locator('.bonus-groups li').nth(order[0]).locator('b').innerText(), '(2)');
-    if (n === 4) assert.equal(await page.innerText('.daily-bonus b'), '×2');
+    if (n === 4) {
+      assert.equal(await page.innerText('.daily-bonus b'), '×2');
+      assert.equal(await page.innerText('.bonus-groups li:not(.done)'), 'Umirjanje');
+      assert.match(await page.innerText('.reward-tips > p'), /še en sklop/);
+    }
     await click('#sheet-home .sheet-done');
     if (process.env.SHOTS) await page.screenshot({ path: '/tmp/home-' + n + '.png' });
   }

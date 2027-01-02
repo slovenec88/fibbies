@@ -376,8 +376,13 @@ function refreshIfNewDay() {
     // Refresh the preview in place. A practice that has started keeps its habitat.
     setLandscape($('#breathe .br-scene'), currentHabitat(), $('#breathe .br-card'));
     scheduleDayRefresh();
-  } else if (currentView === 'home' && homeDay !== dayKey() && !document.querySelector('dialog[open]')) {
-    renderHome();
+  } else if (currentView === 'home' && homeDay !== dayKey()) {
+    if (!document.querySelector('dialog[open]')) renderHome();
+    else if (homeSheet.open) {
+      // The visible habitat stays tappable until close, but today's bonus resets now.
+      refreshOpenProgress();
+      scheduleDayRefresh();
+    }
   }
 }
 function scheduleDayRefresh() {
@@ -429,8 +434,11 @@ function showHomeSheet(title, content, opener = '', subtitle = '') {
     : `${content}<button class="btn tonal sheet-done">${t('close')}</button>`;
   homeSheet.innerHTML = `<div class="sheet-handle"></div>${heading}${body}`;
   $('.sheet-done', homeSheet).onclick = () => homeSheet.close();
-  homeSheet.showModal();
-  homeSheet.scrollTop = 0;
+  if (homeSheet.open) $('.sheet-done', homeSheet).focus({ preventScroll: true });
+  else {
+    homeSheet.showModal();
+    homeSheet.scrollTop = 0;
+  }
 }
 
 const catalog = $('#catalog');
@@ -635,61 +643,104 @@ function renderProgress(p) {
   sceneryVisibility.observe($('.meadow .world'));
   arrangeFriends($('.camp'));
   $('.camp .wild')?.addEventListener('click',()=>showTab('album'));
+  palContext(todayOrder().length, lp);
   $('#prize').onclick = () => {
     refreshIfNewDay();
-    const day = dayKey();
-    const profile = loadProfile(log);
-    const queue = profile.pendingChests;
-    const bonus = fmtX(dailyBonus(todaysCats(log, day)));
-    showHomeSheet(t('todayChests'), rewardsHTML(profile, log, day, bonus), '#prize', t('savedChests', { n: queue.length }));
-    for (const button of homeSheet.querySelectorAll('[data-saved]')) {
-      button.onclick = () => openSaved(queue[Number(button.dataset.saved)].id);
-    }
-    $('.trail-note', homeSheet).onclick = (event) => {
-      const place = event.currentTarget.dataset.place;
-      homeSheet.close();
-      refreshIfNewDay();
-      // A habitat visit opens today's Originals even if the latest catch was wild.
-      pendingCatch = null;
-      albumFilter = 'original';
-      position.album = 0;
-      showTab('album');
-      // If the day rolled over while the sheet was open, visit the habitat
-      // the player actually tapped, even though it no longer comes first.
-      const region = $('#album-body [data-region="' + place + '"]');
-      if (place !== currentHabitat()) {
-        region.scrollIntoView({ block: 'start' });
-        fillVisibleAlbumImages();
-      }
-      const heading = $('h3', region);
-      heading.tabIndex = -1;
-      heading.focus({ preventScroll: true });
-    };
-    const tips = $('.reward-tips details', homeSheet);
-    tips.ontoggle = () => {
-      if (!tips.open || !tips.isConnected) return;
-      const { top, bottom } = tips.getBoundingClientRect();
-      const bounds = homeSheet.getBoundingClientRect();
-      if (bottom > bounds.bottom - 16) homeSheet.scrollBy({
-        top: Math.min(bottom - bounds.bottom + 18, top - bounds.top - 8),
-        behavior: calmMode() || reducedMotion.matches ? 'instant' : 'smooth',
-      });
-    };
-    if (!calmMode()) lightChests(homeSheet);
-    wakeFigures();
+    showRewards(loadProfile(log));
   };
-  palContext(todayOrder().length, lp);
   $('#stats').onclick = () => {
     refreshIfNewDay();
-    const bonus = `${t('todayBonus')} ×${fmtX(dailyBonus(todaysCats(log, dayKey())))}`;
-    showHomeSheet(
-      t('level', { n: lp.level }),
-      `
+    showStats(loadProfile(log));
+  };
+}
+
+function showStats(p) {
+  const lp = levelProgress(p.xp);
+  const bonus = `${t('todayBonus')} ×${fmtX(dailyBonus(todaysCats(log, dayKey())))}`;
+  showHomeSheet(
+    t('level', { n: lp.level }),
+    `
     <p>${t('days', { n: streak() })} · ${t('thisWeek', { n: daysThisWeek() })}</p>
     <p>${t('fibersStretched', { x: fmtBig(p.fibers) })}</p>
     <div class="pc-bar"><i style="width:${lp.frac * 100}%"></i></div>
-    <p>${xpLabel(lp)}</p><p>${bonus}</p>`,
-    );
+    <p>${xpLabel(lp)}</p><p>${bonus}</p>`, '#stats',
+  );
+}
+
+function showRewards(profile) {
+  const day = dayKey();
+  const queue = profile.pendingChests;
+  const bonus = fmtX(dailyBonus(todaysCats(log, day)));
+  const place = homeSheet.open ? $('.trail-note', homeSheet).dataset.place : undefined;
+  const content = rewardsHTML(profile, log, day, bonus, place);
+  const subtitle = t('savedChests', { n: queue.length });
+  if (homeSheet.open) {
+    // A queued save finished while the player was reading Rewards. Keep the
+    // habitat, help disclosure and sheet in place, including keyboard focus.
+    const fresh = document.createElement('template');
+    fresh.innerHTML = content;
+    const tier = $('.chest-row:focus .chest-art', homeSheet)?.dataset.tier;
+    const top = homeSheet.scrollTop;
+    $('.sheet-title', homeSheet).firstChild.textContent = t('todayChests');
+    $('.sheet-title span', homeSheet).textContent = subtitle;
+    $('.sheet-done', homeSheet).setAttribute('aria-label', t('close'));
+    $('.reward-tips summary', homeSheet).firstChild.textContent = t('rewardHelp');
+    for (const selector of ['.daily-chests', '.trail-local', '.trail-text', '.daily-bonus',
+      '.bonus-groups', '.reward-tips > p', '.reward-tips details p', '.reward-rules']) {
+      $(selector, homeSheet).replaceWith($(selector, fresh.content));
+    }
+    if (tier) {
+      const row = $(`.chest-art[data-tier="${tier}"]`, homeSheet).closest('button');
+      (row || $('.sheet-done', homeSheet)).focus({ preventScroll: true });
+    }
+    homeSheet.scrollTop = top;
+  } else {
+    showHomeSheet(t('todayChests'), content, '#prize', subtitle);
+    setupRewardHelp();
+  }
+  for (const button of homeSheet.querySelectorAll('[data-saved]')) {
+    button.onclick = () => openSaved(queue[Number(button.dataset.saved)].id);
+  }
+  if (!calmMode()) lightChests(homeSheet);
+  wakeFigures();
+}
+
+function refreshOpenProgress() {
+  if (!homeSheet.open) return;
+  if (homeSheet.dataset.opener === '#prize') showRewards(loadProfile(log));
+  if (homeSheet.dataset.opener === '#stats') showStats(loadProfile(log));
+}
+
+function setupRewardHelp() {
+  $('.trail-note', homeSheet).onclick = (event) => {
+    const place = event.currentTarget.dataset.place;
+    homeSheet.close();
+    refreshIfNewDay();
+    // A habitat visit opens today's Originals even if the latest catch was wild.
+    pendingCatch = null;
+    albumFilter = 'original';
+    position.album = 0;
+    showTab('album');
+    // If the day rolled over while the sheet was open, visit the habitat
+    // the player actually tapped, even though it no longer comes first.
+    const region = $('#album-body [data-region="' + place + '"]');
+    if (place !== currentHabitat()) {
+      region.scrollIntoView({ block: 'start' });
+      fillVisibleAlbumImages();
+    }
+    const heading = $('h3', region);
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  };
+  const tips = $('.reward-tips details', homeSheet);
+  tips.ontoggle = () => {
+    if (!tips.open || !tips.isConnected) return;
+    const { top, bottom } = tips.getBoundingClientRect();
+    const bounds = homeSheet.getBoundingClientRect();
+    if (bottom > bounds.bottom - 16) homeSheet.scrollBy({
+      top: Math.min(bottom - bounds.bottom + 18, top - bounds.top - 8),
+      behavior: calmMode() || reducedMotion.matches ? 'instant' : 'smooth',
+    });
   };
 }
 
@@ -1602,6 +1653,7 @@ document.addEventListener('practice-complete', ({ detail }) => {
     detail.reward = result.reward;
     renderProgress(loadProfile(log));
     renderMine();
+    refreshOpenProgress();
   });
 });
 
@@ -2318,6 +2370,7 @@ window.addEventListener('storage', (e) => {
     else if (currentView === 'detail') refreshDetail();
     setSoundIcon();
   }
+  if ([null, 'limber.history', 'limber.profile', 'limber.settings'].includes(e.key)) refreshOpenProgress();
   if (e.key === null || e.key === 'limber.settings') refreshDashboard();
   else if (e.key.startsWith('limber.')) refreshProgress();
 });

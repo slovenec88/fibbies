@@ -162,10 +162,10 @@ const EN = {
   nextChestLabel: "Next reward",
   fiberBonus: "Today’s fiber bonus",
   rewardHelp: "How rewards work",
-  rewardRules: "Finish a workout in a new group for 25% more fibers on later workouts today.",
-  bonusProgress: ["Try all four for double fibers!", "Three more groups for double fibers!", "Two more groups for double fibers!", "One more group for double fibers!"],
-  bonusReset: "Each group lights up once a day. At 2 a.m. they’re ready for another round.",
-  fullBonus: "All four! Double fibers until 2 a.m.",
+  rewardRules: "Finish a session in a new group to earn 25% more fibers in later sessions today.",
+  bonusProgress: ["Try all five for the full bonus!", "Four more groups for the full bonus!", "Three more groups to go!", "Just two groups left!", "Double fibers! One more group for the full bonus."],
+  bonusReset: "Each group lights up once a day. At 2 a.m. they’re ready for another round.",
+  fullBonus: "All five! Full bonus until 2 a.m.",
   lastWorkout: "Last workout",
   savedTitle: "Favorites",
   editSaved: "Edit",
@@ -647,6 +647,8 @@ export function t(key, vars = {}) {
   if (v == null) return key;
   return typeof v === 'function' ? v(vars) : v;
 }
+
+export const goalName = key => key === 'breath' ? t('mindfulnessTitle') : t('workouts')[key];
 
 /** Fill every [data-i18n] (text), [data-i18n-aria] and [data-i18n-placeholder] element in the static HTML. */
 export function translateDom(root = document) {

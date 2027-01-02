@@ -43,10 +43,11 @@ function chestLight(art, tier, start) {
   const earned = !!art.closest('.earned');
   return { ctx, stamp: stamper(ctx), tier, earned, start };
 }
+function clearLights() { if (!this.open) chestLights = []; }
 export function lightChests(sheet) {
   const start = performance.now() / 1000;
   chestLights = Array.from(sheet.querySelectorAll('.daily-art'), art => chestLight(art, Number(art.dataset.tier), start)).filter(Boolean);
-  sheet.addEventListener('close', () => { if (!sheet.open) chestLights = []; }, { once: true });
+  sheet.addEventListener('close', clearLights, { once: true });
 }
 
 function paintChest({ ctx, stamp, tier, earned, start }, t) {

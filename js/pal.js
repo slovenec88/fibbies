@@ -88,7 +88,7 @@ export function palContext(kinds, lp) {
 }
 
 // A note: which ones depend on how many kinds of routine you've done today: none yet (thanks +
-// encouragement), one or two (encouragement + thanks), three or four (praise + thanks). The very
+// encouragement), one or two (encouragement + thanks), three or more (praise + thanks). The very
 // first tap introduces it.
 let lastQuote;
 let hideT = 0;

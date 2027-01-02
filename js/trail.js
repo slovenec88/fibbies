@@ -1,5 +1,5 @@
 // Chest trail, featured habitat and bonus details for the Rewards sheet.
-import { t } from './i18n.js';
+import { goalName, t } from './i18n.js';
 import { counts, dailyHabitat, LONG_SECS, QUESTS, TIERS } from './rewards.js';
 import { chestSVG, critterSVG, esc } from './critter.js';
 import { fibbie, FIBBIES, keyOf } from './fibbies.js';
@@ -65,7 +65,7 @@ function rewardTips(log, day, bonus) {
     if (n) groupsDone++;
     return `<li${n ? ' class="done"' : ''}>
       <span class="group-mark">${n ? `${icon('check')}<span class="visually-hidden">${esc(t('doneToday'))}</span>` : ''}</span>
-      <span>${esc(t('workouts')[cat])}</span>${n > 1 ? `<b>(${n})</b>` : ''}
+      <span>${esc(goalName(cat))}</span>${n > 1 ? `<b>(${n})</b>` : ''}
     </li>`;
   }).join('');
   const tips = [['quaddy', t('repeatFibers')], ['zenny', t('trailTip')], ['medalia', t('longChest', { n: LONG_SECS / 60 })]];
@@ -83,10 +83,10 @@ function rewardTips(log, day, bonus) {
   </section>`;
 }
 
-export function rewardsHTML(profile, log, day, bonus) {
+export function rewardsHTML(profile, log, day, bonus, place = dailyHabitat(day)) {
   return `<div class="reward-content">
     <ol class="daily-chests" role="list">${chestRows(profile)}</ol>
-    ${habitatNote(dailyHabitat(day), profile)}
+    ${habitatNote(place, profile)}
     ${rewardTips(log, day, bonus)}
   </div>`;
 }

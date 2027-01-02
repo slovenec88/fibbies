@@ -240,7 +240,7 @@ function validPending(c) {
     || typeof c.ranAway !== 'boolean' || typeof c.returning !== 'boolean' || (c.ranAway && (c.returning || c.tier >= 2))
     || !count(c.base) || !count(c.xpBefore)) return false;
   const b = c.bonuses;
-  return record(b) && count(b.streak) && count(b.regular) && [1, 1.25, 1.5, 1.75, 2].includes(b.daily)
+  return record(b) && count(b.streak) && count(b.regular) && [1, 1.25, 1.5, 1.75, 2, 2.25].includes(b.daily)
     && [b.firstToday, b.flex, b.perfect, b.lucky].every(v => typeof v === 'boolean');
 }
 

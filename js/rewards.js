@@ -79,15 +79,17 @@ export function xpLabel({ into, need }) {
 }
 
 // ---------- Quests ----------
-export const QUESTS = [
+// Before the repeating chest trail, only these four groups awarded a daily chest.
+const LEGACY_QUESTS = [
   { cat: 'before', icon: 'bolt' },
   { cat: 'strength', icon: 'exercise' },
   { cat: 'after', icon: 'fitness_center' },
   { cat: 'evening', icon: 'self_improvement' },
 ];
 
-/** Today's bonus: +25% fibers for each kind of routine (warm-up, cool-down, relax,
- *  strength) already done today, so it grows through the day: x1, x1.25, x1.5, x1.75, x2. */
+export const QUESTS = [...LEGACY_QUESTS, { cat: 'breath', icon: 'spa' }];
+
+/** Each distinct group already completed today adds 25% to subsequent sessions. */
 export const DAILY_STEP = 0.25;
 export const dailyBonus = (cats) => 1 + DAILY_STEP * QUESTS.filter((q) => cats.has(q.cat)).length;
 
@@ -107,7 +109,7 @@ export const LONG_SECS = 18 * 60;
 const recordedChest = h => h.completed !== false && Number.isInteger(h.chestTier) && !!TIERS[h.chestTier];
 // Only pre-trail saves can imply a chest from duration or a daily group.
 const legacyChest = h => h.completed === undefined &&
-  (h.secs > LONG_SECS || (counts(h) && QUESTS.some(q => q.cat === h.cat)));
+  (h.secs > LONG_SECS || (counts(h) && LEGACY_QUESTS.some(q => q.cat === h.cat)));
 
 // Before tiers were logged, only the last active day's chests carried over.
 // A history-only backup may also contain newer, explicitly awarded chests.
@@ -143,7 +145,7 @@ function dayTiers(history, day) {
     if (recordedChest(h)) tiers.push(h.chestTier);
     else if (legacyChest(h)) {
       if (h.secs > LONG_SECS) tiers.push(3);
-      else if (!prior.has(h.cat)) tiers.push(QUESTS.filter(q => prior.has(q.cat)).length);
+      else if (!prior.has(h.cat)) tiers.push(LEGACY_QUESTS.filter(q => prior.has(q.cat)).length);
     }
     if (counts(h)) prior.add(h.cat);
   }

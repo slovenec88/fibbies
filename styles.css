@@ -808,7 +808,8 @@ button.chest-row:active .chest-action { opacity:.85 }
 .daily-bonus b { color:var(--primary); font-size:20px; font-weight:760 }
 .bonus-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 12px; color:var(--on-surface-variant) }
 .bonus-groups li { display:flex; gap:7px; align-items:center; line-height:1.16; font-size:14px; font-weight:550; min-height:21px; overflow-wrap:anywhere }
-.bonus-groups li b { font-size:13px; font-weight:620 }
+.bonus-groups li:last-child:nth-child(odd) { grid-column:1 / -1 }
+.bonus-groups li b { flex:none; white-space:nowrap; font-size:13px; font-weight:620 }
 .group-mark { display:grid; place-items:center; width:16px; height:16px; flex:none; border-radius:50%; border:1.5px solid var(--outline) }
 .bonus-groups .done .group-mark { color:var(--on-primary); background:var(--primary); border:0 }
 .bonus-groups .done .ms { font-size:13px; font-weight:600 }

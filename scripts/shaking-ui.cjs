@@ -49,6 +49,7 @@ async function run(browser, width, height, seated, reduced) {
     };
     window.notes = 0;
   });
+  await page.clock.setFixedTime(new Date(2027, 0, 2, 12));
   await page.goto(process.env.FILE || 'http://localhost/');
   const click = s => page.click(s);
   const shot = async name => {
@@ -267,7 +268,9 @@ async function run(browser, width, height, seated, reduced) {
     await click('.br-go');
     await advance(380);
     await page.waitForSelector('#breathe[data-state=done] .open-saved');
-    assert.equal((await saved()).history.at(-1).secs, 380);
+    const repeated = await saved();
+    assert.equal(repeated.history.at(-1).secs, 380);
+    assert.deepEqual(repeated.pending.map(chest => chest.bonuses.daily), [1, 1.25]);
     assert.equal(await page.innerText('#br-count'), '6:20');
     await click('.br-go');
     await page.waitForFunction(() => !document.querySelector('#breathe').onclose);

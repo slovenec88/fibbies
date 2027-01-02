@@ -163,6 +163,7 @@ await test('breathing: exact phase boundaries, whole breaths and total time', as
 
 await test('Workouts has a complete catalog and routine captions in every language', async () => {
   const { LANGS, t, setLang, getLang } = await import(new URL('i18n.js', root));
+  const { QUESTS } = await import(new URL('rewards.js', root));
   const { ROUTINES } = await import(new URL('data.js', root));
   const original = getLang();
   setLang('en');
@@ -173,6 +174,7 @@ await test('Workouts has a complete catalog and routine captions in every langua
     const copy = id === 'en' ? t('workouts') : (await import(new URL(`lang/${id}.js`, root))).UI.workouts;
     for (const key of keys) assert.ok(copy[key]?.trim(), `${id}: ${key}`);
     assert.ok(copy.upTo.includes('{n}'));
+    assert.equal(t('bonusProgress').length, QUESTS.length, id);
   }
   setLang(original);
 });
@@ -681,6 +683,9 @@ await test('regularity counts active days once and never stacks with a daily str
     // A little over 18 minutes rounds down in history, but the earned chest is explicit.
     const rounded = { ...row('before', 1080, .4), chestTier: 3 };
     assert.deepEqual(todaysChests([rounded, row('before')], 'today'), [1, 0, 0, 1]);
+    // Mindfulness must not create an extra inferred chest or shift the old four tiers.
+    const legacy = ['breath', 'before', 'strength', 'after', 'evening'].map(cat => row(cat));
+    assert.deepEqual(todaysChests(legacy, 'today'), [1, 1, 1, 1]);
   });
   await test('history-only restore preserves old awards and never promotes an incomplete long attempt', async () => {
     const { counts, dailyBonus, regularDays } = await import(new URL('rewards.js', root));
@@ -721,6 +726,34 @@ await test('regularity counts active days once and never stacks with a daily str
     routine: { cat }, holdSecs: 300, ratio: 1, secs, skips: 0, scale: 1, priorToday: new Set(prior),
     firstToday: !prior.length, streak: 1, profile,
   }, () => roll);
+  await test('Mindfulness is a single daily group and the full five-group payout survives restore', async () => {
+    const { dailyBonus } = await import(new URL('rewards.js', root));
+    const day = '2027-01-02';
+    const log = [{ day, id: 'box', cat: 'breath', completed: false, secs: 32 }];
+    const bonus = () => dailyBonus(todaysCats(log, day));
+    assert.equal(bonus(), 1);
+    for (const id of ['slow', 'hum', 'shake']) {
+      log.push({ day, id, cat: 'breath', completed: true, secs: 300, chestTier: 0 });
+      assert.equal(bonus(), 1.25);
+    }
+    for (const cat of ['before', 'strength', 'after', 'evening']) {
+      log.push({ day, cat, completed: true, secs: 300, chestTier: 1 });
+    }
+    assert.equal(bonus(), 2.25);
+    assert.equal(dailyBonus(todaysCats(log, '2027-01-03')), 1);
+    const p = prof();
+    const reward = run('breath', [...todaysCats(log, day)], p);
+    const chest = bankChest(p, reward, 'reef');
+    assert.equal(chest.bonuses.daily, 2.25);
+    assert.equal(reward.total, Math.round(Math.round(reward.base * 2.25) * 1.25));
+    reset({ 'limber.profile': JSON.stringify(p) });
+    const backup = S.makeBackupCode();
+    reset({});
+    S.replaceProgress(S.readBackupCode(backup).data);
+    const restored = loadProfile([]);
+    assert.equal(openBankedChest(restored, chest.id).total, reward.total);
+    assert.equal(restored.xp, reward.total);
+  });
   await test('evolutions: one practice wakes all families, opening a saved chest never does', async () => {
     const { awakeCount, countOf, groups, mergeFibbies } = await import(new URL('fibbies.js', root));
     const keys = ['hippy@1', 'hippy@1', 'hippy@2', 'hippy@3', 'zenny@1', 'zenny@1'];

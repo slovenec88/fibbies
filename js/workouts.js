@@ -3,7 +3,7 @@ import { breathingInfo, breathingThumb, startBreathing } from './breathing.js';
 import { shakingInfo, shakingThumb, startShaking } from './shaking.js';
 import { esc } from './critter.js';
 import { Figure } from './figure.js';
-import { t } from './i18n.js';
+import { goalName, t } from './i18n.js';
 
 const goals = [
   ['before', 'highKnees', '#ffdfb8', '#f08d53', '#633000', .49],
@@ -23,7 +23,6 @@ const areas = {
   feet: 'happy-feet strong-feet calf-sos',
   full: 'head-to-toe full-warmup full-cooldown full-body full-circuit full-endurance top5-strength',
 };
-const goalName = key => key === 'breath' ? t('mindfulnessTitle') : t('workouts')[key];
 const sections = {
   run: 'runner-warmup race-day-primer',
   lift: 'upper-warmup gym-warmup',
