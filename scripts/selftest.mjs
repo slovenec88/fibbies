@@ -1247,6 +1247,35 @@ await test('regularity counts active days once and never stacks with a daily str
     assert.ok(calls < 3000, calls);
   });
 
+  await test('wild wings: one illustrated progression per seed, including legacy names and sleeping poses', async () => {
+    const { fibbie, FIBBIES, seedToSp, wildWingStyle } = await import(new URL('fibbies.js', root));
+    const { critterSVG } = await import(new URL('critter.js', root));
+    const { ornament } = await import(new URL('ornaments.js', root));
+    const samples = new Map();
+    for (let seed = 0; seed < 512; seed++) {
+      const suffix = seed.toString(36);
+      assert.equal(wildWingStyle(fibbie('g' + suffix)), wildWingStyle(fibbie(seedToSp(seed))));
+      for (const sp of [seedToSp(seed), 'w_' + suffix]) {
+        const style = wildWingStyle(fibbie(sp, 3));
+        assert.equal(wildWingStyle(fibbie(sp, 4)), style);
+        samples.set(style, sp);
+      }
+    }
+    const sources = FIBBIES.filter(({ id }) => fibbie(id, 3).genome.wing).map(({ id }) => id);
+    assert.deepEqual(new Set(samples.keys()), new Set(sources));
+    for (const [style, sp] of samples) for (const sleeping of [false, true]) {
+      const forms = [3, 4].map(n => {
+        const { wings, back } = ornament(style, n, sleeping);
+        const fragment = wings || back;
+        assert.ok(fragment && critterSVG(fibbie(sp, n), { sleeping }).includes(fragment), sp);
+        assert.ok(critterSVG(fibbie(style, n), { sleeping }).includes(back), style);
+        assert.ok(!critterSVG(fibbie(sp, 2), { sleeping }).includes(fragment), sp);
+        return fragment;
+      });
+      assert.notEqual(forms[0], forms[1], style);
+    }
+  });
+
   await test('habitats: all forms, mixed wild catches, backups and original seeds', async () => {
     const { FIBBIES, fibbie, rng } = await import(new URL('fibbies.js', root));
     const { habitatSVG } = await import(new URL('habitats.js', root));
@@ -1255,7 +1284,7 @@ await test('regularity counts active days once and never stacks with a daily str
     for (let i = 0; i < 800; i++) drops.add(dropFibbie(i % 4, p, random));
     const mixed = [...drops].filter(id => id.startsWith('w_'));
     for (const habitat of ['reef', 'jungle']) {
-      // Mixed wilds inherit the original five traits per habitat, never bespoke art.
+      // The mixed head traits keep their five original slots per habitat.
       const traits = FIBBIES.filter(f => f.habitat === habitat && f.head);
       assert.equal(traits.length, 5);
       for (const f of traits) {

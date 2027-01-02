@@ -99,7 +99,7 @@ export const FIBBIES = [
     poses: { 2: { eyes: 'sparkle' }, 3: { arms: 'out', eyes: 'round' }, 4: { arms: 'out', eyes: 'big', mouth: 'open' } },
     blurb: 'She folded the trail map into a hat. The summit’s just above her left ear.' },
   // Savanna
-  { id: 'pljusk', habitat: 'savanna', name: 'Spritz', rarity: 0, hue: 285, body: '#b8b2ff', dark: '#7772ce', shape: 'round', eyes: 'big', arms: 'out', mouth: 'smile', ornament: true,
+  { id: 'pljusk', habitat: 'savanna', name: 'Spritz', rarity: 0, hue: 285, body: '#b8b2ff', dark: '#7772ce', shape: 'round', eyes: 'big', arms: 'low', mouth: 'trunk', ornament: true,
     poses: { 2: { eyes: 'sleepy' }, 4: { eyes: 'wink' } },
     blurb: 'He can play one note on his trunk. It’s the one that scares the zebras.' },
   { id: 'senca', habitat: 'savanna', name: 'Dapple', feminine: true, rarity: 2, hue: 98, body: '#f3e890', dark: '#d39e3b', shape: 'bean', eyes: 'sleepy', arms: 'out', mouth: 'smile', pattern: 'freckles', ornament: true,
@@ -128,7 +128,7 @@ export const FIBBIES = [
     blurb: 'He waves with his tail. The beach waves back.' },
   // Amethyst Cave
   { id: 'zmajcek', habitat: 'cave', name: 'Cinder', rarity: 2, hue: 155, crystal: 'emerald', body: '#8de8a1', dark: '#29a369', shape: 'bean', eyes: 'round', arms: 'wave', mouth: 'fang',
-    poses: { 2: { eyes: 'big' }, 3: { eyes: 'wink', arms: 'out' }, 4: { eyes: 'sparkle', arms: 'out' } },
+    poses: { 2: { eyes: 'big' }, 3: { eyes: 'wink', arms: 'out' }, 4: { eyes: 'sparkle', arms: 'out', mouth: 'puff' } },
     blurb: 'His first attempt at breathing fire fogged up a pebble.' },
   { id: 'ritma', habitat: 'cave', name: 'Riff', feminine: true, rarity: 0, hue: 353, crystal: 'ruby', body: '#ff9fb6', dark: '#cd4671', shape: 'round', eyes: 'wink', arms: 'out', mouth: 'open',
     poses: { 2: { eyes: 'round' }, 3: { eyes: 'sleepy' }, 4: { eyes: 'big', mouth: 'smile' } },
@@ -167,6 +167,20 @@ export function rarityOf(seed) {
 // Keep the original g_ sequence intact, including favourite moves and appearance.
 // Wild habitat mixes use their own key space and a fixed trait order.
 const WILD_TRAITS = ['shell', 'fin', 'octopus', 'coral', 'lantern', 'monkey', 'frog', 'tiger', 'plumes', 'chameleon'];
+const wildSeed = sp => parseInt(sp.replace(/^(?:g_?|w_)/, ''), 36) >>> 0;
+
+// Keep the original three rolls and the rest of the genome stable. Pick a
+// matching pair of illustrations independently, once per species, not per pose.
+const WILD_WINGS = {
+  wings: ['achi', 'quaddy', 'piko', 'calfy', 'medalia', 'glutey', 'goldie'],
+  fairy: ['hippy', 'zenny', 'bendy', 'lumi', 'flurry', 'coralie', 'kivi'],
+  bat: ['sprinty', 'jingly', 'snoozy', 'prancy', 'tigris', 'hammy', 'santy'],
+};
+// These appendages occupy one or both wing positions.
+const FITTED_WINGS = { shell: 'shelly', fin: 'finlo', octopus: 'octi', monkey: 'moki', chameleon: 'chroma' };
+export function wildWingStyle({ sp, genome }) {
+  return FITTED_WINGS[genome.head] || pick(rng(wildSeed(sp) ^ 0x54ea3c7b), WILD_WINGS[genome.wings]);
+}
 
 function wildHabitat(g) {
   if (g.head === 'bunny') return 'glade';
@@ -218,7 +232,7 @@ export function speciesOf(sp) {
     };
   }
   const mixed = sp.startsWith('w_');
-  const seed = parseInt(sp.replace(/^(?:g_?|w_)/, ''), 36) >>> 0;
+  const seed = wildSeed(sp);
   const genome = genomeFromSeed(seed);
   let habitat = wildHabitat(genome);
   if (mixed) {

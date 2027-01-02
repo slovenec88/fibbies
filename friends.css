@@ -162,6 +162,7 @@
 .nap-mouth { transform-box: fill-box; transform-origin: center; }
 .sleeping.nap-right .nap-turn { transform: rotate(46deg); }
 .nap-right .nap-z:first-child path { transform: translateX(-82px); }
+.nap-right .nap-side .nap-z:first-child path { transform: translateX(-62px); }
 .nap-right .nap-z:last-child path { transform: translateX(-105px); }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.calm) .nap-breathe { animation: nap-breathe 4.6s ease-in-out infinite; }

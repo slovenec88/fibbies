@@ -6,6 +6,7 @@ const tones = {
   blue: ['#f5fff7', '#abfffa', '#51ede7', '#10cacc', '#008ec9', '#3767bb'],
   honey: ['#fffedf', '#fff498', '#ffd035', '#ff9e21', '#ef5c21', '#b34743'],
   clear: ['#ffffff', '#f3ffff', '#cbf5ff', '#9adeff', '#8d97f7', '#cf88f0'],
+  prism: ['#ffffff', '#fff196', '#ff749c', '#44dec3', '#539dff', '#934ee7'],
 };
 export const glint = (x, y, r, d = 0) =>
   `<g transform="translate(${x} ${y}) scale(${r})"><path class="twink" style="animation-delay:-${d}s" d="M0 -1 Q.1 -.1 .78 0Q.1 .1 0 1Q-.1 .1 -.78 0Q-.1 -.1 0 -1" fill="#ffffec"/></g>`;
@@ -60,19 +61,22 @@ export function growth(tone, n, sleeping = false) {
       front += pair((t) => crystal(t * 17, 44, 8, 11, -t * 18, 'clear') + crystal(t * 22, 46, 7, 9, t * 116, 'rose'));
   } else if (tone === 'blue') {
     // A fan of aquamarine gills.
+    const length = sleeping ? 22 + n : 23 + n * 2;
     for (let i = 0; i < n; i++)
       back += pair((t) =>
-        crystal(t * 28, 56 + i * 5, 12, 23 + n * 2 - i * 1.7, t * (49 + i * 22), 'blue', i === 0 && t === -1),
+        crystal(t * 28, 56 + i * 5, 12, length - i * 1.7, t * (49 + i * 22), 'blue', i === 0 && t === -1),
       );
     if (n > 2) front += crystal(0, 36, 11, 5 * n, 0, 'blue', n === 4);
     if (n === 4) front += pair((t) => crystal(t * 6, 39, 8, 14, t * 36, 'clear'));
   } else if (tone === 'honey') {
-    // Citrine grows like rays from a round back.
+    // Fold the tallest fan inward for sleep to clear the leaf and the Zs.
+    const tucked = n === 4 && sleeping;
+    const spread = tucked ? 3 : n === 4 ? 5 : 6;
     for (let i = -n; i <= n; i++)
-      back += crystal(i * 6, 57, 14, 20 + n * 9 - Math.abs(i) * 1.3, i * 16, 'honey', i === -1);
+      back += crystal(i * spread, 57, 14, 20 + n * 9 - Math.abs(i) * 1.3, i * (tucked ? 13 : 16), 'honey', i === -1);
     if (n > 1) front += crystal(0, 46, 13, 5 * n, 0, 'honey');
     if (n > 2) front += pair((t) => crystal(t * 10, 48, 9, 16, t * 35, 'honey'));
-    if (n === 4) back += pair((t) => crystal(t * 37, 82, 12, 20, t * 110, 'honey'));
+    if (n === 4) back += pair((t) => crystal(t * 37, tucked ? 62 : 82, 12, 20, t * (tucked ? 82 : 110), 'honey'));
   } else if (tone === 'clear') {
     front += crystal(0, 36, 11 + n * 1.9, 11 + 6 * n, 0, 'clear', true);
     if (n > 1) back += pair((t) => crystal(t * 25, 67, 17, 22 + n * 5, t * 41, 'clear'));
@@ -86,8 +90,10 @@ export function growth(tone, n, sleeping = false) {
           crystal(t * 29, 82, 9, 19, t * 97, 'blue'),
       );
       front += pair((t) => crystal(t * 9, 37, 9, 18, t * 32, 'clear'));
+      if (sleeping) back = `<g transform="translate(60 58) scale(.91) translate(-60 -58)">${back}</g>`;
     }
   } else if (tone === 'emerald') {
+    const blowing = n === 4 && !sleeping;
     // One horn splits into two. Scales down the tail foreshadow the wing facets.
     front = n === 1 ? crystal(0, 40, 16, 20, 0, tone, true)
       : pair(t => crystal(t * 15, 41, 15, n * 6 + 6, t * 21, tone, t === -1));
@@ -95,14 +101,16 @@ export function growth(tone, n, sleeping = false) {
       <path d="M22 51Q40 50 42 23Q17 28 14 42Z" fill="#24875d"/>
       <path d="M23 45L36 31L24 36Z" fill="#aff7ac"/></g>`);
     if (n >= 2) {
-      back += `<path d="M75 85Q111 114 116 74Q135 117 74 105Z" fill="#168969"/>
+      const tail = `<path d="M75 85Q111 114 116 74Q135 117 74 105Z" fill="#168969"/>
         <path d="M87 94Q110 111 116 84Q117 105 85 102Z" fill="#9adf49"/>` +
         gem(97, 99, 10, 13, -19, tone) + gem(107, 96, 9, 12, -6, tone) + gem(115, 86, 11, 18, 19, tone);
+      back += sleeping ? `<g transform="translate(79 70) scale(.8) translate(-75 -85)">${tail}</g>` : tail;
       front += `<path d="M40 95Q60 82 80 95Q62 114 40 95" fill="#f3fa9a"/>
         <path d="M49 96H71M54 101H66" stroke="#bfdc52" stroke-width="2" stroke-linecap="round"/>`;
     }
     if (n >= 3) {
-      back = pair(t => `<g transform="translate(60 70) scale(${t} 1) translate(26 0) scale(${n === 3 ? .68 : sleeping ? .86 : 1})">
+      const size = sleeping ? (n === 3 ? .56 : .69) : (n === 3 ? .68 : 1);
+      back = pair(t => `<g transform="translate(60 ${blowing ? 59 : 70}) scale(${t} 1) translate(26 0) scale(${size})">
         <path d="M-5 18L9 -28L39 -53L35 -24L43 -9L32 -5L39 10L18 9L12 20Z" fill="#076361"/>
         <path d="M0 11L13 -26L36 -48L30 -21L38 -11L24 -6L31 5L15 1L11 14Z" fill="#02c980"/>
         <path d="M1 7L13 -26L36 -48L20 -19L33 -12L16 -11L26 3L12 -4Z" fill="#53efa7"/>
@@ -110,9 +118,12 @@ export function growth(tone, n, sleeping = false) {
         ${gem(7, 9, 10, 28, 27, tone, t === 1)}</g>`) + back;
       front += crystal(0, 44, 13, n === 3 ? 17 : 30, 0, tone, true);
     }
-    if (n === 4 && !sleeping) front += `<path d="M66 77Q79 67 93 71L89 75Q98 76 105 67Q108 84 94 87L96 90Q84 92 75 79" fill="#ff6327"/>
-      <path d="M67 77Q84 74 90 80L99 77Q94 86 83 84Z" fill="#ffdc3c"/>
-      <path d="M67 77L90 81L83 83Z" fill="#ffffbf"/>${glint(102, 61, 4)}`;
+    // The first puff sweeps left, clear of the eyes and the crystal tail.
+    if (blowing) front += `<g class="dragon-flame">
+      <path d="M56 81C38 91 39 80 20 78Q24 82 24 86C11 83 14 78 -4 75C5 81 -7 81 2 92Q-3 90 -6 85C-8 103 13 115 30 103C40 96 41 90 56 84Z" fill="#fd482f"/>
+      <path d="M56 81Q42 89 30 82L33 89C22 88 14 84 7 82C9 86 4 87 10 95Q4 94 0 90C7 109 26 106 36 96Q43 89 56 84Z" fill="#ff8921"/>
+      <path d="M56 81Q36 93 17 86Q17 91 22 95L13 94C23 109 39 91 56 84Z" fill="#ffda28"/>
+      <path d="M56 82Q40 90 26 94Q33 98 49 87L56 84Z" fill="#fffdb7"/></g>`;
   } else if (tone === 'ruby') {
     const drum = (x, y, s, a) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})">
       <path d="M-19 -9H19V9Q0 17 -19 9Z" fill="#95124e"/>
@@ -126,21 +137,28 @@ export function growth(tone, n, sleeping = false) {
       <path d="M24 61L39 35" stroke="#ffd04a" stroke-width="3"/>
       ${gem(34, 41, 13, 19, 27, tone)}</g>`);
     if (n >= 2 && !sleeping) front += pair(t => `<g transform="translate(60 0) scale(${t} 1)">
-      <path d="M55 65L40 40" stroke="#8d3856" stroke-width="5" stroke-linecap="round"/>
-      <path d="M55 63L41 40" stroke="#ffd04a" stroke-width="3" stroke-linecap="round"/>
+      <path d="M57 59L40 40" stroke="#8d3856" stroke-width="5" stroke-linecap="round"/>
+      <path d="M57 59L40 40" stroke="#ffd04a" stroke-width="3" stroke-linecap="round"/>
       <circle cx="57" cy="59" r="6.5" fill="#ff9fb6"/>${gem(44, 46, 13, 19, -31, tone)}</g>`);
-    if (n >= 3) front += drum(60, 98, 1.15, 0);
+    // At bedtime park the kit behind her shoulder, clear of the leaf on either side.
+    if (n >= 3) {
+      if (sleeping) back += drum(100, 72, .68, -8);
+      else front += drum(60, 99, 1, 0);
+    }
     if (n === 4) {
-      front += pair(t => crystal(t * 11, 41, 12, 26, t * 31, tone)) +
-        pair(t => drum(60 + t * 34, 96, .84, t * -13));
-      back += pair(t => `<g transform="translate(60 0) scale(${t} 1)">
-        <path d="M47 64V96" stroke="#6b4d83" stroke-width="4"/>
+      front += pair(t => crystal(t * 11, 41, 12, 26, t * 31, tone));
+      if (!sleeping) front += pair(t => drum(60 + t * 34, 96, .84, t * -13));
+      back += pair(t => `<g transform="translate(60 ${sleeping ? -11 : 0}) scale(${t} 1)">
+        ${sleeping ? '' : '<path d="M46 74V91" stroke="#91517c" stroke-width="3"/>'}
         <ellipse cx="47" cy="72" rx="19" ry="6" fill="#eb852b"/>
         <ellipse cx="47" cy="70" rx="19" ry="5" fill="#ffcf4e"/>
         <ellipse cx="46" cy="68" rx="8" ry="4" fill="#fff787"/>${glint(59, 70, 5)}</g>`);
     }
   }
-  if (n >= 3 && tone !== 'ruby' && tone !== 'emerald') front += crystal(0, 99, 10, 13, 0, tone, n === 4);
+  if (n >= 3 && tone !== 'ruby' && tone !== 'emerald') {
+    const prism = tone === 'clear';
+    front += crystal(0, prism || tone === 'honey' ? 102 : 99, prism ? 14 : 10, 13, 0, prism ? 'prism' : tone, n === 4);
+  }
   const form = { front, back };
   forms.set(key, form);
   return form;

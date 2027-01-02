@@ -41,6 +41,8 @@ Use the shared scenery in [garden.js](../js/garden.js). A droplet, leaf vein, pe
 
 The album opens on Originals grouped by home, with the current habitat first. Show discoveries, silhouettes and the next visit. Each of the eight habitats has seven Originals. Keep all seven residents together, with four discoverable forms per family. Every new draw, including a duplicate, can only give an Original from the session habitat or a wild visitor from anywhere. An escaped friend returns as promised even after the scenery changes.
 
+Wild Fibbies keep their seeded identity across discoveries, merges and restored backups. Their third and fourth forms borrow a pair of illustrations from an Original. Keep the same motif across both stages, awake and asleep. Fit the art around shells, tails and tentacles. Keep the Original's costume and story characters separate. Retire the plain oval and angular wing templates everywhere. Preserve the seed sequence for names, physical traits, favorite stretches, homes and rarity.
+
 In the album detail, tapping a Fibbie makes it hop. Drag it within its scene and let go to see it spring back. Keep the occasional idle flip, pausing it during play and merging. A pull on the Fibbie never dismisses the sheet. Play works on every discovered form, even with no copies left, and never changes the collection. With reduced motion, allow direct dragging and return immediately.
 
 The local day changes at **02:00**. Refresh the scenery in an open preview. Preserve the chosen duration, closing breaths and any held gesture. A running session keeps its habitat. A replay starts a fresh session. Workout type, HIIT and the displayed suggestion never select a separate biome.
@@ -137,6 +139,8 @@ The [full-body shaking review](somatic-practices.md) lives in Mindfulness. Use l
 
 19. **Compare endings.** Finish Two Minutes with waits skipped. Expect one chest. Repeat with most moves skipped, let the last timer finish and check that Back is visible above the result on the workout overview. Check that the selected length, streak, sleeping friends and existing chests are unchanged. Jump past the final step at 19 minutes of HIIT 45/15 and check that there is no legendary chest.
 20. **Open Rewards.** Save several chests across two laps. Check that the next tier can still show its saved count. Tap the habitat to open today’s Album section. Return, open a saved chest and check that its count drops by one without advancing the trail or crediting any fibers again.
+
+21. **Compare wild evolutions.** Open a visitor with tall ears and another with a curled tail. Compare the third and fourth forms and turn each sleeper both ways. Check that the wing details progress, both hands stay in the frame and the halo clears the ears. Restore a backup and compare the same friends again.
 
 ## Review and delivery
 
