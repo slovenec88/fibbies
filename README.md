@@ -28,11 +28,11 @@ Try the [2-Minute Reset](https://fibbies.juringari.com/#/r/two-minute). It’s f
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.jpg" width="30%" alt="Standing quad stretch with a countdown and a cue for the left leg">
 </p>
 
-Browse **49 workouts** by goal, body area or time. Tap a move for a [preview and instructions](docs/screenshots/exercise-preview.png), or save the whole routine to your favorites. Here are three to try.
+Browse **49 workouts** by goal, body area or time. Tap a move for a [preview and instructions](docs/screenshots/exercise-preview.png), or save the whole routine to your favorites.
 
-- **[Runner’s Warm-Up](https://fibbies.juringari.com/#/r/runner-warmup) · 4:52** — Get your ankles, calves and hips moving before a run.
-- **[Happy Feet](https://fibbies.juringari.com/#/r/happy-feet) · 4:22** — Grab a towel and see how much of it you can scrunch up with your toes.
-- **[Tight Hips](https://fibbies.juringari.com/#/r/tight-hips) · 5:14** — Unwind after a long ride or a long day in a chair.
+- **[Runner’s Warm-Up](https://fibbies.juringari.com/#/r/runner-warmup) (4:52)**. Get your ankles, calves and hips moving before a run.
+- **[Happy Feet](https://fibbies.juringari.com/#/r/happy-feet) (4:22)**. Grab a towel and see how much of it you can scrunch up with your toes.
+- **[Tight Hips](https://fibbies.juringari.com/#/r/tight-hips) (5:14)**. Unwind after a long ride or a long day in a chair.
 
 Choose **Standard**, **Long** or **Max** before you start. Longer workouts give you more time in each move or extra rounds of HIIT. Rest intervals and time to switch sides stay the same.
 
@@ -64,15 +64,15 @@ For a short wind-down after a cool-down or relaxation routine, turn on **Three c
 
 ## “Mindfulness counts too! You hum, I snore.”
 
-That’s one of the things a sleepy Fibbie might tell you. Find **56 Originals, seven in each of eight habitats**, from Coral Reef to Amethyst Cave. Wild visitors can turn up anywhere. Drag friends around your home screen or tap one to visit its habitat.
+Find **56 Originals** across eight habitats, seven in each. Wild Fibbies can turn up anywhere. Compare their third and fourth forms in the Album to see how their wings and fins change.
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.jpg" width="30%" alt="A legendary chest waiting for you to lift the lid">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="30%" alt="The Album shows everyone found so far and the habitats coming up next">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg" width="30%" alt="A sleeping Ultra Hippy sharing a thought after evolving to stage three">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="30%" alt="Six of the seven Jungle Fibbies in the Album, with one silhouette left to discover">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg" width="30%" alt="Ultra Hippy asleep in a flower crown at stage three">
 </p>
 
-Open **Album → Ready to merge**, pick a pair and tap **Merge two copies**. Pull either Fibbie outward and let go. [Watch them merge](https://juringari.com/demos/en/evolution.mp4) into their next form. The new Fibbie curls up for a nap. Tap it for another sleepy thought. Merge pairs from different families in the same visit and watch the shower of hearts grow. Earning your next chest wakes everyone up, even if you leave it closed.
+In **Album → Ready to merge**, pick a pair and tap **Merge two copies**. Pull them apart and let go. [Watch them merge](https://juringari.com/demos/en/evolution.mp4), then tap the sleepy Fibbie to see what it’s dreaming about. Your next chest wakes everyone up.
 
 <details>
 <summary>Chests, streaks and levels</summary>
