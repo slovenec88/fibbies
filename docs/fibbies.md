@@ -83,6 +83,7 @@ For motion references, look at [Settings in Voice](https://github.com/PaulWoitas
 | Moment | Desired motion |
 | --- | --- |
 | Ordinary interaction | Follow Settings. Use a press response, moving selection fill, changing icon or short local reveal. Aim for 150–240 ms, easing out. Keep the hit area, text and focus steady. |
+| Bottom tabs | Fade the incoming Workouts, Album or Settings content once as a whole, including the heading. Keep the bar and touch targets steady. Use the same 240 ms ease-out on each tab, a shorter and subtler fade in Calm mode and no fade with reduced motion. Tapping the current tab and refreshing its content do not replay the entrance. |
 | Rewards sheet | Show opened and next states. Opened chests have more life. Build toward legendary, still quieter than the actual opening. |
 | Chest opening and merge | Reserve the strongest motion for the payoff. Reuse stretching fibers, bands, stars, hearts and light from the reward art. Avoid unrelated crystals, constant flashes or a large aura. |
 

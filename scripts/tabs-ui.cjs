@@ -3,6 +3,69 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium, firefox } = require('playwright-core');
 
+async function checkTabMotion(page) {
+  // Sample the effects in the same task as the tap, even on a slow runner.
+  await page.goto('http://localhost/?motion');
+  await page.waitForSelector('#prize');
+  const tap = (panel, action) => page.evaluate(({ panel, action }) => {
+    const root = document.querySelector(panel === 'settings' ? '#sheet-settings' : '#home-scroll');
+    document.querySelector('[data-panel=' + panel + ']').click();
+    if (action) document.querySelector(action).click();
+    return root.getAnimations({ subtree: true })
+      .filter(a => a.effect.getTiming().iterations === 1 && a.effect.getKeyframes().some(k => k.opacity != null))
+      .map(a => {
+        const { duration, delay, easing } = a.effect.getTiming();
+        const frames = a.effect.getKeyframes();
+        return [a.effect.target === root, duration, delay, easing, frames.map(k => Number(k.opacity))];
+      });
+  }, { panel, action });
+  const fade = [[true, 240, 0, 'ease-out', [.35, 1]]];
+  assert.deepEqual(await tap('album', '[data-friends-filter=wild]'), fade, 'rapid filter selection fades once');
+  assert.deepEqual(await tap('settings'), fade, 'the heading and all settings enter together');
+  const scroller = page.locator('#sheet-settings .settings-content');
+  await scroller.evaluate(el => el.scrollTop = 90);
+  assert.deepEqual(await tap('today', '[data-goal=strength]'), fade, 'no nested workout reveal');
+  assert.deepEqual(await tap('settings'), fade);
+  assert.equal(await scroller.evaluate(el => el.scrollTop), 90);
+  await page.locator('#sheet-settings').evaluate(el => el.getAnimations().forEach(a => a.finish()));
+  assert.deepEqual(await tap('settings'), [], 'a second tap scrolls to the top without another fade');
+  assert.equal(await scroller.evaluate(el => el.scrollTop), 0);
+  await page.press('#set-calm', 'Space');
+  assert.equal(await page.evaluate(() => {
+    const album = document.querySelector('#btn-album');
+    album.click();
+    album.click();
+    return album.querySelector('.tab-art').getAnimations().filter(a => a.effect.getTiming().duration === 160).length;
+  }), 1, 'repeated calm taps replace the previous gesture');
+  await tap('settings');
+  for (const panel of ['album', 'today', 'settings']) {
+    assert.deepEqual(await tap(panel), [[true, 160, 0, 'ease-out', [.75, 1]]]);
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const panel of ['today', 'album', 'settings']) assert.deepEqual(await tap(panel), []);
+  await page.press('#set-calm', 'Space');
+  assert.deepEqual(await tap('today'), []);
+  await page.waitForFunction(() => history.state.home?.[0] === 'strength');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => {
+    document.querySelector('#sheet-settings').animate = () => { throw Error('animation unavailable'); };
+  });
+  assert.deepEqual(await tap('settings'), []);
+  assert.equal(await page.evaluate(() => history.state.home.at(-1)), 'settings');
+  await page.goBack();
+  await page.waitForSelector('[data-panel=today][aria-current]');
+  await page.evaluate(() => {
+    for (const buddy of document.querySelectorAll('.album-buddy svg')) buddy.getAnimations = undefined;
+  });
+  assert.deepEqual(await tap('album'), fade);
+  assert.equal(await page.evaluate(() => history.state.home.at(-1)), 'album');
+  assert.equal(await page.evaluate(() => {
+    document.querySelector('#btn-settings').click();
+    document.querySelector('#set-calm').click();
+    return document.querySelector('#btn-album').getAnimations({ subtree: true }).length;
+  }), 0, 'Calm mode stops any remaining Album gesture');
+}
+
 async function run(browser) {
   const page = await browser.newPage({
     locale: 'sl', viewport: { width: 360, height: 720 }, hasTouch: true, serviceWorkers: 'block',
@@ -233,8 +296,9 @@ async function run(browser) {
   await page.waitForSelector('.tabs .pal:focus');
   await tab('settings');
   assert.ok(await page.isHidden('#set-error'));
+  await checkTabMotion(page);
   assert.deepEqual(errors, []);
-  console.log(browser.browserType().name(), 'passed scroll, resizing, switching tabs and Back');
+  console.log(browser.browserType().name(), 'passed scroll, resizing, tab fades, interruptions and Back');
 }
 
 (async () => {

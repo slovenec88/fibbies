@@ -1277,9 +1277,10 @@ html:has(#app[inert]){overflow:hidden}
 #set-pal:disabled { cursor: default; }
 #set-pal:enabled:active svg { scale: 1.08 .9; }
 #set-pal svg > ellipse { display: none; }
-.settings-sheet:not([hidden]) .m3-group { animation: group-in .29s cubic-bezier(.2,.8,.2,1) .11s backwards; }
-.settings-sheet:not([hidden]) section:nth-of-type(1) { animation-delay: .15s; }
-.settings-sheet:not([hidden]) section:nth-of-type(2) { animation-delay: .19s; }
+/* The standalone sheet over a workout keeps its own entrance. */
+body > .settings-sheet:not([hidden]) .m3-group { animation: group-in .29s cubic-bezier(.2,.8,.2,1) .11s backwards; }
+body > .settings-sheet:not([hidden]) section:nth-of-type(1) { animation-delay: .15s; }
+body > .settings-sheet:not([hidden]) section:nth-of-type(2) { animation-delay: .19s; }
 @keyframes group-in { from { opacity: .35; transform: translateY(14px); } }
 #lang-current {
   display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--surface-container);

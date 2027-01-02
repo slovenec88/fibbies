@@ -13,10 +13,6 @@
 .friends-tile b { font-size:14px; font-weight:650; overflow-wrap:anywhere; }
 .friends-results small { display:block; font-size:12px; margin-top:3px; }
 .friends-results :where(em) { display:inline-block; font-size:12px; font-style:normal; font-weight:650; padding:2px 7px; border-radius:12px; margin-top:4px; background:var(--primary); color:var(--on-primary); }
-@media (prefers-reduced-motion:no-preference) {
-  .friends-results { animation:friends-reveal .25s ease-out; }
-}
-@keyframes friends-reveal { from { opacity:.35; transform:translateY(4px); } }
 
 /* Keep the portrait size stable while the landscape images decode. */
 .fib-sheet {

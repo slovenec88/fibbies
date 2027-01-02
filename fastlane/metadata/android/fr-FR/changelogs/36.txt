@@ -1,0 +1,3 @@
+Zenny a donné un cours de respiration aux trois onglets. Les voilà enfin au même rythme !
+
+Le contenu des onglets Séances, Album et Paramètres apparaît désormais en douceur. En mode calme, le fondu est plus bref. Si tu as désactivé les animations sur ton appareil, le changement est instantané.

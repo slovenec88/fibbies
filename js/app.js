@@ -218,11 +218,17 @@ function showLevelNotice() {
   snackbar(t('levelsRebalanced'));
 }
 
+// Decorative motion must never interrupt a tap or its history update.
+function playEffect(el, frames, options) {
+  try { return el.animate(frames, options); }
+  catch { /* The content is already in its final state. */ }
+}
+
 // Keep the surrounding controls still when content changes in place.
 function revealChange(el) {
   if (calmMode()) return calmReveal(el);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  el.animate([{ opacity: .45, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
+  return playEffect(el, [{ opacity: .45, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
 }
 
 // ---------- Ripple ----------
@@ -288,8 +294,8 @@ function show(name) {
     if (shownHash !== target) return;
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === name));
     if (currentView === 'home' && name !== 'home') {
+      stopTabMotion();
       hidePalNote();
-      settingsButton.classList.remove('nudging');
     }
     currentView = name;
     wakeFigures();
@@ -401,7 +407,7 @@ const catalog = $('#catalog');
 const workouts = createWorkouts({
   catalog, homeScroll, navigationChanged() { hidePalNote(); syncHomeHistory(); },
   settings, saveSetting, beginQuietReturn, currentHabitat, durationBadge, movesText, heroStretch, staticFig,
-  animate, wakeFigures, revealChange, paused: () => calmMode() || quietReturn || document.querySelector('dialog[open]'),
+  animate, wakeFigures, revealChange: revealTabList, paused: () => calmMode() || quietReturn || document.querySelector('dialog[open]'),
 });
 const albumPage = $('#album');
 const tabs = [...document.querySelectorAll('[data-panel]')];
@@ -418,21 +424,54 @@ document.addEventListener('quiet-home', () => {
   if (calmMode()) calmReveal($('#progress-card'));
 });
 document.addEventListener('calm-change', () => {
+  stopTabMotion();
   if (calmMode()) hidePalNote();
   wakeFigures();
 });
+// Workouts and Album share a scroller. A quick filter tap during its
+// entrance already fades with it, so don't dim the results a second time.
+let tabMotion;
+function setTabMotion(effect) {
+  tabMotion?.cancel();
+  tabMotion = effect;
+  // Release the animated list even if a refresh replaces it before we leave.
+  if (effect) effect.onfinish = () => {
+    if (tabMotion === effect) tabMotion = null;
+  };
+}
+function revealTabList(el) {
+  if (tabMotion?.playState === 'running' && tabMotion.effect?.target === homeScroll) return;
+  setTabMotion(revealChange(el));
+}
+function fadeTab(panel) {
+  if (quietReturn || document.hidden || reducedMotion.matches) return setTabMotion(null);
+  const calm = calmMode();
+  setTabMotion(playEffect(panel, { opacity: [calm ? .75 : .35, 1] }, {
+    duration: calm ? calmMs() : 240, easing: 'ease-out',
+  }));
+}
+// Cancel only the selection gesture, leaving the mascot's idle CSS alone.
+const tabGestures = [];
+function stopTabGestures() {
+  for (const effect of tabGestures) effect?.cancel();
+  tabGestures.length = 0;
+  settingsButton.classList.remove('nudging');
+}
+function stopTabMotion() {
+  setTabMotion(null);
+  stopTabGestures();
+}
 function animateTab(tab) {
-  if (calmMode()) return calmReveal($('.tab-art', tab));
+  stopTabGestures();
   if (reducedMotion.matches) return;
   const art = $('.tab-art', tab);
-  const move = (node, transforms, duration=580) => {
-    node.getAnimations().forEach(a=>a.cancel());
-    return node.animate(transforms.map(transform=>({transform})), {duration,easing:'ease-in-out'});
-  };
-  if(tab.dataset.panel==='today'){
-    move($('.nav-pal',art), ['none','scale(1.16,.78)','translateY(-8px) rotate(9deg) scale(.93,1.08)','translateY(-6px) rotate(-8deg)','scale(1.09,.92)','none']);
+  if (calmMode()) {
+    tabGestures.push(calmReveal(art));
+  } else if (tab.dataset.panel === 'today') {
+    tabGestures.push(playEffect($('.nav-pal', art), {
+      transform: ['none','scale(1.16,.78)','translateY(-8px) rotate(9deg) scale(.93,1.08)','translateY(-6px) rotate(-8deg)','scale(1.09,.92)','none'],
+    }, { duration: 580, easing: 'ease-in-out' }));
   } else if (tab.dataset.panel === 'settings') {
-    tab.classList.remove('nudging');
     void tab.offsetWidth;
     tab.classList.add('nudging');
   } else {
@@ -440,12 +479,11 @@ function animateTab(tab) {
     art.querySelectorAll('.album-buddy svg').forEach((buddy, i) => {
       const dir = i ? -1 : 1;
       const lean = `translateX(${2*dir}px) rotate(${8*dir}deg) scale(1.03,.96)`;
-      buddy.getAnimations().forEach(a => a.cancel());
-      buddy.animate({
+      tabGestures.push(playEffect(buddy, {
         transform: ['none', `rotate(${-9*dir}deg)`, lean, lean, `rotate(${-3*dir}deg)`, 'none'],
         offset: [0, .18, .46, .63, .83, 1],
         easing: 'ease-in-out',
-      }, { duration: 780, delay: i * 105 });
+      }, { duration: 780, delay: i * 105 }));
     });
   }
 }
@@ -455,9 +493,10 @@ function showTab(next) {
   const active=$('[data-panel][aria-current]');
   const fromSettings = active === settingsButton;
   const toSettings = next === 'settings';
-  if (currentView === 'home' && !fromSettings) position[active.dataset.panel] = homeScroll.scrollTop;
+  if (currentView === 'home') {
+    position[active.dataset.panel] = (fromSettings ? settingsScroll : homeScroll).scrollTop;
+  }
   if (fromSettings && !toSettings) {
-    settingsButton.classList.remove('nudging');
     settingsView.hidden = true;
     document.body.append(settingsView);
     homeScroll.hidden = false;
@@ -469,8 +508,8 @@ function showTab(next) {
       previousTab = active.dataset.panel;
       homeScroll.hidden = true;
       homeScroll.after(settingsView);
-      prepareSettings();
-    } else $('.settings-content', settingsView).scrollTop = 0;
+      prepareSettings(position.settings);
+    } else settingsScroll.scrollTop = 0;
   }
   catalog.hidden = $('.footnote').hidden = next !== 'today';
   albumPage.hidden = next !== 'album';
@@ -483,10 +522,8 @@ function showTab(next) {
     else tab.removeAttribute('aria-current');
     if(tab.dataset.panel===next)animateTab(tab);
   }
-  homeScroll.scrollTop = active.dataset.panel === next || (next === 'album' && pendingCatch) ? 0 : position[next] || 0;
-  if (calmMode() && !quietReturn && active.dataset.panel !== next) {
-    calmReveal(toSettings ? $('.settings-content') : homeScroll);
-  }
+  if (!toSettings) homeScroll.scrollTop = active.dataset.panel === next || (next === 'album' && pendingCatch) ? 0 : position[next] || 0;
+  if (active.dataset.panel !== next) fadeTab(toSettings ? settingsView : homeScroll);
   syncHomeHistory();
   if (next === 'album' && pendingCatch) {
     // A catch can belong to yesterday's habitat if the workout crossed 02:00.
@@ -821,7 +858,7 @@ $('#album-body').onclick = (e) => {
   if (!control || control.getAttribute('aria-pressed') === 'true') return;
   albumFilter = control.dataset.friendsFilter;
   renderAlbum();
-  if (calmMode()) calmReveal($('#album-body .friends-results'));
+  revealTabList($('#album-body .friends-results'));
   $('[data-friends-filter][aria-pressed=true]').focus({ preventScroll: true });
   homeScroll.scrollTop = 0;
 };
@@ -1631,11 +1668,12 @@ function renderDone() {
 
 // ---------- Settings screen ----------
 const settingsView = $('#sheet-settings');
+const settingsScroll = $('.settings-content', settingsView);
 const langSheet = $('#lang-sheet');
 reducedMotion.addEventListener('change', () => {
   if(!reducedMotion.matches)return;
-  settingsButton.classList.remove('nudging');
-  for(const effect of $('.tabs').getAnimations({subtree:true}))effect.cancel();
+  stopTabMotion();
+  $('.tabs').getAnimations?.({subtree:true}).forEach(effect => effect.cancel());
 });
 $('#set-lang').innerHTML = LANGS.map((l, i) => `<button class="m3-item ripple" style="--i:${i}" data-v="${l.id}" role="radio" lang="${l.id}"><span class="li-text"><b>${l.label}</b></span><span class="m3-radio" aria-hidden="true"></span></button>`).join('');
 $('#lang-open').onclick = () => {
@@ -1712,12 +1750,12 @@ function enterSettings() {
   prepareSettings();
   $('.sheet-title', settingsView).focus({preventScroll:true});
 }
-function prepareSettings() {
+function prepareSettings(scroll = 0) {
   settingsError.hidden = true;
   syncSettings();
   checkVoice();
   settingsView.hidden = false;
-  $('.settings-content', settingsView).scrollTop = 0;
+  settingsScroll.scrollTop = scroll;
 }
 // Show a hint (and on Android an install button) when the device has no voice for the language.
 let voiceCheck = 0;
@@ -2327,6 +2365,7 @@ try {
 try { for (const k of ['fibbies.cloud', 'limber.cat', 'limber.focus']) localStorage.removeItem(k); } catch { /* ignore */ }
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { wakeFigures(); refreshIfNewDay(); welcomeHome(); showLevelNotice(); return; }
+  stopTabMotion();
   closeCamera();
   cancelFlight();
   resumeAfterEnd = null;

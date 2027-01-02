@@ -1,0 +1,3 @@
+Zenny ha conseguido que las tres pestañas respiren al mismo ritmo.
+
+Ahora el contenido de Entrenos, Álbum y Ajustes aparece con la misma transición suave. En modo tranquilo dura un poco menos. Si has desactivado las animaciones en el móvil, el cambio es instantáneo.

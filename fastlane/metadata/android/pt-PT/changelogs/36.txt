@@ -1,0 +1,3 @@
+Até os separadores aprenderam a respirar ao ritmo do Zenny.
+
+Agora, ao mudares entre Treinos, Álbum e Configurações, o conteúdo aparece sempre com a mesma transição suave. No modo tranquilo, a transição é mais breve. Se desativaste as animações no telemóvel, a mudança é imediata.
